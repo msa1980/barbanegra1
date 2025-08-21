@@ -1,0 +1,56 @@
+import { Calendar, Users, Scissors, CreditCard, Gift, BarChart3, LogOut, Menu } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/contexts/AuthContext";
+import { Link, useNavigate } from "react-router-dom";
+
+export const SalonHeader = () => {
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate('/auth');
+  };
+
+  return (
+    <header className="bg-card/95 backdrop-blur-sm border-b border-border sticky top-0 z-50">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex justify-between items-center h-16">
+          <Link to="/" className="flex items-center space-x-3">
+            <div className="p-2 bg-primary/10 rounded-lg">
+              <Scissors className="h-6 w-6 text-primary" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold text-foreground">Salão Elegance</h1>
+              <p className="text-sm text-muted-foreground">Sistema de Gestão</p>
+            </div>
+          </Link>
+          
+          <nav className="hidden md:flex items-center space-x-6">
+            <Link to="/" className="text-foreground hover:text-primary transition-colors">Dashboard</Link>
+            <Link to="/appointments" className="text-foreground hover:text-primary transition-colors">Agendamentos</Link>
+            <Link to="/clients" className="text-foreground hover:text-primary transition-colors">Clientes</Link>
+            <Link to="/services" className="text-foreground hover:text-primary transition-colors">Serviços</Link>
+            <Link to="/employees" className="text-foreground hover:text-primary transition-colors">Funcionários</Link>
+          </nav>
+          
+          <div className="flex items-center space-x-4">
+            <Button variant="ghost" size="sm" className="md:hidden">
+              <Menu className="h-5 w-5" />
+            </Button>
+            {user ? (
+              <Button variant="ghost" size="sm" onClick={handleSignOut}>
+                <LogOut className="h-4 w-4 mr-2" />
+                Sair
+              </Button>
+            ) : (
+              <Button variant="champagne" size="sm" asChild>
+                <Link to="/auth">Entrar</Link>
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+};
