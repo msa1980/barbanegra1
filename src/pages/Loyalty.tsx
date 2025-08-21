@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,66 +6,71 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Gift, Star, Users, Trophy, Plus, Search, Crown, Award } from 'lucide-react';
 import DashboardLayout from '@/components/DashboardLayout';
+import { formatDateOnlyBR } from '@/lib/dateUtils';
+import { supabase } from '@/integrations/supabase/client';
 
 const LoyaltyPage = () => {
   const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedTier, setSelectedTier] = useState('all');
+  const [loyaltyCustomers, setLoyaltyCustomers] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isAddPointsOpen, setIsAddPointsOpen] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
+  const [pointsToAdd, setPointsToAdd] = useState('');
 
-  // Dados mockados para demonstração
-  const loyaltyCustomers = [
-    {
-      id: 1,
-      name: 'Maria Silva',
-      email: 'maria@email.com',
-      phone: '(11) 99999-1111',
-      points: 2450,
-      tier: 'gold',
-      totalSpent: 3200,
-      visits: 24,
-      joinDate: '2023-01-15',
-      lastVisit: '2024-01-20'
-    },
-    {
-      id: 2,
-      name: 'Ana Costa',
-      email: 'ana@email.com',
-      phone: '(11) 99999-2222',
-      points: 1850,
-      tier: 'silver',
-      totalSpent: 2400,
-      visits: 18,
-      joinDate: '2023-03-10',
-      lastVisit: '2024-01-18'
-    },
-    {
-      id: 3,
-      name: 'Carla Santos',
-      email: 'carla@email.com',
-      phone: '(11) 99999-3333',
-      points: 3200,
-      tier: 'platinum',
-      totalSpent: 4800,
-      visits: 32,
-      joinDate: '2022-11-05',
-      lastVisit: '2024-01-22'
-    },
-    {
-      id: 4,
-      name: 'Julia Oliveira',
-      email: 'julia@email.com',
-      phone: '(11) 99999-4444',
-      points: 850,
-      tier: 'bronze',
-      totalSpent: 1200,
-      visits: 8,
-      joinDate: '2023-08-20',
-      lastVisit: '2024-01-15'
+  useEffect(() => {
+    fetchLoyaltyCustomers();
+  }, []);
+
+  const fetchLoyaltyCustomers = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('loyalty_customers')
+        .select(`
+          *,
+          customers(id, name, email, phone, created_at)
+        `)
+        .order('total_points', { ascending: false });
+
+      if (error) throw error;
+
+      const formattedCustomers = data?.map(customer => ({
+        id: customer.customer_id,
+        name: customer.customers?.name || 'Nome não encontrado',
+        email: customer.customers?.email || 'Email não encontrado',
+        phone: customer.customers?.phone || 'Telefone não encontrado',
+        points: customer.total_points || 0,
+        visits: customer.total_visits || 0,
+        tier: getTierByPoints(customer.total_points || 0),
+        joinDate: customer.customers?.created_at || new Date().toISOString(),
+        lastVisit: customer.updated_at || new Date().toISOString(),
+        totalSpent: 0 // Pode ser calculado posteriormente se necessário
+      })) || [];
+
+      setLoyaltyCustomers(formattedCustomers);
+    } catch (error) {
+      console.error('Erro ao buscar clientes de fidelidade:', error);
+      toast({
+        title: "Erro",
+        description: "Erro ao carregar clientes de fidelidade",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
     }
-  ];
+  };
+
+  const getTierByPoints = (points: number) => {
+    if (points >= 3000) return 'platinum';
+    if (points >= 2000) return 'gold';
+    if (points >= 1000) return 'silver';
+    return 'bronze';
+  };
 
   const rewards = [
     {
@@ -148,11 +153,66 @@ const LoyaltyPage = () => {
     return matchesSearch && matchesTier;
   });
 
-  const handleAddPoints = (customerId: number, points: number) => {
-    toast({
-      title: "Pontos adicionados",
-      description: `${points} pontos foram adicionados ao cliente.`,
-    });
+  const handleAddPoints = async () => {
+    if (!selectedCustomer || !pointsToAdd || parseInt(pointsToAdd) <= 0) {
+      toast({
+        title: "Erro",
+        description: "Por favor, selecione um cliente e insira uma quantidade válida de pontos.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      const pointsValue = parseInt(pointsToAdd);
+      
+      // Atualizar pontos na tabela loyalty_customers
+      const { error: updateError } = await supabase
+        .from('loyalty_customers')
+        .update({
+          total_points: selectedCustomer.points + pointsValue,
+          updated_at: new Date().toISOString()
+        })
+        .eq('customer_id', selectedCustomer.id);
+
+      if (updateError) throw updateError;
+
+      // Adicionar registro no histórico de pontos
+      const { error: historyError } = await supabase
+        .from('points_history')
+        .insert([
+          {
+            customer_id: selectedCustomer.id,
+            points: pointsValue,
+            description: 'Pontos adicionados manualmente'
+          }
+        ]);
+
+      if (historyError) throw historyError;
+
+      toast({
+        title: "Pontos adicionados",
+        description: `${pointsValue} pontos foram adicionados ao cliente ${selectedCustomer.name}.`,
+      });
+
+      // Recarregar dados e fechar modal
+      fetchLoyaltyCustomers();
+      setIsAddPointsOpen(false);
+      setSelectedCustomer(null);
+      setPointsToAdd('');
+    } catch (error) {
+      console.error('Erro ao adicionar pontos:', error);
+      toast({
+        title: "Erro",
+        description: "Erro ao adicionar pontos. Tente novamente.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const openAddPointsModal = (customer: any) => {
+    setSelectedCustomer(customer);
+    setIsAddPointsOpen(true);
   };
 
   const handleRedeemReward = (customerId: number, rewardId: number) => {
@@ -228,7 +288,16 @@ const LoyaltyPage = () => {
                 </div>
 
                 <div className="space-y-4">
-                  {filteredCustomers.map((customer) => (
+                  {loading ? (
+                    <div className="text-center py-8">
+                      <div className="text-muted-foreground">Carregando clientes...</div>
+                    </div>
+                  ) : filteredCustomers.length === 0 ? (
+                    <div className="text-center py-8">
+                      <div className="text-muted-foreground">Nenhum cliente encontrado no programa de fidelidade.</div>
+                    </div>
+                  ) : (
+                    filteredCustomers.map((customer) => (
                     <div key={customer.id} className="border rounded-lg p-6">
                       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                         <div className="flex items-center gap-4">
@@ -264,7 +333,7 @@ const LoyaltyPage = () => {
                             <Button 
                               size="sm" 
                               variant="outline"
-                              onClick={() => handleAddPoints(customer.id, 100)}
+                              onClick={() => openAddPointsModal(customer)}
                             >
                               <Plus className="h-4 w-4 mr-1" />
                               Pontos
@@ -279,7 +348,8 @@ const LoyaltyPage = () => {
                         </div>
                       </div>
                     </div>
-                  ))}
+                  ))
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -458,6 +528,46 @@ const LoyaltyPage = () => {
             </Card>
           </TabsContent>
         </Tabs>
+
+        {/* Modal para adicionar pontos */}
+        <Dialog open={isAddPointsOpen} onOpenChange={setIsAddPointsOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Adicionar Pontos</DialogTitle>
+              <DialogDescription>
+                Adicione pontos para o cliente {selectedCustomer?.name}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="points">Quantidade de pontos</Label>
+                <Input
+                  id="points"
+                  type="number"
+                  placeholder="Digite a quantidade de pontos"
+                  value={pointsToAdd}
+                  onChange={(e) => setPointsToAdd(e.target.value)}
+                  min="1"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button 
+                  variant="outline" 
+                  onClick={() => {
+                    setIsAddPointsOpen(false);
+                    setSelectedCustomer(null);
+                    setPointsToAdd('');
+                  }}
+                >
+                  Cancelar
+                </Button>
+                <Button onClick={handleAddPoints}>
+                  Adicionar Pontos
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );

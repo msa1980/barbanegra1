@@ -7,9 +7,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { DatePicker } from '@/components/DatePicker';
 import { useToast } from '@/hooks/use-toast';
-import { Plus, Search, Edit, Trash, Calendar, Clock, User, Scissors } from 'lucide-react';
+import { Plus, Search, Edit, Trash, Calendar, Clock, User, Scissors, List } from 'lucide-react';
 import DashboardLayout from '@/components/DashboardLayout';
+import CalendarView from '@/components/CalendarView';
+import { formatDateBR, isoToDatetimeLocalBR, datetimeLocalToISOBR, getNowDatetimeLocalBR } from '@/lib/dateUtils';
 
 interface Appointment {
   id: string;
@@ -22,7 +26,14 @@ interface Appointment {
   created_at: string;
   customers?: { name: string; phone: string };
   employees?: { name: string };
-  services?: { name: string; price: number; duration: number };
+  services?: { name: string; price: number; duration_minutes: number };
+}
+
+interface AppointmentService {
+  id: string;
+  appointment_id: string;
+  service_id: string;
+  services?: { name: string; price: number; duration_minutes: number };
 }
 
 interface Customer {
@@ -40,7 +51,7 @@ interface Service {
   id: string;
   name: string;
   price: number;
-  duration: number;
+  duration_minutes: number;
 }
 
 const Appointments = () => {
@@ -55,11 +66,27 @@ const Appointments = () => {
   const [formData, setFormData] = useState({
     customer_id: '',
     employee_id: '',
-    service_id: '',
+    service_ids: [] as string[],
     appointment_date: '',
+    appointment_time: '',
     status: 'agendado' as const,
     notes: ''
   });
+  const [viewMode, setViewMode] = useState<'calendar' | 'list'>('list');
+  const [showTimePicker, setShowTimePicker] = useState(false);
+
+  // Fechar seletor de horário ao clicar fora
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Element;
+      if (showTimePicker && !target.closest('.time-picker-container')) {
+        setShowTimePicker(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showTimePicker]);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -77,13 +104,14 @@ const Appointments = () => {
           *,
           customers(name, phone),
           employees(name),
-          services(name, price, duration)
+          services(name, price, duration_minutes)
         `)
         .order('appointment_date', { ascending: true });
 
       if (error) throw error;
       setAppointments(data || []);
     } catch (error) {
+      console.error('Erro detalhado:', error);
       toast({
         title: "Erro",
         description: "Erro ao carregar agendamentos",
@@ -98,9 +126,9 @@ const Appointments = () => {
     try {
       const { data, error } = await supabase
         .from('customers')
-        .select('id, name, phone')
+        .select('*')
         .order('name');
-      
+
       if (error) throw error;
       setCustomers(data || []);
     } catch (error) {
@@ -112,9 +140,9 @@ const Appointments = () => {
     try {
       const { data, error } = await supabase
         .from('employees')
-        .select('id, name')
+        .select('*')
         .order('name');
-      
+
       if (error) throw error;
       setEmployees(data || []);
     } catch (error) {
@@ -126,9 +154,9 @@ const Appointments = () => {
     try {
       const { data, error } = await supabase
         .from('services')
-        .select('id, name, price, duration')
+        .select('*')
         .order('name');
-      
+
       if (error) throw error;
       setServices(data || []);
     } catch (error) {
@@ -136,115 +164,109 @@ const Appointments = () => {
     }
   };
 
-  const validateForm = () => {
-    const errors: string[] = [];
-    
-    if (!formData.customer_id) {
-      errors.push('Cliente é obrigatório');
+  const checkTimeConflict = async (employeeId: string, appointmentDate: string, excludeId?: string) => {
+    const appointmentTime = new Date(appointmentDate);
+    const startTime = new Date(appointmentTime.getTime() - 30 * 60000); // 30 min antes
+    const endTime = new Date(appointmentTime.getTime() + 30 * 60000); // 30 min depois
+
+    let query = supabase
+      .from('appointments')
+      .select('id')
+      .eq('employee_id', employeeId)
+      .gte('appointment_date', startTime.toISOString())
+      .lte('appointment_date', endTime.toISOString())
+      .neq('status', 'cancelado');
+
+    if (excludeId) {
+      query = query.neq('id', excludeId);
     }
-    
-    if (!formData.employee_id) {
-      errors.push('Funcionário é obrigatório');
+
+    const { data, error } = await query;
+
+    if (error) {
+      console.error('Erro ao verificar conflito:', error);
+      return false;
     }
-    
-    if (!formData.service_id) {
-      errors.push('Serviço é obrigatório');
-    }
-    
-    if (!formData.appointment_date) {
-      errors.push('Data e hora são obrigatórias');
-    } else {
-      const appointmentDate = new Date(formData.appointment_date);
-      const now = new Date();
-      
-      if (appointmentDate <= now) {
-        errors.push('A data do agendamento deve ser futura');
-      }
-      
-      // Verificar se é um horário comercial (8h às 18h)
-      const hour = appointmentDate.getHours();
-      if (hour < 8 || hour >= 18) {
-        errors.push('Agendamentos devem ser entre 8h e 18h');
-      }
-      
-      // Verificar se não é domingo
-      if (appointmentDate.getDay() === 0) {
-        errors.push('Não é possível agendar aos domingos');
-      }
-    }
-    
-    return errors;
+
+    return data && data.length > 0;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    // Validar formulário
-    const validationErrors = validateForm();
-    if (validationErrors.length > 0) {
+
+    if (!formData.customer_id || !formData.employee_id || formData.service_ids.length === 0 || !formData.appointment_date || !formData.appointment_time) {
       toast({
-        title: "Erro de Validação",
-        description: validationErrors.join(', '),
+        title: "Erro",
+        description: "Preencha todos os campos obrigatórios e selecione pelo menos um serviço",
         variant: "destructive",
       });
       return;
     }
-    
+
+    // Combinar data e hora
+    const appointmentDateTime = `${formData.appointment_date}T${formData.appointment_time}:00`;
+    const appointmentDateISO = new Date(appointmentDateTime).toISOString();
+
+    // Verificar conflito de horário
+    const hasConflict = await checkTimeConflict(
+      formData.employee_id,
+      appointmentDateISO,
+      editingAppointment?.id
+    );
+
+    if (hasConflict) {
+      toast({
+        title: "Conflito de horário",
+        description: "Já existe um agendamento próximo a este horário para o funcionário selecionado",
+        variant: "destructive",
+      });
+      return;
+    }
+
     try {
-      // Verificar conflitos de horário
-      if (!editingAppointment) {
-        const { data: conflictingAppointments, error: conflictError } = await supabase
-          .from('appointments')
-          .select('id')
-          .eq('employee_id', formData.employee_id)
-          .eq('appointment_date', formData.appointment_date)
-          .neq('status', 'cancelado');
-        
-        if (conflictError) throw conflictError;
-        
-        if (conflictingAppointments && conflictingAppointments.length > 0) {
-          toast({
-            title: "Conflito de Horário",
-            description: "Já existe um agendamento para este funcionário neste horário",
-            variant: "destructive",
-          });
-          return;
-        }
-      }
-      
+      // Para compatibilidade, vamos usar apenas o primeiro serviço selecionado por enquanto
+      const dataToSave = {
+        customer_id: formData.customer_id,
+        employee_id: formData.employee_id,
+        service_id: formData.service_ids[0], // Primeiro serviço selecionado
+        appointment_date: appointmentDateISO,
+        status: formData.status,
+        notes: formData.notes
+      };
+
       if (editingAppointment) {
         const { error } = await supabase
           .from('appointments')
-          .update(formData)
+          .update(dataToSave)
           .eq('id', editingAppointment.id);
-        
+
         if (error) throw error;
-        
+
         toast({
           title: "Sucesso",
-          description: "Agendamento atualizado com sucesso!",
+          description: "Agendamento atualizado com sucesso",
         });
       } else {
         const { error } = await supabase
           .from('appointments')
-          .insert([formData]);
-        
+          .insert([dataToSave]);
+
         if (error) throw error;
-        
+
         toast({
           title: "Sucesso",
-          description: "Agendamento criado com sucesso!",
+          description: "Agendamento criado com sucesso",
         });
       }
-      
+
       setIsDialogOpen(false);
       setEditingAppointment(null);
       resetForm();
       fetchAppointments();
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: "Erro",
-        description: error.message || "Erro ao salvar agendamento",
+        description: "Erro ao salvar agendamento",
         variant: "destructive",
       });
     }
@@ -252,11 +274,16 @@ const Appointments = () => {
 
   const handleEdit = (appointment: Appointment) => {
     setEditingAppointment(appointment);
+    const dateTime = new Date(appointment.appointment_date);
+    const date = dateTime.toISOString().split('T')[0];
+    const time = dateTime.toTimeString().slice(0, 5);
+    
     setFormData({
       customer_id: appointment.customer_id,
       employee_id: appointment.employee_id,
-      service_id: appointment.service_id,
-      appointment_date: new Date(appointment.appointment_date).toISOString().slice(0, 16),
+      service_ids: [appointment.service_id], // Por enquanto, mantém compatibilidade
+      appointment_date: date,
+      appointment_time: time,
       status: appointment.status,
       notes: appointment.notes || ''
     });
@@ -265,20 +292,20 @@ const Appointments = () => {
 
   const handleDelete = async (id: string) => {
     if (!confirm('Tem certeza que deseja excluir este agendamento?')) return;
-    
+
     try {
       const { error } = await supabase
         .from('appointments')
         .delete()
         .eq('id', id);
-      
+
       if (error) throw error;
-      
+
       toast({
         title: "Sucesso",
-        description: "Agendamento excluído com sucesso!",
+        description: "Agendamento excluído com sucesso",
       });
-      
+
       fetchAppointments();
     } catch (error) {
       toast({
@@ -293,32 +320,36 @@ const Appointments = () => {
     setFormData({
       customer_id: '',
       employee_id: '',
-      service_id: '',
+      service_ids: [],
       appointment_date: '',
+      appointment_time: '',
       status: 'agendado',
       notes: ''
     });
   };
 
-  const filteredAppointments = appointments.filter(appointment =>
-    appointment.customers?.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    appointment.employees?.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    appointment.services?.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredAppointments = appointments.filter(appointment => {
+    const searchLower = searchTerm.toLowerCase();
+    return (
+      appointment.customers?.name.toLowerCase().includes(searchLower) ||
+      appointment.employees?.name.toLowerCase().includes(searchLower) ||
+      appointment.services?.name.toLowerCase().includes(searchLower)
+    );
+  });
 
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'agendado': return 'bg-blue-100 text-blue-800';
       case 'confirmado': return 'bg-green-100 text-green-800';
       case 'em_andamento': return 'bg-yellow-100 text-yellow-800';
-      case 'concluido': return 'bg-purple-100 text-purple-800';
+      case 'concluido': return 'bg-gray-100 text-gray-800';
       case 'cancelado': return 'bg-red-100 text-red-800';
       default: return 'bg-gray-100 text-gray-800';
     }
   };
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleString('pt-BR');
+    return formatDateBR(dateString);
   };
 
   const formatPrice = (price: number) => {
@@ -328,11 +359,29 @@ const Appointments = () => {
     }).format(price);
   };
 
+  const handleDateSelect = (date: Date) => {
+    const dateStr = date.toISOString().split('T')[0];
+    const timeStr = date.toTimeString().slice(0, 5);
+    setFormData(prev => ({ 
+      ...prev, 
+      appointment_date: dateStr,
+      appointment_time: timeStr
+    }));
+    setIsDialogOpen(true);
+  };
+
+  const handleAppointmentClick = (appointment: Appointment) => {
+    handleEdit(appointment);
+  };
+
   if (loading) {
     return (
       <DashboardLayout>
         <div className="flex items-center justify-center h-64">
-          <div className="text-lg">Carregando agendamentos...</div>
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+            <p>Carregando agendamentos...</p>
+          </div>
         </div>
       </DashboardLayout>
     );
@@ -340,244 +389,343 @@ const Appointments = () => {
 
   return (
     <DashboardLayout>
-      
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="space-y-8">
         <div className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-3xl font-bold text-foreground">Agendamentos</h1>
             <p className="text-muted-foreground mt-2">Gerencie os agendamentos do seu salão</p>
           </div>
-          
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-            <DialogTrigger asChild>
-              <Button 
-                onClick={() => {
-                  setEditingAppointment(null);
-                  resetForm();
-                }}
-                className="bg-gradient-primary hover:bg-gradient-primary/90"
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                Novo Agendamento
-              </Button>
-            </DialogTrigger>
-            
-            <DialogContent className="max-w-md">
-              <DialogHeader>
-                <DialogTitle>
-                  {editingAppointment ? 'Editar Agendamento' : 'Novo Agendamento'}
-                </DialogTitle>
-                <DialogDescription>
-                  {editingAppointment ? 'Atualize as informações do agendamento.' : 'Preencha os dados para criar um novo agendamento.'}
-                </DialogDescription>
-              </DialogHeader>
-              
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div>
-                  <Label htmlFor="customer_id">Cliente <span className="text-red-500">*</span></Label>
-                  <Select value={formData.customer_id} onValueChange={(value) => setFormData({...formData, customer_id: value})} required>
-                    <SelectTrigger className={!formData.customer_id ? 'border-red-300' : ''}>
-                      <SelectValue placeholder="Selecione um cliente" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {customers.map((customer) => (
-                        <SelectItem key={customer.id} value={customer.id}>
-                          {customer.name} - {customer.phone}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                
-                <div>
-                  <Label htmlFor="employee_id">Funcionário <span className="text-red-500">*</span></Label>
-                  <Select value={formData.employee_id} onValueChange={(value) => setFormData({...formData, employee_id: value})} required>
-                    <SelectTrigger className={!formData.employee_id ? 'border-red-300' : ''}>
-                      <SelectValue placeholder="Selecione um funcionário" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {employees.map((employee) => (
-                        <SelectItem key={employee.id} value={employee.id}>
-                          {employee.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                
-                <div>
-                  <Label htmlFor="service_id">Serviço <span className="text-red-500">*</span></Label>
-                  <Select value={formData.service_id} onValueChange={(value) => setFormData({...formData, service_id: value})} required>
-                    <SelectTrigger className={!formData.service_id ? 'border-red-300' : ''}>
-                      <SelectValue placeholder="Selecione um serviço" />
-                    </SelectTrigger>
-                    <SelectContent>
+          <div className="flex items-center gap-2">
+            <Tabs value={viewMode} onValueChange={(value) => setViewMode(value as 'calendar' | 'list')} className="w-auto">
+              <TabsList>
+                <TabsTrigger value="calendar" className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4" />
+                  Calendário
+                </TabsTrigger>
+                <TabsTrigger value="list" className="flex items-center gap-2">
+                  <List className="w-4 h-4" />
+                  Lista
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+              <DialogTrigger asChild>
+                <Button onClick={() => { resetForm(); setEditingAppointment(null); }}>
+                  <Plus className="w-4 h-4 mr-2" />
+                  Novo Agendamento
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>
+                    {editingAppointment ? 'Editar Agendamento' : 'Novo Agendamento'}
+                  </DialogTitle>
+                  <DialogDescription>
+                    {editingAppointment ? 'Atualize as informações do agendamento.' : 'Preencha as informações para criar um novo agendamento.'}
+                  </DialogDescription>
+                </DialogHeader>
+                <form onSubmit={handleSubmit} className="space-y-4 p-1">
+                  <div className="space-y-2">
+                    <Label htmlFor="customer">Cliente *</Label>
+                    <Select value={formData.customer_id} onValueChange={(value) => setFormData(prev => ({ ...prev, customer_id: value }))}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione um cliente" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {customers.map((customer) => (
+                          <SelectItem key={customer.id} value={customer.id}>
+                            {customer.name} - {customer.phone}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="employee">Funcionário *</Label>
+                    <Select value={formData.employee_id} onValueChange={(value) => setFormData(prev => ({ ...prev, employee_id: value }))}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione um funcionário" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {employees.map((employee) => (
+                          <SelectItem key={employee.id} value={employee.id}>
+                            {employee.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="services">Serviços *</Label>
+                    <div className="grid grid-cols-1 gap-2 max-h-40 overflow-y-auto border rounded-md p-3 bg-gray-50">
                       {services.map((service) => (
-                        <SelectItem key={service.id} value={service.id}>
-                          {service.name} - {formatPrice(service.price)} ({service.duration}min)
-                        </SelectItem>
+                        <div key={service.id} className="flex items-center space-x-3 p-2 hover:bg-white rounded transition-colors">
+                          <input
+                            type="checkbox"
+                            id={`service-${service.id}`}
+                            checked={formData.service_ids.includes(service.id)}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setFormData(prev => ({
+                                  ...prev,
+                                  service_ids: [...prev.service_ids, service.id]
+                                }));
+                              } else {
+                                setFormData(prev => ({
+                                  ...prev,
+                                  service_ids: prev.service_ids.filter(id => id !== service.id)
+                                }));
+                              }
+                            }}
+                            className="w-4 h-4 text-primary border-gray-300 rounded focus:ring-primary"
+                          />
+                          <label htmlFor={`service-${service.id}`} className="text-sm cursor-pointer flex-1 font-medium">
+                            <span className="block">{service.name}</span>
+                            <span className="text-xs text-gray-500">{formatPrice(service.price)} • {service.duration_minutes}min</span>
+                          </label>
+                        </div>
                       ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                
-                <div>
-                  <Label htmlFor="appointment_date">Data e Hora <span className="text-red-500">*</span></Label>
-                  <Input
-                    id="appointment_date"
-                    type="datetime-local"
-                    value={formData.appointment_date}
-                    onChange={(e) => setFormData({...formData, appointment_date: e.target.value})}
-                    className={!formData.appointment_date ? 'border-red-300' : ''}
-                    min={new Date().toISOString().slice(0, 16)}
-                    required
-                  />
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Horário comercial: 8h às 18h (exceto domingos)
-                  </p>
-                </div>
-                
-                <div>
-                  <Label htmlFor="status">Status</Label>
-                  <Select value={formData.status} onValueChange={(value: any) => setFormData({...formData, status: value})}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="agendado">Agendado</SelectItem>
-                      <SelectItem value="confirmado">Confirmado</SelectItem>
-                      <SelectItem value="em_andamento">Em Andamento</SelectItem>
-                      <SelectItem value="concluido">Concluído</SelectItem>
-                      <SelectItem value="cancelado">Cancelado</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                
-                <div>
-                  <Label htmlFor="notes">Observações</Label>
-                  <Textarea
-                    id="notes"
-                    value={formData.notes}
-                    onChange={(e) => setFormData({...formData, notes: e.target.value})}
-                    placeholder="Observações sobre o agendamento..."
-                  />
-                </div>
-                
-                <div className="flex gap-2 pt-4">
-                  <Button type="submit" className="flex-1">
-                    {editingAppointment ? 'Atualizar' : 'Criar'} Agendamento
-                  </Button>
-                  <Button 
-                    type="button" 
-                    variant="outline" 
-                    onClick={() => {
-                      setIsDialogOpen(false);
-                      setEditingAppointment(null);
-                      resetForm();
-                    }}
-                  >
-                    Cancelar
-                  </Button>
-                </div>
-              </form>
-            </DialogContent>
-          </Dialog>
-        </div>
-        
-        <div className="mb-6">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
-            <Input
-              placeholder="Buscar por cliente, funcionário ou serviço..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10"
-            />
+                    </div>
+                    {formData.service_ids.length === 0 && (
+                      <p className="text-sm text-red-500 mt-1">Selecione pelo menos um serviço</p>
+                    )}
+                    {formData.service_ids.length > 0 && (
+                      <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-md">
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm font-medium text-blue-800">Total dos Serviços:</span>
+                          <span className="text-lg font-bold text-blue-900">
+                            {formatPrice(
+                              formData.service_ids.reduce((total, serviceId) => {
+                                const service = services.find(s => s.id === serviceId);
+                                return total + (service?.price || 0);
+                              }, 0)
+                            )}
+                          </span>
+                        </div>
+                        <div className="text-xs text-blue-600 mt-1">
+                          Duração total: {formData.service_ids.reduce((total, serviceId) => {
+                            const service = services.find(s => s.id === serviceId);
+                            return total + (service?.duration_minutes || 0);
+                          }, 0)} minutos
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="date">Data *</Label>
+                      <DatePicker
+                        value={formData.appointment_date ? new Date(formData.appointment_date + 'T00:00:00') : undefined}
+                        onChange={(date) => {
+                          if (date) {
+                            const isoDate = date.toISOString().split('T')[0];
+                            setFormData(prev => ({ ...prev, appointment_date: isoDate }));
+                          } else {
+                            setFormData(prev => ({ ...prev, appointment_date: '' }));
+                          }
+                        }}
+                        placeholder="Selecionar data"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="time">Hora *</Label>
+                      <div className="relative time-picker-container">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="w-full justify-start text-left font-normal"
+                          onClick={() => setShowTimePicker(!showTimePicker)}
+                        >
+                          <Clock className="mr-2 h-4 w-4" />
+                          {formData.appointment_time || "Selecionar horário"}
+                        </Button>
+                        {showTimePicker && (
+                          <div className="absolute z-10 mt-1 w-full bg-white border border-gray-200 rounded-md shadow-lg max-h-48 overflow-y-auto">
+                            {Array.from({ length: 40 }, (_, i) => {
+                              const hour = Math.floor(i / 4) + 8;
+                              const minute = (i % 4) * 15;
+                              const timeString = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
+                              
+                              if (hour >= 18) return null;
+                              
+                              return (
+                                <button
+                                  key={timeString}
+                                  type="button"
+                                  className="w-full px-3 py-2 text-left hover:bg-gray-100 focus:bg-gray-100 focus:outline-none"
+                                  onClick={() => {
+                                    setFormData(prev => ({ ...prev, appointment_time: timeString }));
+                                    setShowTimePicker(false);
+                                  }}
+                                >
+                                  {timeString}
+                                </button>
+                              );
+                            }).filter(Boolean)}
+                          </div>
+                        )}
+                      </div>
+                      <p className="text-xs text-gray-500 mt-1">Horário de funcionamento: 08:00 às 18:00</p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="status">Status</Label>
+                    <Select value={formData.status} onValueChange={(value: any) => setFormData(prev => ({ ...prev, status: value }))}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="agendado">Agendado</SelectItem>
+                        <SelectItem value="confirmado">Confirmado</SelectItem>
+                        <SelectItem value="em_andamento">Em Andamento</SelectItem>
+                        <SelectItem value="concluido">Concluído</SelectItem>
+                        <SelectItem value="cancelado">Cancelado</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="notes">Observações</Label>
+                    <Textarea
+                      id="notes"
+                      placeholder="Observações sobre o agendamento..."
+                      value={formData.notes}
+                      onChange={(e) => setFormData(prev => ({ ...prev, notes: e.target.value }))}
+                      rows={3}
+                      className="resize-none"
+                    />
+                  </div>
+
+                  <div className="flex gap-2 pt-4">
+                    <Button type="submit" className="flex-1">
+                      {editingAppointment ? 'Atualizar' : 'Criar'} Agendamento
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setIsDialogOpen(false);
+                        setEditingAppointment(null);
+                        resetForm();
+                      }}
+                    >
+                      Cancelar
+                    </Button>
+                  </div>
+                </form>
+              </DialogContent>
+            </Dialog>
           </div>
         </div>
         
-        <div className="grid gap-4">
-          {filteredAppointments.length === 0 ? (
-            <Card>
-              <CardContent className="flex flex-col items-center justify-center py-12">
-                <Calendar className="w-12 h-12 text-muted-foreground mb-4" />
-                <h3 className="text-lg font-semibold mb-2">Nenhum agendamento encontrado</h3>
-                <p className="text-muted-foreground text-center">
-                  {searchTerm ? 'Tente ajustar sua busca.' : 'Comece criando seu primeiro agendamento.'}
-                </p>
-              </CardContent>
-            </Card>
-          ) : (
-            filteredAppointments.map((appointment) => (
-              <Card key={appointment.id} className="hover:shadow-md transition-shadow">
-                <CardContent className="p-6">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-4 mb-3">
-                        <div className="flex items-center gap-2">
-                          <User className="w-4 h-4 text-muted-foreground" />
-                          <span className="font-semibold">{appointment.customers?.name}</span>
-                          <span className="text-sm text-muted-foreground">({appointment.customers?.phone})</span>
-                        </div>
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(appointment.status)}`}>
-                          {appointment.status.charAt(0).toUpperCase() + appointment.status.slice(1).replace('_', ' ')}
-                        </span>
-                      </div>
-                      
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-                        <div className="flex items-center gap-2">
-                          <Scissors className="w-4 h-4 text-muted-foreground" />
-                          <span>{appointment.services?.name}</span>
-                          <span className="text-muted-foreground">({appointment.services?.duration}min)</span>
+        {viewMode === 'calendar' ? (
+          <CalendarView 
+            appointments={appointments}
+            onDateSelect={handleDateSelect}
+            onAppointmentClick={handleAppointmentClick}
+          />
+        ) : (
+          <>
+            <div className="mb-6">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+                <Input
+                  placeholder="Buscar por cliente, funcionário ou serviço..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+            </div>
+            
+            <div className="grid gap-4">
+              {filteredAppointments.length === 0 ? (
+                <Card>
+                  <CardContent className="flex flex-col items-center justify-center py-12">
+                    <Calendar className="w-12 h-12 text-muted-foreground mb-4" />
+                    <h3 className="text-lg font-semibold mb-2">Nenhum agendamento encontrado</h3>
+                    <p className="text-muted-foreground text-center">
+                      {searchTerm ? 'Tente ajustar sua busca.' : 'Comece criando seu primeiro agendamento.'}
+                    </p>
+                  </CardContent>
+                </Card>
+              ) : (
+                filteredAppointments.map((appointment) => (
+                  <Card key={appointment.id} className="hover:shadow-md transition-shadow">
+                    <CardContent className="p-6">
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-4 mb-3">
+                            <div className="flex items-center gap-2">
+                              <User className="w-4 h-4 text-muted-foreground" />
+                              <span className="font-semibold">{appointment.customers?.name}</span>
+                              <span className="text-sm text-muted-foreground">({appointment.customers?.phone})</span>
+                            </div>
+                            <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(appointment.status)}`}>
+                              {appointment.status.charAt(0).toUpperCase() + appointment.status.slice(1).replace('_', ' ')}
+                            </span>
+                          </div>
+                          
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                            <div className="flex items-center gap-2">
+                              <Scissors className="w-4 h-4 text-muted-foreground" />
+                              <span>{appointment.services?.name}</span>
+                              <span className="text-muted-foreground">({appointment.services?.duration_minutes}min)</span>
+                            </div>
+                            
+                            <div className="flex items-center gap-2">
+                              <User className="w-4 h-4 text-muted-foreground" />
+                              <span>{appointment.employees?.name}</span>
+                            </div>
+                            
+                            <div className="flex items-center gap-2">
+                              <Clock className="w-4 h-4 text-muted-foreground" />
+                              <span>{formatDate(appointment.appointment_date)}</span>
+                            </div>
+                          </div>
+                          
+                          <div className="mt-3 flex items-center justify-between">
+                            <span className="font-semibold text-lg">
+                              {formatPrice(appointment.services?.price || 0)}
+                            </span>
+                            
+                            {appointment.notes && (
+                              <p className="text-sm text-muted-foreground italic max-w-md truncate">
+                                {appointment.notes}
+                              </p>
+                            )}
+                          </div>
                         </div>
                         
-                        <div className="flex items-center gap-2">
-                          <User className="w-4 h-4 text-muted-foreground" />
-                          <span>{appointment.employees?.name}</span>
-                        </div>
-                        
-                        <div className="flex items-center gap-2">
-                          <Clock className="w-4 h-4 text-muted-foreground" />
-                          <span>{formatDate(appointment.appointment_date)}</span>
+                        <div className="flex gap-2 ml-4">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleEdit(appointment)}
+                          >
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleDelete(appointment.id)}
+                            className="text-red-600 hover:text-red-700"
+                          >
+                            <Trash className="w-4 h-4" />
+                          </Button>
                         </div>
                       </div>
-                      
-                      <div className="mt-3 flex items-center justify-between">
-                        <span className="font-semibold text-lg">
-                          {formatPrice(appointment.services?.price || 0)}
-                        </span>
-                        
-                        {appointment.notes && (
-                          <p className="text-sm text-muted-foreground italic max-w-md truncate">
-                            {appointment.notes}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                    
-                    <div className="flex gap-2 ml-4">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleEdit(appointment)}
-                      >
-                        <Edit className="w-4 h-4" />
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleDelete(appointment.id)}
-                        className="text-red-600 hover:text-red-700"
-                      >
-                        <Trash className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))
-          )}
-        </div>
+                    </CardContent>
+                  </Card>
+                ))
+              )}
+            </div>
+          </>
+        )}
       </div>
     </DashboardLayout>
   );

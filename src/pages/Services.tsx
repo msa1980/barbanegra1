@@ -62,13 +62,41 @@ const Services = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
+    // Validações básicas
+    if (!formData.name.trim()) {
+      toast({
+        title: "Erro",
+        description: "Nome do serviço é obrigatório.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    if (!formData.price || isNaN(parseFloat(formData.price))) {
+      toast({
+        title: "Erro",
+        description: "Preço deve ser um número válido.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    if (!formData.duration || isNaN(parseInt(formData.duration))) {
+      toast({
+        title: "Erro",
+        description: "Duração deve ser um número válido em minutos.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     try {
       const serviceData = {
-        name: formData.name,
-        description: formData.description,
+        name: formData.name.trim(),
+        description: formData.description.trim(),
         price: parseFloat(formData.price),
-        duration: parseInt(formData.duration),
-        category: formData.category
+        duration_minutes: parseInt(formData.duration),
+        category: formData.category.trim()
       };
 
       if (editingService) {
@@ -113,13 +141,16 @@ const Services = () => {
   const handleEdit = (service: Service) => {
     setEditingService(service);
     setFormData({
-      name: service.name,
+      name: service.name || "",
       description: service.description || "",
-      price: service.price.toString(),
-      duration: service.duration.toString(),
+      price: service.price ? service.price.toString() : "",
+      duration: service.duration_minutes ? service.duration_minutes.toString() : "",
       category: service.category || ""
     });
-    setIsDialogOpen(true);
+    // Garantir que o diálogo abra
+    setTimeout(() => {
+      setIsDialogOpen(true);
+    }, 0);
   };
 
   const handleDelete = async (id: string) => {
@@ -161,9 +192,14 @@ const Services = () => {
     }).format(price);
   };
 
-  const formatDuration = (duration: number) => {
-    const hours = Math.floor(duration / 60);
-    const minutes = duration % 60;
+  const formatDuration = (duration_minutes: number) => {
+    // Verificar se duration_minutes é um número válido
+    if (!duration_minutes || isNaN(duration_minutes) || duration_minutes <= 0) {
+      return '0min';
+    }
+    
+    const hours = Math.floor(duration_minutes / 60);
+    const minutes = duration_minutes % 60;
     
     if (hours > 0 && minutes > 0) {
       return `${hours}h ${minutes}min`;
@@ -182,9 +218,14 @@ const Services = () => {
             <h1 className="text-3xl font-bold text-gray-900">Serviços</h1>
             <p className="text-gray-600 mt-1">Gerencie os serviços do seu salão</p>
           </div>
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <Dialog open={isDialogOpen} onOpenChange={(open) => {
+            setIsDialogOpen(open);
+            if (open) {
+              resetForm();
+            }
+          }}>
             <DialogTrigger asChild>
-              <Button onClick={resetForm}>
+              <Button>
                 <Plus className="h-4 w-4 mr-2" />
                 Novo Serviço
               </Button>
@@ -326,7 +367,7 @@ const Services = () => {
                     </div>
                     <div className="flex items-center text-gray-500">
                       <Clock className="h-4 w-4 mr-1" />
-                      <span className="text-sm">{formatDuration(service.duration)}</span>
+                      <span className="text-sm">{formatDuration(service.duration_minutes)}</span>
                     </div>
                   </div>
                 </CardContent>

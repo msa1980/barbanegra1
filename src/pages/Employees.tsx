@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/DashboardLayout";
+import { formatDateOnlyBR } from "@/lib/dateUtils";
 
 interface Employee {
   id: string;
@@ -332,7 +333,7 @@ const Employees = () => {
                     )}
                     {employee.hire_date && (
                       <div className="text-xs text-gray-500 mt-2">
-                        Contratado em: {new Date(employee.hire_date).toLocaleDateString('pt-BR')}
+                        Contratado em: {formatDateOnlyBR(employee.hire_date)}
                       </div>
                     )}
                   </div>

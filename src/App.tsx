@@ -14,6 +14,7 @@ import Settings from "./pages/Settings";
 import Reports from "./pages/Reports";
 import Loyalty from "./pages/Loyalty";
 import Financial from "./pages/Financial";
+import PublicBooking from "./pages/PublicBooking";
 
 const queryClient = new QueryClient();
 
@@ -28,6 +29,7 @@ function App() {
             <Routes>
               <Route path="/" element={<Index />} />
               <Route path="/auth" element={<Auth />} />
+              <Route path="/booking" element={<PublicBooking />} />
               <Route path="/clients" element={<Clients />} />
               <Route path="/services" element={<Services />} />
               <Route path="/employees" element={<Employees />} />

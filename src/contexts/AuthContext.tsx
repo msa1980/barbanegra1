@@ -7,7 +7,7 @@ interface AuthContextType {
   session: Session | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
-  signUp: (email: string, password: string) => Promise<{ error: any }>;
+  signUp: (email: string, password: string, fullName?: string, phone?: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
 }
 
@@ -54,16 +54,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { error };
   };
 
-  const signUp = async (email: string, password: string) => {
+  const signUp = async (email: string, password: string, fullName?: string, phone?: string) => {
     const redirectUrl = `${window.location.origin}/`;
     
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
         emailRedirectTo: redirectUrl
       }
     });
+
+    // Se o cadastro foi bem-sucedido e temos dados do usuário, criar registro na tabela customers
+    if (!error && data.user && fullName && phone) {
+      try {
+        const { error: customerError } = await supabase
+          .from('customers')
+          .insert([
+            {
+              name: fullName,
+              email: email,
+              phone: phone,
+              created_at: new Date().toISOString()
+            }
+          ]);
+        
+        if (customerError) {
+          console.error('Erro ao criar registro do cliente:', customerError);
+        }
+      } catch (customerError) {
+        console.error('Erro ao criar registro do cliente:', customerError);
+      }
+    }
+
     return { error };
   };
 

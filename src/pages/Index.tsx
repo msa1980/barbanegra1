@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import DashboardLayout from "@/components/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { formatDateOnlyBR, formatTimeOnlyBR, getNowBR } from '@/lib/dateUtils';
 
 interface Appointment {
   id: string;
@@ -42,18 +43,12 @@ const Index = () => {
   const [stockAlerts, setStockAlerts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [stockLoading, setStockLoading] = useState(true);
+  const [todayRevenue, setTodayRevenue] = useState(0);
+  const [weeklyRevenue, setWeeklyRevenue] = useState<{day: string, value: number, label: string}[]>([]);
+  const [revenueLoading, setRevenueLoading] = useState(true);
   const { toast } = useToast();
 
-  // Mock data for charts - in a real app, this would come from Supabase
-  const weeklyRevenue = [
-    { day: 'Seg', value: 850, label: 'Segunda' },
-    { day: 'Ter', value: 1200, label: 'Terça' },
-    { day: 'Qua', value: 950, label: 'Quarta' },
-    { day: 'Qui', value: 1400, label: 'Quinta' },
-    { day: 'Sex', value: 1800, label: 'Sexta' },
-    { day: 'Sáb', value: 2200, label: 'Sábado' },
-    { day: 'Dom', value: 1100, label: 'Domingo' }
-  ];
+  // Weekly revenue will be calculated from real data
 
   const servicesDistribution = [
     { name: 'Corte', value: 35, color: '#8B5CF6' },
@@ -62,13 +57,14 @@ const Index = () => {
     { name: 'Outros', value: 20, color: '#F59E0B' }
   ];
 
-  const maxRevenue = Math.max(...weeklyRevenue.map(d => d.value));
+  const maxRevenue = weeklyRevenue.length > 0 ? Math.max(...weeklyRevenue.map(d => d.value)) : 0;
 
-  const currentDate = new Date().toLocaleDateString('pt-BR', {
+  const currentDate = getNowBR().toLocaleDateString('pt-BR', {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
-    day: 'numeric'
+    day: 'numeric',
+    timeZone: 'America/Sao_Paulo'
   });
 
 
@@ -76,11 +72,13 @@ const Index = () => {
   useEffect(() => {
     fetchTodayAppointments();
     fetchStockAlerts();
+    fetchTodayRevenue();
+    fetchWeeklyRevenue();
   }, []);
 
   const fetchTodayAppointments = async () => {
     try {
-      const today = new Date().toISOString().split('T')[0];
+      const today = getNowBR().toISOString().split('T')[0];
       
       const { data, error } = await supabase
         .from('appointments')
@@ -131,6 +129,89 @@ const Index = () => {
       setStockAlerts([]);
     } finally {
       setStockLoading(false);
+    }
+  };
+
+  const fetchTodayRevenue = async () => {
+    try {
+      const today = getNowBR().toISOString().split('T')[0];
+      
+      const { data, error } = await supabase
+        .from('appointments')
+        .select(`
+          id,
+          services(price)
+        `)
+        .gte('appointment_date', today + 'T00:00:00')
+        .lt('appointment_date', today + 'T23:59:59')
+        .eq('status', 'concluido');
+
+      if (error) throw error;
+
+      const totalRevenue = data?.reduce((total, appointment) => {
+        return total + (appointment.services?.price || 0);
+      }, 0) || 0;
+
+      setTodayRevenue(totalRevenue);
+    } catch (error) {
+      console.error('Error fetching today revenue:', error);
+      setTodayRevenue(0);
+    }
+  };
+
+  const fetchWeeklyRevenue = async () => {
+    try {
+      const today = getNowBR();
+      const weekStart = new Date(today);
+      weekStart.setDate(today.getDate() - today.getDay()); // Start of week (Sunday)
+      
+      const weeklyData = [];
+      const dayNames = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+      const dayLabels = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+
+      for (let i = 0; i < 7; i++) {
+        const currentDay = new Date(weekStart);
+        currentDay.setDate(weekStart.getDate() + i);
+        const dayStr = currentDay.toISOString().split('T')[0];
+
+        const { data, error } = await supabase
+          .from('appointments')
+          .select(`
+            id,
+            services(price)
+          `)
+          .gte('appointment_date', dayStr + 'T00:00:00')
+          .lt('appointment_date', dayStr + 'T23:59:59')
+          .eq('status', 'concluido');
+
+        if (error) throw error;
+
+        const dayRevenue = data?.reduce((total, appointment) => {
+          return total + (appointment.services?.price || 0);
+        }, 0) || 0;
+
+        weeklyData.push({
+          day: dayNames[i],
+          value: dayRevenue,
+          label: dayLabels[i]
+        });
+      }
+
+      setWeeklyRevenue(weeklyData);
+    } catch (error) {
+      console.error('Error fetching weekly revenue:', error);
+      // Fallback to mock data if there's an error
+      setWeeklyRevenue([
+        { day: 'Dom', value: 0, label: 'Domingo' },
+        { day: 'Seg', value: 0, label: 'Segunda' },
+        { day: 'Ter', value: 0, label: 'Terça' },
+        { day: 'Qua', value: 0, label: 'Quarta' },
+        { day: 'Qui', value: 0, label: 'Quinta' },
+        { day: 'Sex', value: 0, label: 'Sexta' },
+        { day: 'Sáb', value: 0, label: 'Sábado' }
+      ]);
+    } finally {
+      setRevenueLoading(false);
     }
   };
 
@@ -186,10 +267,12 @@ const Index = () => {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-gray-600 mb-1">Faturamento Hoje</p>
-                <p className="text-3xl font-bold text-gray-900">R$ 1.500</p>
+                <p className="text-3xl font-bold text-gray-900">
+                  {revenueLoading ? 'Carregando...' : `R$ ${todayRevenue.toFixed(2).replace('.', ',')}`}
+                </p>
                 <div className="flex items-center mt-1">
                   <ArrowUp className="h-4 w-4 text-green-500 mr-1" />
-                  <p className="text-sm text-green-500">+8% hoje</p>
+                  <p className="text-sm text-green-500">Baseado em agendamentos concluídos</p>
                 </div>
               </div>
               <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
@@ -265,7 +348,7 @@ const Index = () => {
                         <p className="text-sm text-gray-600 mb-1">{appointment.service_name}</p>
                         <div className="flex items-center text-sm text-gray-500">
                           <Clock className="h-4 w-4 mr-1" />
-                          <span>{appointment.appointment_time}</span>
+                          <span>{formatTimeOnlyBR(appointment.appointment_date)}</span>
                           {appointment.employee_name && (
                             <>
                               <span className="mx-2">•</span>
@@ -291,27 +374,36 @@ const Index = () => {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="h-64 p-4">
-                <div className="flex items-end justify-between h-full space-x-2">
-                  {weeklyRevenue.map((data, index) => {
-                    const height = (data.value / maxRevenue) * 100;
-                    return (
-                      <div key={data.day} className="flex flex-col items-center flex-1">
-                        <div className="w-full flex flex-col items-center mb-2">
-                          <div className="text-xs text-gray-600 mb-1">
-                            R$ {data.value.toLocaleString('pt-BR')}
-                          </div>
-                          <div 
-                            className="w-full bg-gradient-to-t from-green-500 to-green-400 rounded-t-sm transition-all duration-500 hover:from-green-600 hover:to-green-500"
-                            style={{ height: `${height}%`, minHeight: '20px' }}
-                          ></div>
-                        </div>
-                        <div className="text-xs font-medium text-gray-700">{data.day}</div>
-                      </div>
-                    );
-                  })}
+              {revenueLoading ? (
+                <div className="flex items-center justify-center h-64">
+                  <div className="text-center">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-600 mx-auto mb-4"></div>
+                    <p className="text-gray-500">Carregando dados da receita...</p>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="h-64 p-4">
+                  <div className="flex items-end justify-between h-full space-x-2">
+                    {weeklyRevenue.map((data, index) => {
+                      const height = maxRevenue > 0 ? (data.value / maxRevenue) * 100 : 0;
+                      return (
+                        <div key={data.day} className="flex flex-col items-center flex-1">
+                          <div className="w-full flex flex-col items-center mb-2">
+                            <div className="text-xs text-gray-600 mb-1">
+                              R$ {data.value.toFixed(2).replace('.', ',')}
+                            </div>
+                            <div 
+                              className="w-full bg-gradient-to-t from-green-500 to-green-400 rounded-t-sm transition-all duration-500 hover:from-green-600 hover:to-green-500"
+                              style={{ height: `${height}%`, minHeight: '20px' }}
+                            ></div>
+                          </div>
+                          <div className="text-xs font-medium text-gray-700">{data.day}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>

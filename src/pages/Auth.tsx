@@ -6,12 +6,14 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Scissors, Sparkles, Lock, Mail } from 'lucide-react';
+import { Scissors, Sparkles, Lock, Mail, User, Phone } from 'lucide-react';
 
 export default function Auth() {
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
   const { user, signIn, signUp } = useAuth();
   const { toast } = useToast();
@@ -26,7 +28,7 @@ export default function Auth() {
 
     try {
       const { error } = isSignUp 
-        ? await signUp(email, password)
+        ? await signUp(email, password, fullName, phone)
         : await signIn(email, password);
 
       if (error) {
@@ -87,10 +89,48 @@ export default function Auth() {
           </CardHeader>
           <CardContent className="px-8 pb-8">
             <form onSubmit={handleSubmit} className="space-y-6">
+              {isSignUp && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="fullName" className="text-gray-700 font-medium flex items-center gap-2">
+                      <User className="h-4 w-4 text-rose-500" />
+                      Nome Completo *
+                    </Label>
+                    <div className="relative">
+                      <Input
+                        id="fullName"
+                        type="text"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Seu nome completo"
+                        required
+                        className="pl-4 pr-4 py-3 border-2 border-gray-200 rounded-xl focus:border-rose-400 focus:ring-4 focus:ring-rose-100 transition-all duration-300 bg-white/70 backdrop-blur-sm hover:bg-white/90"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="phone" className="text-gray-700 font-medium flex items-center gap-2">
+                      <Phone className="h-4 w-4 text-rose-500" />
+                      Telefone *
+                    </Label>
+                    <div className="relative">
+                      <Input
+                        id="phone"
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="(11) 99999-9999"
+                        required
+                        className="pl-4 pr-4 py-3 border-2 border-gray-200 rounded-xl focus:border-rose-400 focus:ring-4 focus:ring-rose-100 transition-all duration-300 bg-white/70 backdrop-blur-sm hover:bg-white/90"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
               <div className="space-y-2">
                 <Label htmlFor="email" className="text-gray-700 font-medium flex items-center gap-2">
                   <Mail className="h-4 w-4 text-rose-500" />
-                  Email
+                  Email *
                 </Label>
                 <div className="relative">
                   <Input

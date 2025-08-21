@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
+import { formatDateOnlyBR } from '@/lib/dateUtils';
 import { 
   DollarSign, 
   TrendingUp, 
@@ -410,7 +411,7 @@ const FinancialPage = () => {
                           <p className="font-medium">{transaction.customer}</p>
                           <p className="text-sm text-muted-foreground">{transaction.service}</p>
                           <p className="text-xs text-muted-foreground">
-                            {transaction.date} às {transaction.time} • {transaction.employee}
+                            {formatDateOnlyBR(transaction.date)} às {transaction.time} • {transaction.employee}
                           </p>
                         </div>
                       </div>
@@ -456,7 +457,7 @@ const FinancialPage = () => {
                           <p className="font-medium">{expense.description}</p>
                           <p className="text-sm text-muted-foreground">{getCategoryName(expense.category)}</p>
                           <p className="text-xs text-muted-foreground">
-                            {expense.date} • {expense.supplier}
+                            {formatDateOnlyBR(expense.date)} • {expense.supplier}
                           </p>
                         </div>
                       </div>

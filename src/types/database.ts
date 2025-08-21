@@ -105,3 +105,22 @@ export interface RewardRedemption {
   customer?: Customer;
   reward?: Reward;
 }
+
+export interface Product {
+  id: string;
+  name: string;
+  description?: string;
+  category?: string;
+  brand?: string;
+  unit: string;
+  current_stock: number;
+  min_stock: number;
+  max_stock?: number;
+  cost_price?: number;
+  sale_price?: number;
+  supplier?: string;
+  barcode?: string;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+}

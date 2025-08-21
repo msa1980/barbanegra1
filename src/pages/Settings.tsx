@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,9 +6,15 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
-import { Settings, Store, Bell, Shield, Palette, Clock } from 'lucide-react';
+import { Settings, Store, Bell, Shield, Palette, Clock, Package, Plus, Edit, Trash2, Mail, Phone, MapPin, User } from 'lucide-react';
 import DashboardLayout from '@/components/DashboardLayout';
+import { supabase } from '@/integrations/supabase/client';
+import { Product } from '@/types/database';
 
 const SettingsPage = () => {
   const { toast } = useToast();
@@ -43,6 +49,34 @@ const SettingsPage = () => {
     compactMode: false
   });
 
+  const [stockSettings, setStockSettings] = useState({
+    lowStockAlert: true,
+    autoReorder: false,
+    minimumStockLevel: 10,
+    emailAlerts: true,
+    smsAlerts: false
+  });
+
+  const [products, setProducts] = useState<Product[]>([]);
+  const [isProductDialogOpen, setIsProductDialogOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [productForm, setProductForm] = useState({
+    name: '',
+    description: '',
+    category: '',
+    brand: '',
+    unit: 'unidades',
+    current_stock: 0,
+    min_stock: 0,
+    max_stock: 0,
+    cost_price: 0,
+    sale_price: 0,
+    supplier: '',
+    barcode: ''
+  });
+  const [loading, setLoading] = useState(false);
+  const [productsLoading, setProductsLoading] = useState(true);
+
   const handleSalonSettingsSave = () => {
     toast({
       title: "Configurações salvas",
@@ -63,6 +97,214 @@ const SettingsPage = () => {
       description: "As configurações de aparência foram aplicadas.",
     });
   };
+
+  const handleStockSettingsSave = () => {
+    toast({
+      title: "Configurações de estoque salvas",
+      description: "As configurações de estoque foram atualizadas com sucesso.",
+    });
+  };
+
+  // Funções para gerenciar produtos
+  const fetchProducts = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('products')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        // Se a tabela não existir, criar com dados mock
+        if (error.code === '42P01') {
+          const mockProducts: Product[] = [
+            {
+              id: '1',
+              name: 'Base Coat',
+              description: 'Base para esmalte',
+              category: 'Unhas',
+              brand: '',
+              unit: 'unidades',
+              current_stock: 3,
+              min_stock: 10,
+              max_stock: 50,
+              cost_price: 8.50,
+              sale_price: 15.00,
+              supplier: '',
+              barcode: '',
+              active: true,
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString()
+            },
+            {
+              id: '2',
+              name: 'Cera Depilatória',
+              description: 'Cera para depilação corporal',
+              category: 'Depilação',
+              brand: '',
+              unit: 'unidades',
+              current_stock: 5,
+              min_stock: 15,
+              max_stock: 30,
+              cost_price: 12.00,
+              sale_price: 25.00,
+              supplier: '',
+              barcode: '',
+              active: true,
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString()
+            }
+          ];
+          setProducts(mockProducts);
+        } else {
+          throw error;
+        }
+      } else {
+        setProducts(data || []);
+      }
+    } catch (error) {
+      console.error('Erro ao carregar produtos:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível carregar os produtos.",
+        variant: "destructive",
+      });
+    } finally {
+      setProductsLoading(false);
+    }
+  };
+
+  const resetProductForm = () => {
+    setProductForm({
+      name: '',
+      description: '',
+      category: '',
+      brand: '',
+      unit: 'unidades',
+      current_stock: 0,
+      min_stock: 0,
+      max_stock: 0,
+      cost_price: 0,
+      sale_price: 0,
+      supplier: '',
+      barcode: ''
+    });
+    setEditingProduct(null);
+  };
+
+  const handleProductSubmit = async () => {
+    if (!productForm.name.trim()) {
+      toast({
+        title: "❌ Campo Obrigatório",
+        description: "O nome do produto é obrigatório para continuar",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      if (editingProduct) {
+        // Editar produto existente
+        const { error } = await supabase
+          .from('products')
+          .update({
+            ...productForm,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', editingProduct.id);
+
+        if (error) throw error;
+
+        toast({
+          title: "✅ Produto Atualizado!",
+          description: `${productForm.name} foi atualizado com sucesso no seu estoque`,
+          className: "bg-green-50 border-green-200 text-green-800",
+        });
+      } else {
+        // Criar novo produto
+        const { error } = await supabase
+          .from('products')
+          .insert([{
+            ...productForm,
+            active: true
+          }]);
+
+        if (error) throw error;
+
+        toast({
+          title: "🎉 Novo Produto Cadastrado!",
+          description: `${productForm.name} foi adicionado ao seu estoque com sucesso`,
+          className: "bg-blue-50 border-blue-200 text-blue-800",
+        });
+      }
+
+      setIsProductDialogOpen(false);
+      resetProductForm();
+      fetchProducts();
+    } catch (error) {
+      console.error('Erro ao salvar produto:', error);
+      toast({
+        title: "⚠️ Erro no Sistema",
+        description: "Não foi possível salvar o produto. Verifique sua conexão e tente novamente.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleEditProduct = (product: Product) => {
+    setEditingProduct(product);
+    setProductForm({
+      name: product.name,
+      description: product.description || '',
+      category: product.category || '',
+      brand: product.brand || '',
+      unit: product.unit,
+      current_stock: product.current_stock,
+      min_stock: product.min_stock,
+      max_stock: product.max_stock || 0,
+      cost_price: product.cost_price || 0,
+      sale_price: product.sale_price || 0,
+      supplier: product.supplier || '',
+      barcode: product.barcode || ''
+    });
+    setIsProductDialogOpen(true);
+  };
+
+  const handleDeleteProduct = async (productId: string) => {
+    const product = products.find(p => p.id === productId);
+    const productName = product?.name || 'produto';
+    
+    if (!confirm(`⚠️ Confirmar Exclusão\n\nDeseja realmente excluir "${productName}" do seu estoque?\n\nEsta ação não pode ser desfeita.`)) return;
+
+    try {
+      const { error } = await supabase
+        .from('products')
+        .delete()
+        .eq('id', productId);
+
+      if (error) throw error;
+
+      toast({
+        title: "🗑️ Produto Removido",
+        description: `${productName} foi excluído do seu estoque com sucesso`,
+        className: "bg-orange-50 border-orange-200 text-orange-800",
+      });
+      fetchProducts();
+    } catch (error) {
+      console.error('Erro ao excluir produto:', error);
+      toast({
+        title: "❌ Erro na Exclusão",
+        description: "Não foi possível excluir o produto. Verifique sua conexão e tente novamente.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  useEffect(() => {
+    fetchProducts();
+  }, []);
 
   const dayNames = {
     monday: 'Segunda-feira',
@@ -86,7 +328,7 @@ const SettingsPage = () => {
         </div>
 
         <Tabs defaultValue="salon" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="salon" className="flex items-center gap-2">
               <Store className="h-4 w-4" />
               Salão
@@ -98,6 +340,10 @@ const SettingsPage = () => {
             <TabsTrigger value="appearance" className="flex items-center gap-2">
               <Palette className="h-4 w-4" />
               Aparência
+            </TabsTrigger>
+            <TabsTrigger value="stock" className="flex items-center gap-2">
+              <Package className="h-4 w-4" />
+              Estoque
             </TabsTrigger>
             <TabsTrigger value="security" className="flex items-center gap-2">
               <Shield className="h-4 w-4" />
@@ -354,6 +600,413 @@ const SettingsPage = () => {
                 </div>
                 <Button onClick={handleAppearanceSave} className="w-full md:w-auto">
                   Aplicar Configurações
+                </Button>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="stock" className="space-y-6">
+            {/* Cadastro de Produtos */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between">
+                  <span>Produtos em Estoque</span>
+                  <Dialog open={isProductDialogOpen} onOpenChange={setIsProductDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button onClick={resetProductForm} className="flex items-center gap-2 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white shadow-lg">
+                        <Plus className="h-4 w-4" />
+                        Novo Produto
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto bg-white border-0 shadow-2xl">
+                      <DialogHeader className="pb-4 border-b border-gray-100">
+                        <DialogTitle className="text-xl font-semibold text-gray-800 flex items-center gap-2">
+                          {editingProduct ? (
+                            <><Edit className="h-5 w-5 text-blue-600" /> Editar Produto</>
+                          ) : (
+                            <><Plus className="h-5 w-5 text-green-600" /> Cadastrar Novo Produto</>
+                          )}
+                        </DialogTitle>
+                        <DialogDescription className="text-gray-600 mt-2">
+                          {editingProduct ? 'Atualize as informações do produto.' : 'Preencha as informações do novo produto.'}
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="product-name" className="text-sm font-medium text-gray-700 flex items-center gap-1">
+                            Nome do Produto <span className="text-red-500">*</span>
+                          </Label>
+                          <Input
+                            id="product-name"
+                            value={productForm.name}
+                            onChange={(e) => setProductForm({...productForm, name: e.target.value})}
+                            placeholder="Ex: Shampoo Hidratante, Esmalte Vermelho, Cera Depilatória..."
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="product-category" className="text-sm font-medium text-gray-700">
+                            Categoria
+                          </Label>
+                          <Select value={productForm.category} onValueChange={(value) => setProductForm({...productForm, category: value})}>
+                            <SelectTrigger className="border-gray-300 focus:border-blue-500 focus:ring-blue-500">
+                              <SelectValue placeholder="Selecione uma categoria" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="Cabelo">💇‍♀️ Cabelo</SelectItem>
+                              <SelectItem value="Unhas">💅 Unhas</SelectItem>
+                              <SelectItem value="Estética">✨ Estética</SelectItem>
+                              <SelectItem value="Depilação">🪒 Depilação</SelectItem>
+                              <SelectItem value="Maquiagem">💄 Maquiagem</SelectItem>
+                              <SelectItem value="Equipamentos">🔧 Equipamentos</SelectItem>
+                              <SelectItem value="Outros">📦 Outros</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="product-brand" className="text-sm font-medium text-gray-700">
+                            Marca
+                          </Label>
+                          <Input
+                            id="product-brand"
+                            value={productForm.brand}
+                            onChange={(e) => setProductForm({...productForm, brand: e.target.value})}
+                            placeholder="Ex: L'Oréal, Wella, OPI, Avon..."
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="product-unit" className="text-sm font-medium text-gray-700">
+                            Unidade de Medida
+                          </Label>
+                          <Select value={productForm.unit} onValueChange={(value) => setProductForm({...productForm, unit: value})}>
+                            <SelectTrigger className="border-gray-300 focus:border-blue-500 focus:ring-blue-500">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="unidades">📦 Unidades</SelectItem>
+                              <SelectItem value="litros">🪣 Litros</SelectItem>
+                              <SelectItem value="ml">💧 Mililitros</SelectItem>
+                              <SelectItem value="kg">⚖️ Quilogramas</SelectItem>
+                              <SelectItem value="g">📏 Gramas</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="current-stock" className="text-sm font-medium text-gray-700">
+                            Estoque Atual
+                          </Label>
+                          <Input
+                            id="current-stock"
+                            type="number"
+                            min="0"
+                            value={productForm.current_stock}
+                            onChange={(e) => setProductForm({...productForm, current_stock: parseInt(e.target.value) || 0})}
+                            placeholder="Quantidade disponível"
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="min-stock" className="text-sm font-medium text-gray-700">
+                            Estoque Mínimo
+                          </Label>
+                          <Input
+                            id="min-stock"
+                            type="number"
+                            min="0"
+                            value={productForm.min_stock}
+                            onChange={(e) => setProductForm({...productForm, min_stock: parseInt(e.target.value) || 0})}
+                            placeholder="Alerta quando atingir"
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="max-stock" className="text-sm font-medium text-gray-700">
+                            Estoque Máximo
+                          </Label>
+                          <Input
+                            id="max-stock"
+                            type="number"
+                            min="0"
+                            value={productForm.max_stock}
+                            onChange={(e) => setProductForm({...productForm, max_stock: parseInt(e.target.value) || 0})}
+                            placeholder="Capacidade máxima"
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="cost-price" className="text-sm font-medium text-gray-700">
+                            💰 Preço de Custo (R$)
+                          </Label>
+                          <Input
+                            id="cost-price"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={productForm.cost_price}
+                            onChange={(e) => setProductForm({...productForm, cost_price: parseFloat(e.target.value) || 0})}
+                            placeholder="Quanto você pagou"
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="sale-price" className="text-sm font-medium text-gray-700">
+                            💵 Preço de Venda (R$)
+                          </Label>
+                          <Input
+                            id="sale-price"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={productForm.sale_price}
+                            onChange={(e) => setProductForm({...productForm, sale_price: parseFloat(e.target.value) || 0})}
+                            placeholder="Preço para o cliente"
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="supplier" className="text-sm font-medium text-gray-700">
+                            🏪 Fornecedor
+                          </Label>
+                          <Input
+                            id="supplier"
+                            value={productForm.supplier}
+                            onChange={(e) => setProductForm({...productForm, supplier: e.target.value})}
+                            placeholder="Ex: Distribuidora ABC, Loja XYZ..."
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="barcode" className="text-sm font-medium text-gray-700">
+                            📊 Código de Barras
+                          </Label>
+                          <Input
+                            id="barcode"
+                            value={productForm.barcode}
+                            onChange={(e) => setProductForm({...productForm, barcode: e.target.value})}
+                            placeholder="Ex: 7891234567890"
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                          />
+                        </div>
+                        <div className="space-y-2 md:col-span-2">
+                          <Label htmlFor="product-description" className="text-sm font-medium text-gray-700">
+                            📝 Descrição do Produto
+                          </Label>
+                          <Textarea
+                            id="product-description"
+                            value={productForm.description}
+                            onChange={(e) => setProductForm({...productForm, description: e.target.value})}
+                            placeholder="Descreva as características, benefícios e modo de uso do produto..."
+                            rows={3}
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500 resize-none"
+                          />
+                        </div>
+                      </div>
+                      <DialogFooter className="pt-6 border-t border-gray-100">
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            setIsProductDialogOpen(false);
+                            resetProductForm();
+                          }}
+                          className="px-6 py-2 border-gray-300 text-gray-700 hover:bg-gray-50"
+                        >
+                          Cancelar
+                        </Button>
+                        <Button 
+                          onClick={handleProductSubmit} 
+                          disabled={loading}
+                          className={`px-6 py-2 font-medium shadow-lg transition-all duration-200 ${
+                            editingProduct 
+                              ? 'bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800' 
+                              : 'bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800'
+                          } text-white disabled:opacity-50 disabled:cursor-not-allowed`}
+                        >
+                          {loading ? (
+                            <div className="flex items-center gap-2">
+                              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                              Salvando...
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2">
+                              {editingProduct ? (
+                                <><Edit className="h-4 w-4" /> Atualizar Produto</>
+                              ) : (
+                                <><Plus className="h-4 w-4" /> Cadastrar Produto</>
+                              )}
+                            </div>
+                          )}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </CardTitle>
+                <CardDescription>
+                  Gerencie os produtos do seu estoque
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {productsLoading ? (
+                  <div className="text-center py-8">
+                    <p className="text-muted-foreground">Carregando produtos...</p>
+                  </div>
+                ) : products.length === 0 ? (
+                  <div className="text-center py-8">
+                    <Package className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                    <p className="text-muted-foreground mb-4">Nenhum produto cadastrado</p>
+                    <Button onClick={() => setIsProductDialogOpen(true)} className="flex items-center gap-2">
+                      <Plus className="h-4 w-4" />
+                      Cadastrar Primeiro Produto
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {products.map((product) => (
+                        <div key={product.id} className="border rounded-lg p-4 space-y-3">
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <h4 className="font-medium">{product.name}</h4>
+                              {product.category && (
+                                <p className="text-sm text-muted-foreground">{product.category}</p>
+                              )}
+                              {product.brand && (
+                                <p className="text-xs text-muted-foreground">{product.brand}</p>
+                              )}
+                            </div>
+                            <div className="flex gap-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleEditProduct(product)}
+                              >
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleDeleteProduct(product.id)}
+                                className="text-red-600 hover:text-red-700"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                          <div className="space-y-2">
+                            <div className="flex justify-between text-sm">
+                              <span>Estoque:</span>
+                              <span className={`font-medium ${
+                                product.current_stock <= product.min_stock 
+                                  ? 'text-red-600' 
+                                  : 'text-green-600'
+                              }`}>
+                                {product.current_stock} {product.unit}
+                              </span>
+                            </div>
+                            <div className="flex justify-between text-sm text-muted-foreground">
+                              <span>Mínimo:</span>
+                              <span>{product.min_stock} {product.unit}</span>
+                            </div>
+                            {product.sale_price && (
+                              <div className="flex justify-between text-sm text-muted-foreground">
+                                <span>Preço:</span>
+                                <span>R$ {product.sale_price.toFixed(2)}</span>
+                              </div>
+                            )}
+                          </div>
+                          {product.current_stock <= product.min_stock && (
+                            <div className="bg-red-50 border border-red-200 rounded p-2">
+                              <p className="text-xs text-red-600 font-medium">⚠️ Estoque baixo</p>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Configurações de Estoque */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Configurações de Estoque</CardTitle>
+                <CardDescription>
+                  Gerencie as configurações de controle de estoque
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label className="text-base">Alertas de Estoque Baixo</Label>
+                      <p className="text-sm text-muted-foreground">
+                        Receba notificações quando produtos estiverem com estoque baixo
+                      </p>
+                    </div>
+                    <Switch
+                      checked={stockSettings.lowStockAlert}
+                      onCheckedChange={(checked) => setStockSettings({...stockSettings, lowStockAlert: checked})}
+                    />
+                  </div>
+                  
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label className="text-base">Reposição Automática</Label>
+                      <p className="text-sm text-muted-foreground">
+                        Gerar pedidos automáticos quando estoque atingir nível mínimo
+                      </p>
+                    </div>
+                    <Switch
+                      checked={stockSettings.autoReorder}
+                      onCheckedChange={(checked) => setStockSettings({...stockSettings, autoReorder: checked})}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="minimum-stock">Nível Mínimo de Estoque (unidades)</Label>
+                    <Input
+                      id="minimum-stock"
+                      type="number"
+                      value={stockSettings.minimumStockLevel}
+                      onChange={(e) => setStockSettings({...stockSettings, minimumStockLevel: parseInt(e.target.value) || 0})}
+                      className="max-w-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-4">
+                    <Label className="text-base">Notificações de Estoque</Label>
+                    
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-0.5">
+                        <Label className="text-sm font-normal">Alertas por E-mail</Label>
+                        <p className="text-xs text-muted-foreground">
+                          Receber alertas de estoque por e-mail
+                        </p>
+                      </div>
+                      <Switch
+                        checked={stockSettings.emailAlerts}
+                        onCheckedChange={(checked) => setStockSettings({...stockSettings, emailAlerts: checked})}
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-0.5">
+                        <Label className="text-sm font-normal">Alertas por SMS</Label>
+                        <p className="text-xs text-muted-foreground">
+                          Receber alertas de estoque por SMS
+                        </p>
+                      </div>
+                      <Switch
+                        checked={stockSettings.smsAlerts}
+                        onCheckedChange={(checked) => setStockSettings({...stockSettings, smsAlerts: checked})}
+                      />
+                    </div>
+                  </div>
+                </div>
+                
+                <Button onClick={handleStockSettingsSave} className="w-full md:w-auto">
+                  Salvar Configurações
                 </Button>
               </CardContent>
             </Card>
