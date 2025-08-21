@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { Plus, Search, Edit, Trash } from 'lucide-react';
+import DashboardLayout from '@/components/DashboardLayout';
 
 export default function Clients() {
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -143,8 +144,8 @@ export default function Clients() {
   }
 
   return (
-    <div className="min-h-screen bg-background p-6">
-      <div className="max-w-7xl mx-auto">
+    <DashboardLayout>
+      <div className="max-w-7xl mx-auto p-6">
         <div className="flex justify-between items-center mb-6">
           <div>
             <h1 className="text-3xl font-bold text-foreground">Clientes</h1>
@@ -299,6 +300,6 @@ export default function Clients() {
           </div>
         )}
       </div>
-    </div>
+    </DashboardLayout>
   );
 }
