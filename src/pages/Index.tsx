@@ -118,43 +118,17 @@ const Index = () => {
 
   const fetchStockAlerts = async () => {
     try {
-      // First, check if products table exists, if not create some sample data
-      const { data: existingProducts, error: checkError } = await supabase
-        .from('products')
-        .select('*')
-        .limit(1);
-
-      if (checkError && checkError.code === '42P01') {
-        // Table doesn't exist, we'll use mock data for now
-        const mockAlerts = [
-          { id: '1', name: 'Base Coat', current_stock: 3, min_stock: 10, unit: 'unidades' },
-          { id: '2', name: 'Cera Depilatória', current_stock: 5, min_stock: 15, unit: 'unidades' },
-        ];
-        setStockAlerts(mockAlerts);
-      } else {
-        // Table exists, fetch real data
-        const { data, error } = await supabase
-          .from('products')
-          .select('*')
-          .order('current_stock', { ascending: true });
-
-        if (error) throw error;
-        
-        // Filter products where current_stock < min_stock
-        const lowStockProducts = data?.filter(product => 
-          product.current_stock < product.min_stock
-        ) || [];
-        
-        setStockAlerts(lowStockProducts);
-      }
-    } catch (error) {
-      console.error('Error fetching stock alerts:', error);
-      // Fallback to mock data
+      // Using mock data since products table doesn't exist yet
       const mockAlerts = [
         { id: '1', name: 'Base Coat', current_stock: 3, min_stock: 10, unit: 'unidades' },
         { id: '2', name: 'Cera Depilatória', current_stock: 5, min_stock: 15, unit: 'unidades' },
+        { id: '3', name: 'Shampoo Profissional', current_stock: 2, min_stock: 8, unit: 'unidades' },
+        { id: '4', name: 'Condicionador', current_stock: 1, min_stock: 6, unit: 'unidades' },
       ];
       setStockAlerts(mockAlerts);
+    } catch (error) {
+      console.error('Error setting stock alerts:', error);
+      setStockAlerts([]);
     } finally {
       setStockLoading(false);
     }

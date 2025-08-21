@@ -30,7 +30,7 @@ const Sidebar: React.FC<SidebarProps> = ({ className = '' }) => {
     { icon: Calendar, label: 'Agendamentos', path: '/appointments' },
     { icon: Users, label: 'Clientes', path: '/clients' },
     { icon: Scissors, label: 'Serviços', path: '/services' },
-    { icon: CreditCard, label: 'Financeiro', path: '/payments' },
+    { icon: CreditCard, label: 'Financeiro', path: '/financial' },
     { icon: Gift, label: 'Fidelidade', path: '/loyalty' },
     { icon: BarChart3, label: 'Relatórios', path: '/reports' },
     { icon: Settings, label: 'Configurações', path: '/settings' },
