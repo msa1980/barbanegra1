@@ -4,12 +4,29 @@ import { FeatureCard } from "@/components/FeatureCard";
 import { StatsCard } from "@/components/StatsCard";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useNavigate } from "react-router-dom";
 import salonHero from "@/assets/salon-hero.jpg";
 
 const Index = () => {
+  const navigate = useNavigate();
+
   const handleFeatureClick = (feature: string) => {
-    // Placeholder for navigation - will be implemented with Supabase
-    console.log(`Navigating to ${feature}`);
+    switch (feature) {
+      case 'clients':
+        navigate('/clients');
+        break;
+      case 'appointments':
+        navigate('/appointments');
+        break;
+      case 'services':
+        navigate('/services');
+        break;
+      case 'employees':
+        navigate('/employees');
+        break;
+      default:
+        console.log(`Feature ${feature} not implemented yet`);
+    }
   };
 
   return (
