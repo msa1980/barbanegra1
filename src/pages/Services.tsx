@@ -212,11 +212,11 @@ const Services = () => {
 
   return (
     <DashboardLayout>
-      <div className="max-w-7xl mx-auto p-6">
-        <div className="flex justify-between items-center mb-6">
+      <div className="max-w-7xl mx-auto p-4 sm:p-6">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-4 sm:mb-6 gap-3 sm:gap-0">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Serviços</h1>
-            <p className="text-gray-600 mt-1">Gerencie os serviços do seu salão</p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Serviços</h1>
+            <p className="text-sm sm:text-base text-gray-600 mt-1">Gerencie os serviços do seu salão</p>
           </div>
           <Dialog open={isDialogOpen} onOpenChange={(open) => {
             setIsDialogOpen(open);
@@ -225,12 +225,12 @@ const Services = () => {
             }
           }}>
             <DialogTrigger asChild>
-              <Button>
+              <Button className="w-full sm:w-auto">
                 <Plus className="h-4 w-4 mr-2" />
                 Novo Serviço
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[425px]">
+            <DialogContent className="w-[95vw] max-w-[425px] max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>
                   {editingService ? 'Editar Serviço' : 'Novo Serviço'}
@@ -241,67 +241,65 @@ const Services = () => {
               </DialogHeader>
               <form onSubmit={handleSubmit}>
                 <div className="grid gap-4 py-4">
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="name" className="text-right">
+                  <div className="space-y-2">
+                    <Label htmlFor="name">
                       Nome
                     </Label>
                     <Input
                       id="name"
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      className="col-span-3"
                       required
                     />
                   </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="category" className="text-right">
+                  <div className="space-y-2">
+                    <Label htmlFor="category">
                       Categoria
                     </Label>
                     <Input
                       id="category"
                       value={formData.category}
                       onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                      className="col-span-3"
                       placeholder="Ex: Cabelo, Unha, Estética"
                     />
                   </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="price" className="text-right">
-                      Preço (R$)
-                    </Label>
-                    <Input
-                      id="price"
-                      type="number"
-                      step="0.01"
-                      value={formData.price}
-                      onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                      className="col-span-3"
-                      required
-                    />
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="price">
+                        Preço (R$)
+                      </Label>
+                      <Input
+                        id="price"
+                        type="number"
+                        step="0.01"
+                        value={formData.price}
+                        onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                        required
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="duration">
+                        Duração (min)
+                      </Label>
+                      <Input
+                        id="duration"
+                        type="number"
+                        value={formData.duration}
+                        onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
+                        required
+                      />
+                    </div>
                   </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="duration" className="text-right">
-                      Duração (min)
-                    </Label>
-                    <Input
-                      id="duration"
-                      type="number"
-                      value={formData.duration}
-                      onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
-                      className="col-span-3"
-                      required
-                    />
-                  </div>
-                  <div className="grid grid-cols-4 items-start gap-4">
-                    <Label htmlFor="description" className="text-right pt-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="description">
                       Descrição
                     </Label>
                     <Textarea
                       id="description"
                       value={formData.description}
                       onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                      className="col-span-3"
                       placeholder="Descrição do serviço..."
+                      rows={3}
                     />
                   </div>
                 </div>
@@ -316,58 +314,60 @@ const Services = () => {
         </div>
 
         {loading ? (
-          <div className="flex justify-center items-center h-64">
-            <div className="text-gray-500">Carregando serviços...</div>
+          <div className="flex justify-center items-center h-32 sm:h-64">
+            <div className="text-sm sm:text-base text-gray-500">Carregando serviços...</div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
             {services.map((service) => (
               <Card key={service.id} className="hover:shadow-lg transition-shadow">
                 <CardHeader className="pb-3">
-                  <div className="flex justify-between items-start">
-                    <div className="flex-1">
-                      <CardTitle className="text-lg font-semibold text-gray-900 mb-1">
+                  <div className="flex justify-between items-start gap-2">
+                    <div className="flex-1 min-w-0">
+                      <CardTitle className="text-base sm:text-lg font-semibold text-gray-900 mb-1 truncate">
                         {service.name}
                       </CardTitle>
                       {service.category && (
-                        <div className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800 mb-2">
+                        <div className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800 mb-2">
                           <Scissors className="h-3 w-3 mr-1" />
-                          {service.category}
+                          <span className="truncate">{service.category}</span>
                         </div>
                       )}
                     </div>
-                    <div className="flex space-x-1">
+                    <div className="flex space-x-1 flex-shrink-0">
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => handleEdit(service)}
+                        className="h-8 w-8 p-0"
                       >
-                        <Edit className="h-4 w-4" />
+                        <Edit className="h-3 w-3 sm:h-4 sm:w-4" />
                       </Button>
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => handleDelete(service.id)}
+                        className="h-8 w-8 p-0"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
                       </Button>
                     </div>
                   </div>
                 </CardHeader>
                 <CardContent>
                   {service.description && (
-                    <CardDescription className="mb-4">
+                    <CardDescription className="mb-4 text-sm line-clamp-2">
                       {service.description}
                     </CardDescription>
                   )}
-                  <div className="flex justify-between items-center">
+                  <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 sm:gap-0">
                     <div className="flex items-center text-green-600">
                       <DollarSign className="h-4 w-4 mr-1" />
-                      <span className="font-semibold">{formatPrice(service.price)}</span>
+                      <span className="font-semibold text-sm sm:text-base">{formatPrice(service.price)}</span>
                     </div>
                     <div className="flex items-center text-gray-500">
                       <Clock className="h-4 w-4 mr-1" />
-                      <span className="text-sm">{formatDuration(service.duration_minutes)}</span>
+                      <span className="text-xs sm:text-sm">{formatDuration(service.duration_minutes)}</span>
                     </div>
                   </div>
                 </CardContent>
@@ -377,11 +377,11 @@ const Services = () => {
         )}
 
         {!loading && services.length === 0 && (
-          <div className="text-center py-12">
-            <Scissors className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-gray-900 mb-2">Nenhum serviço cadastrado</h3>
-            <p className="text-gray-500 mb-4">Comece adicionando os serviços do seu salão.</p>
-            <Button onClick={() => setIsDialogOpen(true)}>
+          <div className="text-center py-8 sm:py-12 px-4">
+            <Scissors className="h-10 w-10 sm:h-12 sm:w-12 text-gray-400 mx-auto mb-4" />
+            <h3 className="text-base sm:text-lg font-medium text-gray-900 mb-2">Nenhum serviço cadastrado</h3>
+            <p className="text-sm sm:text-base text-gray-500 mb-4">Comece adicionando os serviços do seu salão.</p>
+            <Button onClick={() => setIsDialogOpen(true)} className="w-full sm:w-auto">
               <Plus className="h-4 w-4 mr-2" />
               Adicionar Primeiro Serviço
             </Button>

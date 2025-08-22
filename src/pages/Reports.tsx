@@ -67,19 +67,19 @@ const ReportsPage = () => {
 
   return (
     <DashboardLayout>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8">
+        <div className="mb-6 sm:mb-8">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-              <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
-                <BarChart3 className="h-8 w-8 text-purple-600" />
+              <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-2 sm:gap-3">
+                <BarChart3 className="h-6 w-6 sm:h-8 sm:w-8 text-purple-600" />
                 Relatórios
               </h1>
-              <p className="text-muted-foreground mt-2">Análise detalhada do desempenho do seu salão</p>
+              <p className="text-sm sm:text-base text-muted-foreground mt-1 sm:mt-2">Análise detalhada do desempenho do seu salão</p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3">
               <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
-                <SelectTrigger className="w-40">
+                <SelectTrigger className="w-full sm:w-40">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -89,32 +89,32 @@ const ReportsPage = () => {
                   <SelectItem value="365">Último ano</SelectItem>
                 </SelectContent>
               </Select>
-              <Button onClick={handleExportReport} variant="outline" className="flex items-center gap-2">
+              <Button onClick={handleExportReport} variant="outline" className="flex items-center justify-center gap-2">
                 <Download className="h-4 w-4" />
-                Exportar
+                <span className="sm:inline">Exportar</span>
               </Button>
             </div>
           </div>
         </div>
 
-        <Tabs defaultValue="overview" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="overview">Visão Geral</TabsTrigger>
-            <TabsTrigger value="revenue">Receita</TabsTrigger>
-            <TabsTrigger value="services">Serviços</TabsTrigger>
-            <TabsTrigger value="employees">Funcionários</TabsTrigger>
+        <Tabs defaultValue="overview" className="space-y-4 sm:space-y-6">
+          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">
+            <TabsTrigger value="overview" className="text-xs sm:text-sm">Visão Geral</TabsTrigger>
+            <TabsTrigger value="revenue" className="text-xs sm:text-sm">Receita</TabsTrigger>
+            <TabsTrigger value="services" className="text-xs sm:text-sm">Serviços</TabsTrigger>
+            <TabsTrigger value="employees" className="text-xs sm:text-sm">Funcionários</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="overview" className="space-y-6">
+          <TabsContent value="overview" className="space-y-4 sm:space-y-6">
             {/* Cards de Estatísticas Principais */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Receita Total</CardTitle>
+                  <CardTitle className="text-xs sm:text-sm font-medium">Receita Total</CardTitle>
                   <DollarSign className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">R$ 28.450</div>
+                  <div className="text-lg sm:text-2xl font-bold">R$ 28.450</div>
                   <p className="text-xs text-muted-foreground">
                     <span className="text-green-600">+12.5%</span> em relação ao mês anterior
                   </p>
@@ -123,11 +123,11 @@ const ReportsPage = () => {
 
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Agendamentos</CardTitle>
+                  <CardTitle className="text-xs sm:text-sm font-medium">Agendamentos</CardTitle>
                   <Calendar className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{appointmentStats.total}</div>
+                  <div className="text-lg sm:text-2xl font-bold">{appointmentStats.total}</div>
                   <p className="text-xs text-muted-foreground">
                     <span className="text-green-600">+8.2%</span> em relação ao mês anterior
                   </p>
@@ -136,11 +136,11 @@ const ReportsPage = () => {
 
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Novos Clientes</CardTitle>
+                  <CardTitle className="text-xs sm:text-sm font-medium">Novos Clientes</CardTitle>
                   <Users className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{customerStats.new}</div>
+                  <div className="text-lg sm:text-2xl font-bold">{customerStats.new}</div>
                   <p className="text-xs text-muted-foreground">
                     <span className="text-green-600">+15.3%</span> em relação ao mês anterior
                   </p>
@@ -149,11 +149,11 @@ const ReportsPage = () => {
 
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Taxa de Conclusão</CardTitle>
+                  <CardTitle className="text-xs sm:text-sm font-medium">Taxa de Conclusão</CardTitle>
                   <TrendingUp className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{appointmentStats.completionRate}%</div>
+                  <div className="text-lg sm:text-2xl font-bold">{appointmentStats.completionRate}%</div>
                   <p className="text-xs text-muted-foreground">
                     <span className="text-green-600">+2.1%</span> em relação ao mês anterior
                   </p>
@@ -164,17 +164,17 @@ const ReportsPage = () => {
             {/* Gráfico de Receita Mensal */}
             <Card>
               <CardHeader>
-                <CardTitle>Receita Mensal</CardTitle>
-                <CardDescription>Evolução da receita nos últimos 6 meses</CardDescription>
+                <CardTitle className="text-base sm:text-lg">Receita Mensal</CardTitle>
+                <CardDescription className="text-sm">Evolução da receita nos últimos 6 meses</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="h-80 flex items-end justify-between gap-4 p-4">
+                <div className="h-60 sm:h-80 flex items-end justify-between gap-2 sm:gap-4 p-2 sm:p-4">
                   {revenueData.map((data, index) => (
-                    <div key={index} className="flex flex-col items-center gap-2 flex-1">
+                    <div key={index} className="flex flex-col items-center gap-1 sm:gap-2 flex-1">
                       <div className="text-xs font-medium">R$ {(data.revenue / 1000).toFixed(0)}k</div>
                       <div 
                         className="bg-purple-600 rounded-t-md w-full transition-all hover:bg-purple-700"
-                        style={{ height: `${(data.revenue / 30000) * 200}px` }}
+                        style={{ height: `${(data.revenue / 30000) * (window.innerWidth < 640 ? 120 : 200)}px` }}
                       />
                       <div className="text-xs text-muted-foreground">{data.period}</div>
                     </div>
@@ -184,110 +184,110 @@ const ReportsPage = () => {
             </Card>
 
             {/* Estatísticas de Agendamentos e Clientes */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
               <Card>
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Calendar className="h-5 w-5" />
+                  <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
+                    <Calendar className="h-4 w-4 sm:h-5 sm:w-5" />
                     Estatísticas de Agendamentos
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-3 sm:space-y-4">
                   <div className="flex justify-between items-center">
-                    <span className="text-sm">Total de Agendamentos</span>
-                    <span className="font-semibold">{appointmentStats.total}</span>
+                    <span className="text-xs sm:text-sm">Total de Agendamentos</span>
+                    <span className="font-semibold text-sm sm:text-base">{appointmentStats.total}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-sm">Concluídos</span>
-                    <span className="font-semibold text-green-600">{appointmentStats.completed}</span>
+                    <span className="text-xs sm:text-sm">Concluídos</span>
+                    <span className="font-semibold text-green-600 text-sm sm:text-base">{appointmentStats.completed}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-sm">Cancelados</span>
-                    <span className="font-semibold text-red-600">{appointmentStats.cancelled}</span>
+                    <span className="text-xs sm:text-sm">Cancelados</span>
+                    <span className="font-semibold text-red-600 text-sm sm:text-base">{appointmentStats.cancelled}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-sm">Não Compareceram</span>
-                    <span className="font-semibold text-orange-600">{appointmentStats.noShow}</span>
+                    <span className="text-xs sm:text-sm">Não Compareceram</span>
+                    <span className="font-semibold text-orange-600 text-sm sm:text-base">{appointmentStats.noShow}</span>
                   </div>
                   <div className="flex justify-between items-center pt-2 border-t">
-                    <span className="text-sm">Duração Média</span>
-                    <span className="font-semibold">{appointmentStats.averageDuration} min</span>
+                    <span className="text-xs sm:text-sm">Duração Média</span>
+                    <span className="font-semibold text-sm sm:text-base">{appointmentStats.averageDuration} min</span>
                   </div>
                 </CardContent>
               </Card>
 
               <Card>
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Users className="h-5 w-5" />
+                  <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
+                    <Users className="h-4 w-4 sm:h-5 sm:w-5" />
                     Estatísticas de Clientes
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-3 sm:space-y-4">
                   <div className="flex justify-between items-center">
-                    <span className="text-sm">Total de Clientes</span>
-                    <span className="font-semibold">{customerStats.total}</span>
+                    <span className="text-xs sm:text-sm">Total de Clientes</span>
+                    <span className="font-semibold text-sm sm:text-base">{customerStats.total}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-sm">Novos Clientes</span>
-                    <span className="font-semibold text-blue-600">{customerStats.new}</span>
+                    <span className="text-xs sm:text-sm">Novos Clientes</span>
+                    <span className="font-semibold text-blue-600 text-sm sm:text-base">{customerStats.new}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-sm">Clientes Recorrentes</span>
-                    <span className="font-semibold text-green-600">{customerStats.returning}</span>
+                    <span className="text-xs sm:text-sm">Clientes Recorrentes</span>
+                    <span className="font-semibold text-green-600 text-sm sm:text-base">{customerStats.returning}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-sm">Taxa de Retenção</span>
-                    <span className="font-semibold">{customerStats.retention}%</span>
+                    <span className="text-xs sm:text-sm">Taxa de Retenção</span>
+                    <span className="font-semibold text-sm sm:text-base">{customerStats.retention}%</span>
                   </div>
                   <div className="flex justify-between items-center pt-2 border-t">
-                    <span className="text-sm">Gasto Médio</span>
-                    <span className="font-semibold">R$ {customerStats.averageSpend}</span>
+                    <span className="text-xs sm:text-sm">Gasto Médio</span>
+                    <span className="font-semibold text-sm sm:text-base">R$ {customerStats.averageSpend}</span>
                   </div>
                 </CardContent>
               </Card>
             </div>
           </TabsContent>
 
-          <TabsContent value="revenue" className="space-y-6">
+          <TabsContent value="revenue" className="space-y-4 sm:space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Análise de Receita Detalhada</CardTitle>
-                <CardDescription>Receita por período e categoria</CardDescription>
+                <CardTitle className="text-base sm:text-lg">Análise de Receita Detalhada</CardTitle>
+                <CardDescription className="text-sm">Receita por período e categoria</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="h-96 flex items-center justify-center text-muted-foreground">
+                <div className="h-64 sm:h-96 flex items-center justify-center text-muted-foreground">
                   <div className="text-center">
-                    <BarChart3 className="h-16 w-16 mx-auto mb-4 opacity-50" />
-                    <p>Gráfico de receita detalhado será implementado aqui</p>
+                    <BarChart3 className="h-12 w-12 sm:h-16 sm:w-16 mx-auto mb-4 opacity-50" />
+                    <p className="text-sm sm:text-base">Gráfico de receita detalhado será implementado aqui</p>
                   </div>
                 </div>
               </CardContent>
             </Card>
           </TabsContent>
 
-          <TabsContent value="services" className="space-y-6">
+          <TabsContent value="services" className="space-y-4 sm:space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Serviços Mais Populares</CardTitle>
-                <CardDescription>Ranking dos serviços por receita e volume</CardDescription>
+                <CardTitle className="text-base sm:text-lg">Serviços Mais Populares</CardTitle>
+                <CardDescription className="text-sm">Ranking dos serviços por receita e volume</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
+                <div className="space-y-3 sm:space-y-4">
                   {topServices.map((service, index) => (
-                    <div key={index} className="flex items-center justify-between p-4 border rounded-lg">
-                      <div className="flex items-center gap-4">
-                        <div className="w-8 h-8 bg-purple-100 text-purple-600 rounded-full flex items-center justify-center font-semibold">
+                    <div key={index} className="flex items-center justify-between p-3 sm:p-4 border rounded-lg">
+                      <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
+                        <div className="w-6 h-6 sm:w-8 sm:h-8 bg-purple-100 text-purple-600 rounded-full flex items-center justify-center font-semibold text-xs sm:text-sm">
                           {index + 1}
                         </div>
-                        <div>
-                          <p className="font-medium">{service.name}</p>
-                          <p className="text-sm text-muted-foreground">{service.appointments} agendamentos</p>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium text-sm sm:text-base truncate">{service.name}</p>
+                          <p className="text-xs sm:text-sm text-muted-foreground">{service.appointments} agendamentos</p>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <p className="font-semibold">R$ {service.revenue.toLocaleString()}</p>
-                        <Badge variant="secondary" className="text-green-600">
+                      <div className="text-right ml-2">
+                        <p className="font-semibold text-sm sm:text-base">R$ {service.revenue.toLocaleString()}</p>
+                        <Badge variant="secondary" className="text-green-600 text-xs">
                           {service.growth}
                         </Badge>
                       </div>
@@ -298,30 +298,30 @@ const ReportsPage = () => {
             </Card>
           </TabsContent>
 
-          <TabsContent value="employees" className="space-y-6">
+          <TabsContent value="employees" className="space-y-4 sm:space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Desempenho dos Funcionários</CardTitle>
-                <CardDescription>Ranking por receita gerada e avaliações</CardDescription>
+                <CardTitle className="text-base sm:text-lg">Desempenho dos Funcionários</CardTitle>
+                <CardDescription className="text-sm">Ranking por receita gerada e avaliações</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
+                <div className="space-y-3 sm:space-y-4">
                   {topEmployees.map((employee, index) => (
-                    <div key={index} className="flex items-center justify-between p-4 border rounded-lg">
-                      <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-white font-semibold">
+                    <div key={index} className="flex items-center justify-between p-3 sm:p-4 border rounded-lg">
+                      <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
+                        <div className="w-8 h-8 sm:w-10 sm:h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-white font-semibold text-xs sm:text-sm">
                           {employee.name.split(' ').map(n => n[0]).join('')}
                         </div>
-                        <div>
-                          <p className="font-medium">{employee.name}</p>
-                          <p className="text-sm text-muted-foreground">{employee.appointments} agendamentos</p>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium text-sm sm:text-base truncate">{employee.name}</p>
+                          <p className="text-xs sm:text-sm text-muted-foreground">{employee.appointments} agendamentos</p>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <p className="font-semibold">R$ {employee.revenue.toLocaleString()}</p>
+                      <div className="text-right ml-2">
+                        <p className="font-semibold text-sm sm:text-base">R$ {employee.revenue.toLocaleString()}</p>
                         <div className="flex items-center gap-1">
-                          <span className="text-sm text-muted-foreground">★</span>
-                          <span className="text-sm font-medium">{employee.rating}</span>
+                          <span className="text-xs sm:text-sm text-muted-foreground">★</span>
+                          <span className="text-xs sm:text-sm font-medium">{employee.rating}</span>
                         </div>
                       </div>
                     </div>

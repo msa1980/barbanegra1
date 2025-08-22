@@ -210,19 +210,19 @@ const FinancialPage = () => {
 
   return (
     <DashboardLayout>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8">
+        <div className="mb-6 sm:mb-8">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-              <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
-                <DollarSign className="h-8 w-8 text-purple-600" />
+              <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-2 sm:gap-3">
+                <DollarSign className="h-6 w-6 sm:h-8 sm:w-8 text-purple-600" />
                 Financeiro
               </h1>
-              <p className="text-muted-foreground mt-2">Controle completo das finanças do seu salão</p>
+              <p className="text-sm sm:text-base text-muted-foreground mt-1 sm:mt-2">Controle completo das finanças do seu salão</p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3">
               <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
-                <SelectTrigger className="w-40">
+                <SelectTrigger className="w-full sm:w-40">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -232,32 +232,32 @@ const FinancialPage = () => {
                   <SelectItem value="365">Último ano</SelectItem>
                 </SelectContent>
               </Select>
-              <Button onClick={handleExportReport} variant="outline" className="flex items-center gap-2">
+              <Button onClick={handleExportReport} variant="outline" className="flex items-center justify-center gap-2">
                 <Download className="h-4 w-4" />
-                Exportar
+                <span className="sm:inline">Exportar</span>
               </Button>
             </div>
           </div>
         </div>
 
-        <Tabs defaultValue="overview" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="overview">Visão Geral</TabsTrigger>
-            <TabsTrigger value="transactions">Transações</TabsTrigger>
-            <TabsTrigger value="expenses">Despesas</TabsTrigger>
-            <TabsTrigger value="reports">Relatórios</TabsTrigger>
+        <Tabs defaultValue="overview" className="space-y-4 sm:space-y-6">
+          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">
+            <TabsTrigger value="overview" className="text-xs sm:text-sm">Visão Geral</TabsTrigger>
+            <TabsTrigger value="transactions" className="text-xs sm:text-sm">Transações</TabsTrigger>
+            <TabsTrigger value="expenses" className="text-xs sm:text-sm">Despesas</TabsTrigger>
+            <TabsTrigger value="reports" className="text-xs sm:text-sm">Relatórios</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="overview" className="space-y-6">
+          <TabsContent value="overview" className="space-y-4 sm:space-y-6">
             {/* Cards de Estatísticas Principais */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Receita Total</CardTitle>
+                  <CardTitle className="text-xs sm:text-sm font-medium">Receita Total</CardTitle>
                   <TrendingUp className="h-4 w-4 text-green-600" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold text-green-600">R$ {financialStats.totalRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
+                  <div className="text-lg sm:text-2xl font-bold text-green-600">R$ {financialStats.totalRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
                   <p className="text-xs text-muted-foreground">
                     <span className="text-green-600">+12.5%</span> em relação ao mês anterior
                   </p>
@@ -266,11 +266,11 @@ const FinancialPage = () => {
 
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Despesas Totais</CardTitle>
+                  <CardTitle className="text-xs sm:text-sm font-medium">Despesas Totais</CardTitle>
                   <TrendingDown className="h-4 w-4 text-red-600" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold text-red-600">R$ {financialStats.totalExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
+                  <div className="text-lg sm:text-2xl font-bold text-red-600">R$ {financialStats.totalExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
                   <p className="text-xs text-muted-foreground">
                     <span className="text-red-600">+3.2%</span> em relação ao mês anterior
                   </p>
@@ -279,11 +279,11 @@ const FinancialPage = () => {
 
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Lucro Líquido</CardTitle>
+                  <CardTitle className="text-xs sm:text-sm font-medium">Lucro Líquido</CardTitle>
                   <DollarSign className="h-4 w-4 text-purple-600" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold text-purple-600">R$ {financialStats.netProfit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
+                  <div className="text-lg sm:text-2xl font-bold text-purple-600">R$ {financialStats.netProfit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
                   <p className="text-xs text-muted-foreground">
                     Margem: {financialStats.profitMargin}%
                   </p>
@@ -292,11 +292,11 @@ const FinancialPage = () => {
 
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Ticket Médio</CardTitle>
+                  <CardTitle className="text-xs sm:text-sm font-medium">Ticket Médio</CardTitle>
                   <Receipt className="h-4 w-4 text-blue-600" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold text-blue-600">R$ {financialStats.averageTicket.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
+                  <div className="text-lg sm:text-2xl font-bold text-blue-600">R$ {financialStats.averageTicket.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
                   <p className="text-xs text-muted-foreground">
                     {financialStats.totalTransactions} transações
                   </p>
@@ -307,23 +307,23 @@ const FinancialPage = () => {
             {/* Gráfico de Receita vs Despesas */}
             <Card>
               <CardHeader>
-                <CardTitle>Receita vs Despesas</CardTitle>
-                <CardDescription>Comparativo mensal dos últimos 6 meses</CardDescription>
+                <CardTitle className="text-base sm:text-lg">Receita vs Despesas</CardTitle>
+                <CardDescription className="text-sm">Comparativo mensal dos últimos 6 meses</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="h-80 flex items-end justify-between gap-4 p-4">
+                <div className="h-60 sm:h-80 flex items-end justify-between gap-2 sm:gap-4 p-2 sm:p-4">
                   {monthlyData.map((data, index) => (
-                    <div key={index} className="flex flex-col items-center gap-2 flex-1">
+                    <div key={index} className="flex flex-col items-center gap-1 sm:gap-2 flex-1">
                       <div className="text-xs font-medium">R$ {(data.revenue / 1000).toFixed(0)}k</div>
                       <div className="flex flex-col gap-1 w-full">
                         <div 
                           className="bg-green-500 rounded-t-md w-full transition-all hover:bg-green-600"
-                          style={{ height: `${(data.revenue / 30000) * 150}px` }}
+                          style={{ height: `${(data.revenue / 30000) * (window.innerWidth < 640 ? 100 : 150)}px` }}
                           title={`Receita: R$ ${data.revenue.toLocaleString()}`}
                         />
                         <div 
                           className="bg-red-500 rounded-b-md w-full transition-all hover:bg-red-600"
-                          style={{ height: `${(data.expenses / 30000) * 150}px` }}
+                          style={{ height: `${(data.expenses / 30000) * (window.innerWidth < 640 ? 100 : 150)}px` }}
                           title={`Despesas: R$ ${data.expenses.toLocaleString()}`}
                         />
                       </div>
@@ -331,39 +331,39 @@ const FinancialPage = () => {
                     </div>
                   ))}
                 </div>
-                <div className="flex justify-center gap-6 mt-4">
+                <div className="flex justify-center gap-4 sm:gap-6 mt-4">
                   <div className="flex items-center gap-2">
                     <div className="w-3 h-3 bg-green-500 rounded" />
-                    <span className="text-sm">Receita</span>
+                    <span className="text-xs sm:text-sm">Receita</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <div className="w-3 h-3 bg-red-500 rounded" />
-                    <span className="text-sm">Despesas</span>
+                    <span className="text-xs sm:text-sm">Despesas</span>
                   </div>
                 </div>
               </CardContent>
             </Card>
 
-            {/* Métodos de Pagamento */}
+            {/* Gráfico de Receita por Método de Pagamento */}
             <Card>
               <CardHeader>
-                <CardTitle>Métodos de Pagamento</CardTitle>
-                <CardDescription>Distribuição da receita por método de pagamento</CardDescription>
+                <CardTitle className="text-base sm:text-lg">Métodos de Pagamento</CardTitle>
+                <CardDescription className="text-sm">Distribuição da receita por método de pagamento</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
+                <div className="space-y-3 sm:space-y-4">
                   {Object.entries(revenueByMethod).map(([method, data]) => (
-                    <div key={method} className="flex items-center justify-between p-4 border rounded-lg">
-                      <div className="flex items-center gap-3">
+                    <div key={method} className="flex items-center justify-between p-3 sm:p-4 border rounded-lg">
+                      <div className="flex items-center gap-2 sm:gap-3">
                         {getPaymentMethodIcon(method)}
                         <div>
-                          <p className="font-medium">{getPaymentMethodName(method)}</p>
-                          <p className="text-sm text-muted-foreground">{data.transactions} transações</p>
+                          <p className="text-sm sm:text-base font-medium">{getPaymentMethodName(method)}</p>
+                          <p className="text-xs sm:text-sm text-muted-foreground">{data.transactions} transações</p>
                         </div>
                       </div>
                       <div className="text-right">
-                        <p className="font-semibold">R$ {data.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
-                        <p className="text-sm text-muted-foreground">{data.percentage}%</p>
+                        <p className="text-sm sm:text-base font-semibold">R$ {data.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                        <p className="text-xs sm:text-sm text-muted-foreground">{data.percentage}%</p>
                       </div>
                     </div>
                   ))}
@@ -372,17 +372,17 @@ const FinancialPage = () => {
             </Card>
           </TabsContent>
 
-          <TabsContent value="transactions" className="space-y-6">
+          <TabsContent value="transactions" className="space-y-4 sm:space-y-6">
             <Card>
               <CardHeader>
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                   <div>
-                    <CardTitle>Transações Recentes</CardTitle>
-                    <CardDescription>Histórico de pagamentos e vendas</CardDescription>
+                    <CardTitle className="text-base sm:text-lg">Transações Recentes</CardTitle>
+                    <CardDescription className="text-sm">Histórico de pagamentos e vendas</CardDescription>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3">
                     <Select value={selectedPaymentMethod} onValueChange={setSelectedPaymentMethod}>
-                      <SelectTrigger className="w-40">
+                      <SelectTrigger className="w-full sm:w-40">
                         <SelectValue placeholder="Método" />
                       </SelectTrigger>
                       <SelectContent>
@@ -392,35 +392,35 @@ const FinancialPage = () => {
                         <SelectItem value="cash">Dinheiro</SelectItem>
                       </SelectContent>
                     </Select>
-                    <Button className="flex items-center gap-2">
+                    <Button className="flex items-center justify-center gap-2">
                       <Plus className="h-4 w-4" />
-                      Nova Transação
+                      <span className="sm:inline">Nova Transação</span>
                     </Button>
                   </div>
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
+                <div className="space-y-3 sm:space-y-4">
                   {filteredTransactions.map((transaction) => (
-                    <div key={transaction.id} className="flex items-center justify-between p-4 border rounded-lg">
-                      <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
+                    <div key={transaction.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 sm:p-4 border rounded-lg gap-3 sm:gap-4">
+                      <div className="flex items-center gap-3 sm:gap-4">
+                        <div className="w-8 h-8 sm:w-10 sm:h-10 bg-purple-100 rounded-full flex items-center justify-center flex-shrink-0">
                           {getPaymentMethodIcon(transaction.paymentMethod)}
                         </div>
-                        <div>
-                          <p className="font-medium">{transaction.customer}</p>
-                          <p className="text-sm text-muted-foreground">{transaction.service}</p>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm sm:text-base font-medium truncate">{transaction.customer}</p>
+                          <p className="text-xs sm:text-sm text-muted-foreground truncate">{transaction.service}</p>
                           <p className="text-xs text-muted-foreground">
                             {formatDateOnlyBR(transaction.date)} às {transaction.time} • {transaction.employee}
                           </p>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <p className="font-semibold text-lg">R$ {transaction.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                      <div className="flex items-center justify-between sm:flex-col sm:items-end sm:text-right">
+                        <p className="font-semibold text-base sm:text-lg">R$ {transaction.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
                         <div className="flex items-center gap-2">
                           {getStatusBadge(transaction.status)}
                           <Button size="sm" variant="ghost">
-                            <Eye className="h-4 w-4" />
+                            <Eye className="h-3 w-3 sm:h-4 sm:w-4" />
                           </Button>
                         </div>
                       </div>
@@ -431,42 +431,42 @@ const FinancialPage = () => {
             </Card>
           </TabsContent>
 
-          <TabsContent value="expenses" className="space-y-6">
+          <TabsContent value="expenses" className="space-y-4 sm:space-y-6">
             <Card>
               <CardHeader>
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                   <div>
-                    <CardTitle>Despesas</CardTitle>
-                    <CardDescription>Controle de gastos e despesas operacionais</CardDescription>
+                    <CardTitle className="text-base sm:text-lg">Despesas</CardTitle>
+                    <CardDescription className="text-sm">Controle de gastos e despesas operacionais</CardDescription>
                   </div>
-                  <Button className="flex items-center gap-2">
+                  <Button className="flex items-center justify-center gap-2">
                     <Plus className="h-4 w-4" />
-                    Nova Despesa
+                    <span className="sm:inline">Nova Despesa</span>
                   </Button>
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
+                <div className="space-y-3 sm:space-y-4">
                   {expenses.map((expense) => (
-                    <div key={expense.id} className="flex items-center justify-between p-4 border rounded-lg">
-                      <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
-                          <Receipt className="h-5 w-5 text-red-600" />
+                    <div key={expense.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 sm:p-4 border rounded-lg gap-3 sm:gap-4">
+                      <div className="flex items-center gap-3 sm:gap-4">
+                        <div className="w-8 h-8 sm:w-10 sm:h-10 bg-red-100 rounded-full flex items-center justify-center flex-shrink-0">
+                          <Receipt className="h-4 w-4 sm:h-5 sm:w-5 text-red-600" />
                         </div>
-                        <div>
-                          <p className="font-medium">{expense.description}</p>
-                          <p className="text-sm text-muted-foreground">{getCategoryName(expense.category)}</p>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm sm:text-base font-medium truncate">{expense.description}</p>
+                          <p className="text-xs sm:text-sm text-muted-foreground truncate">{getCategoryName(expense.category)}</p>
                           <p className="text-xs text-muted-foreground">
                             {formatDateOnlyBR(expense.date)} • {expense.supplier}
                           </p>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <p className="font-semibold text-lg text-red-600">- R$ {expense.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                      <div className="flex items-center justify-between sm:flex-col sm:items-end sm:text-right">
+                        <p className="font-semibold text-base sm:text-lg text-red-600">- R$ {expense.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
                         <div className="flex items-center gap-2">
                           {getStatusBadge(expense.status)}
                           <Button size="sm" variant="ghost">
-                            <Edit className="h-4 w-4" />
+                            <Edit className="h-3 w-3 sm:h-4 sm:w-4" />
                           </Button>
                         </div>
                       </div>
@@ -477,38 +477,38 @@ const FinancialPage = () => {
             </Card>
           </TabsContent>
 
-          <TabsContent value="reports" className="space-y-6">
+          <TabsContent value="reports" className="space-y-4 sm:space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Relatórios Financeiros</CardTitle>
-                <CardDescription>Gere relatórios detalhados para análise</CardDescription>
+                <CardTitle className="text-base sm:text-lg">Relatórios Financeiros</CardTitle>
+                <CardDescription className="text-sm">Gere relatórios detalhados para análise</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
                   <Card className="border-2 border-dashed border-gray-300 hover:border-purple-400 transition-colors cursor-pointer">
-                    <CardContent className="flex flex-col items-center justify-center p-6 text-center">
-                      <Receipt className="h-12 w-12 text-gray-400 mb-4" />
-                      <h3 className="font-semibold mb-2">Relatório de Vendas</h3>
-                      <p className="text-sm text-muted-foreground mb-4">Análise detalhada das vendas por período</p>
-                      <Button variant="outline">Gerar Relatório</Button>
+                    <CardContent className="flex flex-col items-center justify-center p-4 sm:p-6 text-center">
+                      <Receipt className="h-8 w-8 sm:h-12 sm:w-12 text-gray-400 mb-3 sm:mb-4" />
+                      <h3 className="text-sm sm:text-base font-semibold mb-2">Relatório de Vendas</h3>
+                      <p className="text-xs sm:text-sm text-muted-foreground mb-3 sm:mb-4">Análise detalhada das vendas por período</p>
+                      <Button variant="outline" size="sm" className="text-xs sm:text-sm">Gerar Relatório</Button>
                     </CardContent>
                   </Card>
 
                   <Card className="border-2 border-dashed border-gray-300 hover:border-purple-400 transition-colors cursor-pointer">
-                    <CardContent className="flex flex-col items-center justify-center p-6 text-center">
-                      <TrendingDown className="h-12 w-12 text-gray-400 mb-4" />
-                      <h3 className="font-semibold mb-2">Relatório de Despesas</h3>
-                      <p className="text-sm text-muted-foreground mb-4">Controle de gastos por categoria</p>
-                      <Button variant="outline">Gerar Relatório</Button>
+                    <CardContent className="flex flex-col items-center justify-center p-4 sm:p-6 text-center">
+                      <TrendingDown className="h-8 w-8 sm:h-12 sm:w-12 text-gray-400 mb-3 sm:mb-4" />
+                      <h3 className="text-sm sm:text-base font-semibold mb-2">Relatório de Despesas</h3>
+                      <p className="text-xs sm:text-sm text-muted-foreground mb-3 sm:mb-4">Controle de gastos por categoria</p>
+                      <Button variant="outline" size="sm" className="text-xs sm:text-sm">Gerar Relatório</Button>
                     </CardContent>
                   </Card>
 
                   <Card className="border-2 border-dashed border-gray-300 hover:border-purple-400 transition-colors cursor-pointer">
-                    <CardContent className="flex flex-col items-center justify-center p-6 text-center">
-                      <DollarSign className="h-12 w-12 text-gray-400 mb-4" />
-                      <h3 className="font-semibold mb-2">Fluxo de Caixa</h3>
-                      <p className="text-sm text-muted-foreground mb-4">Entradas e saídas detalhadas</p>
-                      <Button variant="outline">Gerar Relatório</Button>
+                    <CardContent className="flex flex-col items-center justify-center p-4 sm:p-6 text-center">
+                      <DollarSign className="h-8 w-8 sm:h-12 sm:w-12 text-gray-400 mb-3 sm:mb-4" />
+                      <h3 className="text-sm sm:text-base font-semibold mb-2">Fluxo de Caixa</h3>
+                      <p className="text-xs sm:text-sm text-muted-foreground mb-3 sm:mb-4">Entradas e saídas detalhadas</p>
+                      <Button variant="outline" size="sm" className="text-xs sm:text-sm">Gerar Relatório</Button>
                     </CardContent>
                   </Card>
                 </div>

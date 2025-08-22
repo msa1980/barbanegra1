@@ -389,46 +389,47 @@ const Appointments = () => {
 
   return (
     <DashboardLayout>
-      <div className="space-y-8">
-        <div className="flex justify-between items-center mb-8">
+      <div className="space-y-6 sm:space-y-8">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6 sm:mb-8">
           <div>
-            <h1 className="text-3xl font-bold text-foreground">Agendamentos</h1>
-            <p className="text-muted-foreground mt-2">Gerencie os agendamentos do seu salão</p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Agendamentos</h1>
+            <p className="text-sm sm:text-base text-muted-foreground mt-1 sm:mt-2">Gerencie os agendamentos do seu salão</p>
           </div>
-          <div className="flex items-center gap-2">
-            <Tabs value={viewMode} onValueChange={(value) => setViewMode(value as 'calendar' | 'list')} className="w-auto">
-              <TabsList>
-                <TabsTrigger value="calendar" className="flex items-center gap-2">
-                  <Calendar className="w-4 h-4" />
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2">
+            <Tabs value={viewMode} onValueChange={(value) => setViewMode(value as 'calendar' | 'list')} className="w-full sm:w-auto">
+              <TabsList className="grid w-full grid-cols-2 sm:w-auto">
+                <TabsTrigger value="calendar" className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm">
+                  <Calendar className="w-3 h-3 sm:w-4 sm:h-4" />
                   Calendário
                 </TabsTrigger>
-                <TabsTrigger value="list" className="flex items-center gap-2">
-                  <List className="w-4 h-4" />
+                <TabsTrigger value="list" className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm">
+                  <List className="w-3 h-3 sm:w-4 sm:h-4" />
                   Lista
                 </TabsTrigger>
               </TabsList>
             </Tabs>
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
               <DialogTrigger asChild>
-                <Button onClick={() => { resetForm(); setEditingAppointment(null); }}>
+                <Button onClick={() => { resetForm(); setEditingAppointment(null); }} className="w-full sm:w-auto h-11 sm:h-10 text-sm">
                   <Plus className="w-4 h-4 mr-2" />
-                  Novo Agendamento
+                  <span className="hidden sm:inline">Novo Agendamento</span>
+                  <span className="sm:hidden">Novo</span>
                 </Button>
               </DialogTrigger>
-              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                  <DialogTitle>
+              <DialogContent className="w-[95vw] max-w-2xl max-h-[90vh] overflow-y-auto">
+                <DialogHeader className="pb-4 sm:pb-6">
+                  <DialogTitle className="text-lg sm:text-xl">
                     {editingAppointment ? 'Editar Agendamento' : 'Novo Agendamento'}
                   </DialogTitle>
-                  <DialogDescription>
+                  <DialogDescription className="text-sm sm:text-base">
                     {editingAppointment ? 'Atualize as informações do agendamento.' : 'Preencha as informações para criar um novo agendamento.'}
                   </DialogDescription>
                 </DialogHeader>
-                <form onSubmit={handleSubmit} className="space-y-4 p-1">
+                <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6 p-1">
                   <div className="space-y-2">
-                    <Label htmlFor="customer">Cliente *</Label>
+                    <Label htmlFor="customer" className="text-sm sm:text-base font-medium">Cliente *</Label>
                     <Select value={formData.customer_id} onValueChange={(value) => setFormData(prev => ({ ...prev, customer_id: value }))}>
-                      <SelectTrigger>
+                      <SelectTrigger className="h-11 sm:h-10 text-base sm:text-sm">
                         <SelectValue placeholder="Selecione um cliente" />
                       </SelectTrigger>
                       <SelectContent>
@@ -442,9 +443,9 @@ const Appointments = () => {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="employee">Funcionário *</Label>
+                    <Label htmlFor="employee" className="text-sm sm:text-base font-medium">Funcionário *</Label>
                     <Select value={formData.employee_id} onValueChange={(value) => setFormData(prev => ({ ...prev, employee_id: value }))}>
-                      <SelectTrigger>
+                      <SelectTrigger className="h-11 sm:h-10 text-base sm:text-sm">
                         <SelectValue placeholder="Selecione um funcionário" />
                       </SelectTrigger>
                       <SelectContent>
@@ -458,8 +459,8 @@ const Appointments = () => {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="services">Serviços *</Label>
-                    <div className="grid grid-cols-1 gap-2 max-h-40 overflow-y-auto border rounded-md p-3 bg-gray-50">
+                    <Label htmlFor="services" className="text-sm sm:text-base font-medium">Serviços *</Label>
+                    <div className="grid grid-cols-1 gap-2 max-h-32 sm:max-h-40 overflow-y-auto border rounded-md p-2 sm:p-3 bg-gray-50">
                       {services.map((service) => (
                         <div key={service.id} className="flex items-center space-x-3 p-2 hover:bg-white rounded transition-colors">
                           <input
@@ -514,9 +515,9 @@ const Appointments = () => {
                     )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="date">Data *</Label>
+                      <Label htmlFor="date" className="text-sm sm:text-base font-medium">Data *</Label>
                       <DatePicker
                         value={formData.appointment_date ? new Date(formData.appointment_date + 'T00:00:00') : undefined}
                         onChange={(date) => {
@@ -531,12 +532,12 @@ const Appointments = () => {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="time">Hora *</Label>
+                      <Label htmlFor="time" className="text-sm sm:text-base font-medium">Hora *</Label>
                       <div className="relative time-picker-container">
                         <Button
                           type="button"
                           variant="outline"
-                          className="w-full justify-start text-left font-normal"
+                          className="w-full justify-start text-left font-normal h-11 sm:h-10 text-base sm:text-sm"
                           onClick={() => setShowTimePicker(!showTimePicker)}
                         >
                           <Clock className="mr-2 h-4 w-4" />
@@ -568,14 +569,14 @@ const Appointments = () => {
                           </div>
                         )}
                       </div>
-                      <p className="text-xs text-gray-500 mt-1">Horário de funcionamento: 08:00 às 18:00</p>
+                      <p className="text-xs sm:text-sm text-gray-500 mt-1">Horário: 08:00 às 18:00</p>
                     </div>
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="status">Status</Label>
+                    <Label htmlFor="status" className="text-sm sm:text-base font-medium">Status</Label>
                     <Select value={formData.status} onValueChange={(value: any) => setFormData(prev => ({ ...prev, status: value }))}>
-                      <SelectTrigger>
+                      <SelectTrigger className="h-11 sm:h-10 text-base sm:text-sm">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -589,24 +590,25 @@ const Appointments = () => {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="notes">Observações</Label>
+                    <Label htmlFor="notes" className="text-sm sm:text-base font-medium">Observações</Label>
                     <Textarea
                       id="notes"
                       placeholder="Observações sobre o agendamento..."
                       value={formData.notes}
                       onChange={(e) => setFormData(prev => ({ ...prev, notes: e.target.value }))}
                       rows={3}
-                      className="resize-none"
+                      className="resize-none text-base sm:text-sm min-h-[88px] sm:min-h-[72px]"
                     />
                   </div>
 
-                  <div className="flex gap-2 pt-4">
-                    <Button type="submit" className="flex-1">
+                  <div className="flex flex-col sm:flex-row gap-3 sm:gap-2 pt-4 sm:pt-6">
+                    <Button type="submit" className="w-full sm:flex-1 h-12 sm:h-10 text-base sm:text-sm">
                       {editingAppointment ? 'Atualizar' : 'Criar'} Agendamento
                     </Button>
                     <Button
                       type="button"
                       variant="outline"
+                      className="w-full sm:w-auto h-12 sm:h-10 text-base sm:text-sm"
                       onClick={() => {
                         setIsDialogOpen(false);
                         setEditingAppointment(null);
@@ -630,25 +632,25 @@ const Appointments = () => {
           />
         ) : (
           <>
-            <div className="mb-6">
+            <div className="mb-4 sm:mb-6">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
                 <Input
                   placeholder="Buscar por cliente, funcionário ou serviço..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10"
+                  className="pl-10 h-12 sm:h-10 text-base sm:text-sm"
                 />
               </div>
             </div>
             
-            <div className="grid gap-4">
+            <div className="grid gap-3 sm:gap-4">
               {filteredAppointments.length === 0 ? (
                 <Card>
-                  <CardContent className="flex flex-col items-center justify-center py-12">
-                    <Calendar className="w-12 h-12 text-muted-foreground mb-4" />
-                    <h3 className="text-lg font-semibold mb-2">Nenhum agendamento encontrado</h3>
-                    <p className="text-muted-foreground text-center">
+                  <CardContent className="flex flex-col items-center justify-center py-8 sm:py-12 px-4">
+                    <Calendar className="w-10 h-10 sm:w-12 sm:h-12 text-muted-foreground mb-3 sm:mb-4" />
+                    <h3 className="text-base sm:text-lg font-semibold mb-2">Nenhum agendamento encontrado</h3>
+                    <p className="text-sm sm:text-base text-muted-foreground text-center">
                       {searchTerm ? 'Tente ajustar sua busca.' : 'Comece criando seu primeiro agendamento.'}
                     </p>
                   </CardContent>
@@ -656,55 +658,61 @@ const Appointments = () => {
               ) : (
                 filteredAppointments.map((appointment) => (
                   <Card key={appointment.id} className="hover:shadow-md transition-shadow">
-                    <CardContent className="p-6">
-                      <div className="flex items-start justify-between">
+                    <CardContent className="p-4 sm:p-6">
+                      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 sm:gap-0">
                         <div className="flex-1">
-                          <div className="flex items-center gap-4 mb-3">
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 mb-3">
                             <div className="flex items-center gap-2">
-                              <User className="w-4 h-4 text-muted-foreground" />
-                              <span className="font-semibold">{appointment.customers?.name}</span>
-                              <span className="text-sm text-muted-foreground">({appointment.customers?.phone})</span>
+                              <User className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                              <span className="font-semibold text-base sm:text-sm">{appointment.customers?.name}</span>
+                              <span className="text-sm text-muted-foreground hidden sm:inline">({appointment.customers?.phone})</span>
                             </div>
-                            <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(appointment.status)}`}>
+                            <span className={`px-2 py-1 rounded-full text-xs font-medium self-start ${getStatusColor(appointment.status)}`}>
                               {appointment.status.charAt(0).toUpperCase() + appointment.status.slice(1).replace('_', ' ')}
                             </span>
                           </div>
                           
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                          <div className="grid grid-cols-1 gap-3 sm:gap-2 text-sm">
                             <div className="flex items-center gap-2">
-                              <Scissors className="w-4 h-4 text-muted-foreground" />
-                              <span>{appointment.services?.name}</span>
-                              <span className="text-muted-foreground">({appointment.services?.duration_minutes}min)</span>
+                              <Scissors className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                              <span className="break-words">{appointment.services?.name}</span>
+                              <span className="text-muted-foreground flex-shrink-0">({appointment.services?.duration_minutes}min)</span>
                             </div>
                             
                             <div className="flex items-center gap-2">
-                              <User className="w-4 h-4 text-muted-foreground" />
+                              <User className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                               <span>{appointment.employees?.name}</span>
                             </div>
                             
                             <div className="flex items-center gap-2">
-                              <Clock className="w-4 h-4 text-muted-foreground" />
+                              <Clock className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                               <span>{formatDate(appointment.appointment_date)}</span>
+                            </div>
+                            
+                            <div className="sm:hidden flex items-center gap-2">
+                              <span className="text-sm text-muted-foreground">Tel:</span>
+                              <span className="text-sm">{appointment.customers?.phone}</span>
                             </div>
                           </div>
                           
-                          <div className="mt-3 flex items-center justify-between">
-                            <span className="font-semibold text-lg">
+                          <div className="mt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-0">
+                            <span className="font-semibold text-lg sm:text-base">
                               {formatPrice(appointment.services?.price || 0)}
                             </span>
                             
                             {appointment.notes && (
-                              <p className="text-sm text-muted-foreground italic max-w-md truncate">
+                              <p className="text-sm text-muted-foreground italic max-w-full sm:max-w-md truncate">
                                 {appointment.notes}
                               </p>
                             )}
                           </div>
                         </div>
                         
-                        <div className="flex gap-2 ml-4">
+                        <div className="flex gap-2 justify-end sm:ml-4">
                           <Button
                             variant="outline"
                             size="sm"
+                            className="h-9 w-9 sm:h-8 sm:w-8 p-0"
                             onClick={() => handleEdit(appointment)}
                           >
                             <Edit className="w-4 h-4" />
@@ -712,8 +720,8 @@ const Appointments = () => {
                           <Button
                             variant="outline"
                             size="sm"
+                            className="h-9 w-9 sm:h-8 sm:w-8 p-0 text-red-600 hover:text-red-700"
                             onClick={() => handleDelete(appointment.id)}
-                            className="text-red-600 hover:text-red-700"
                           >
                             <Trash className="w-4 h-4" />
                           </Button>

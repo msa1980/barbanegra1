@@ -146,89 +146,95 @@ export default function Clients() {
 
   return (
     <DashboardLayout>
-      <div className="max-w-7xl mx-auto p-6">
-        <div className="flex justify-between items-center mb-6">
+      <div className="max-w-7xl mx-auto p-4 sm:p-6">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6">
           <div>
-            <h1 className="text-3xl font-bold text-foreground">Clientes</h1>
-            <p className="text-muted-foreground">Gerencie seus clientes</p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Clientes</h1>
+            <p className="text-sm sm:text-base text-muted-foreground">Gerencie seus clientes</p>
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
-              <Button onClick={resetForm}>
+              <Button onClick={resetForm} className="w-full sm:w-auto h-12 sm:h-10 text-base sm:text-sm">
                 <Plus className="h-4 w-4 mr-2" />
                 Novo Cliente
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-2xl">
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
-                <DialogTitle>
+                <DialogTitle className="text-lg sm:text-xl">
                   {selectedCustomer ? 'Editar Cliente' : 'Novo Cliente'}
                 </DialogTitle>
-                <DialogDescription>
+                <DialogDescription className="text-sm sm:text-base">
                   {selectedCustomer ? 'Edite as informações do cliente' : 'Adicione um novo cliente'}
                 </DialogDescription>
               </DialogHeader>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
+              <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="name">Nome *</Label>
+                    <Label htmlFor="name" className="text-sm sm:text-base font-medium">Nome *</Label>
                     <Input
                       id="name"
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       required
+                      className="h-12 sm:h-10 text-base sm:text-sm"
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="phone">Telefone</Label>
+                    <Label htmlFor="phone" className="text-sm sm:text-base font-medium">Telefone</Label>
                     <Input
                       id="phone"
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                      className="h-12 sm:h-10 text-base sm:text-sm"
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="email">Email</Label>
+                    <Label htmlFor="email" className="text-sm sm:text-base font-medium">Email</Label>
                     <Input
                       id="email"
                       type="email"
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      className="h-12 sm:h-10 text-base sm:text-sm"
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="birth_date">Data de Nascimento</Label>
+                    <Label htmlFor="birth_date" className="text-sm sm:text-base font-medium">Data de Nascimento</Label>
                     <Input
                       id="birth_date"
                       type="date"
                       value={formData.birth_date}
                       onChange={(e) => setFormData({ ...formData, birth_date: e.target.value })}
+                      className="h-12 sm:h-10 text-base sm:text-sm"
                     />
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="address">Endereço</Label>
+                  <Label htmlFor="address" className="text-sm sm:text-base font-medium">Endereço</Label>
                   <Input
                     id="address"
                     value={formData.address}
                     onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                    className="h-12 sm:h-10 text-base sm:text-sm"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="notes">Observações</Label>
+                  <Label htmlFor="notes" className="text-sm sm:text-base font-medium">Observações</Label>
                   <Textarea
                     id="notes"
                     value={formData.notes}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                    className="text-base sm:text-sm min-h-[88px] sm:min-h-[72px] resize-none"
                   />
                 </div>
-                <div className="flex justify-end space-x-2">
-                  <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
+                <div className="flex flex-col sm:flex-row justify-end gap-3 sm:gap-2 sm:space-x-0">
+                  <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)} className="w-full sm:w-auto h-12 sm:h-10 text-base sm:text-sm">
                     Cancelar
                   </Button>
-                  <Button type="submit" variant="rose">
+                  <Button type="submit" variant="rose" className="w-full sm:w-auto h-12 sm:h-10 text-base sm:text-sm">
                     {selectedCustomer ? 'Atualizar' : 'Criar'}
                   </Button>
                 </div>
@@ -237,56 +243,56 @@ export default function Clients() {
           </Dialog>
         </div>
 
-        <div className="mb-6">
+        <div className="mb-4 sm:mb-6">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
             <Input
               placeholder="Buscar clientes..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10"
+              className="pl-10 h-12 sm:h-10 text-base sm:text-sm"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
           {filteredCustomers.map((customer) => (
             <Card key={customer.id} className="hover:shadow-lg transition-shadow">
-              <CardHeader>
-                <CardTitle className="flex justify-between items-start">
-                  <span>{customer.name}</span>
-                  <div className="flex space-x-2">
-                    <Button size="sm" variant="ghost" onClick={() => handleEdit(customer)}>
+              <CardHeader className="pb-3 sm:pb-6">
+                <CardTitle className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3 sm:gap-0">
+                  <span className="text-lg sm:text-base font-semibold break-words">{customer.name}</span>
+                  <div className="flex space-x-2 justify-end sm:justify-start">
+                    <Button size="sm" variant="ghost" onClick={() => handleEdit(customer)} className="h-9 w-9 sm:h-8 sm:w-8 p-0">
                       <Edit className="h-4 w-4" />
                     </Button>
                     <Button 
                       size="sm" 
                       variant="ghost" 
                       onClick={() => handleDelete(customer.id)}
-                      className="text-destructive hover:text-destructive"
+                      className="h-9 w-9 sm:h-8 sm:w-8 p-0 text-destructive hover:text-destructive"
                     >
                       <Trash className="h-4 w-4" />
                     </Button>
                   </div>
                 </CardTitle>
-                <CardDescription>
-                  {customer.email && <div>{customer.email}</div>}
-                  {customer.phone && <div>{customer.phone}</div>}
+                <CardDescription className="space-y-1">
+                  {customer.email && <div className="text-sm sm:text-sm break-words">{customer.email}</div>}
+                  {customer.phone && <div className="text-sm sm:text-sm">{customer.phone}</div>}
                 </CardDescription>
               </CardHeader>
-              <CardContent>
+              <CardContent className="pt-0">
                 {customer.birth_date && (
                   <p className="text-sm text-muted-foreground mb-2">
                     Nascimento: {formatDateOnlyBR(customer.birth_date)}
                   </p>
                 )}
                 {customer.address && (
-                  <p className="text-sm text-muted-foreground mb-2">
+                  <p className="text-sm text-muted-foreground mb-2 break-words">
                     {customer.address}
                   </p>
                 )}
                 {customer.notes && (
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-sm text-muted-foreground break-words">
                     {customer.notes}
                   </p>
                 )}
@@ -296,8 +302,8 @@ export default function Clients() {
         </div>
 
         {filteredCustomers.length === 0 && (
-          <div className="text-center py-12">
-            <p className="text-muted-foreground">Nenhum cliente encontrado</p>
+          <div className="text-center py-8 sm:py-12 px-4">
+            <p className="text-sm sm:text-base text-muted-foreground">Nenhum cliente encontrado</p>
           </div>
         )}
       </div>

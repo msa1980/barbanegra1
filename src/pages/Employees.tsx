@@ -161,20 +161,20 @@ const Employees = () => {
 
   return (
     <DashboardLayout>
-      <div className="max-w-7xl mx-auto p-6">
-        <div className="flex justify-between items-center mb-6">
+      <div className="max-w-7xl mx-auto p-4 sm:p-6">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-4 sm:mb-6">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Funcionários</h1>
-            <p className="text-gray-600 mt-1">Gerencie a equipe do seu salão</p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Funcionários</h1>
+            <p className="text-sm sm:text-base text-gray-600 mt-1">Gerencie a equipe do seu salão</p>
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
-              <Button onClick={resetForm}>
+              <Button onClick={resetForm} className="w-full sm:w-auto">
                 <Plus className="h-4 w-4 mr-2" />
                 Novo Funcionário
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[425px]">
+            <DialogContent className="w-[95vw] max-w-[425px] mx-auto">
               <DialogHeader>
                 <DialogTitle>
                   {editingEmployee ? 'Editar Funcionário' : 'Novo Funcionário'}
@@ -185,20 +185,20 @@ const Employees = () => {
               </DialogHeader>
               <form onSubmit={handleSubmit}>
                 <div className="grid gap-4 py-4">
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="name" className="text-right">
+                  <div className="grid grid-cols-1 sm:grid-cols-4 items-start sm:items-center gap-2 sm:gap-4">
+                    <Label htmlFor="name" className="text-left sm:text-right font-medium">
                       Nome
                     </Label>
                     <Input
                       id="name"
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      className="col-span-3"
+                      className="col-span-1 sm:col-span-3 h-12 sm:h-10 text-base sm:text-sm"
                       required
                     />
                   </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="email" className="text-right">
+                  <div className="grid grid-cols-1 sm:grid-cols-4 items-start sm:items-center gap-2 sm:gap-4">
+                    <Label htmlFor="email" className="text-left sm:text-right font-medium">
                       Email
                     </Label>
                     <Input
@@ -206,46 +206,46 @@ const Employees = () => {
                       type="email"
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      className="col-span-3"
+                      className="col-span-1 sm:col-span-3 h-12 sm:h-10 text-base sm:text-sm"
                     />
                   </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="phone" className="text-right">
+                  <div className="grid grid-cols-1 sm:grid-cols-4 items-start sm:items-center gap-2 sm:gap-4">
+                    <Label htmlFor="phone" className="text-left sm:text-right font-medium">
                       Telefone
                     </Label>
                     <Input
                       id="phone"
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                      className="col-span-3"
+                      className="col-span-1 sm:col-span-3 h-12 sm:h-10 text-base sm:text-sm"
                     />
                   </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="position" className="text-right">
+                  <div className="grid grid-cols-1 sm:grid-cols-4 items-start sm:items-center gap-2 sm:gap-4">
+                    <Label htmlFor="position" className="text-left sm:text-right font-medium">
                       Cargo
                     </Label>
                     <Input
                       id="position"
                       value={formData.position}
                       onChange={(e) => setFormData({ ...formData, position: e.target.value })}
-                      className="col-span-3"
+                      className="col-span-1 sm:col-span-3 h-12 sm:h-10 text-base sm:text-sm"
                       placeholder="Ex: Cabeleireira, Manicure"
                     />
                   </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="specialties" className="text-right">
+                  <div className="grid grid-cols-1 sm:grid-cols-4 items-start sm:items-center gap-2 sm:gap-4">
+                    <Label htmlFor="specialties" className="text-left sm:text-right font-medium">
                       Especialidades
                     </Label>
                     <Input
                       id="specialties"
                       value={formData.specialties}
                       onChange={(e) => setFormData({ ...formData, specialties: e.target.value })}
-                      className="col-span-3"
+                      className="col-span-1 sm:col-span-3 h-12 sm:h-10 text-base sm:text-sm"
                       placeholder="Separadas por vírgula"
                     />
                   </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="hire_date" className="text-right">
+                  <div className="grid grid-cols-1 sm:grid-cols-4 items-start sm:items-center gap-2 sm:gap-4">
+                    <Label htmlFor="hire_date" className="text-left sm:text-right font-medium">
                       Data de Contratação
                     </Label>
                     <Input
@@ -253,12 +253,12 @@ const Employees = () => {
                       type="date"
                       value={formData.hire_date}
                       onChange={(e) => setFormData({ ...formData, hire_date: e.target.value })}
-                      className="col-span-3"
+                      className="col-span-1 sm:col-span-3 h-12 sm:h-10 text-base sm:text-sm"
                     />
                   </div>
                 </div>
-                <DialogFooter>
-                  <Button type="submit">
+                <DialogFooter className="flex-col sm:flex-row gap-2 sm:gap-0">
+                  <Button type="submit" className="w-full sm:w-auto">
                     {editingEmployee ? 'Atualizar' : 'Cadastrar'}
                   </Button>
                 </DialogFooter>
@@ -269,16 +269,16 @@ const Employees = () => {
 
         {loading ? (
           <div className="flex justify-center items-center h-64">
-            <div className="text-gray-500">Carregando funcionários...</div>
+            <div className="text-sm sm:text-base text-gray-500">Carregando funcionários...</div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
             {employees.map((employee) => (
               <Card key={employee.id} className="hover:shadow-lg transition-shadow">
                 <CardHeader className="pb-3">
-                  <div className="flex justify-between items-start">
+                  <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3 sm:gap-0">
                     <div className="flex-1">
-                      <CardTitle className="text-lg font-semibold text-gray-900 mb-1">
+                      <CardTitle className="text-lg font-semibold text-gray-900 mb-1 break-words">
                         {employee.name}
                       </CardTitle>
                       {employee.position && (
@@ -288,11 +288,12 @@ const Employees = () => {
                         </div>
                       )}
                     </div>
-                    <div className="flex space-x-1">
+                    <div className="flex space-x-1 justify-end sm:justify-start">
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => handleEdit(employee)}
+                        className="h-9 w-9 sm:h-8 sm:w-8 p-0"
                       >
                         <Edit className="h-4 w-4" />
                       </Button>
@@ -300,6 +301,7 @@ const Employees = () => {
                         variant="ghost"
                         size="sm"
                         onClick={() => handleDelete(employee.id)}
+                        className="h-9 w-9 sm:h-8 sm:w-8 p-0"
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
@@ -310,13 +312,13 @@ const Employees = () => {
                   <div className="space-y-2">
                     {employee.email && (
                       <div className="flex items-center text-gray-600">
-                        <Mail className="h-4 w-4 mr-2" />
-                        <span className="text-sm">{employee.email}</span>
+                        <Mail className="h-4 w-4 mr-2 flex-shrink-0" />
+                        <span className="text-sm break-words">{employee.email}</span>
                       </div>
                     )}
                     {employee.phone && (
                       <div className="flex items-center text-gray-600">
-                        <Phone className="h-4 w-4 mr-2" />
+                        <Phone className="h-4 w-4 mr-2 flex-shrink-0" />
                         <span className="text-sm">{employee.phone}</span>
                       </div>
                     )}
@@ -344,11 +346,11 @@ const Employees = () => {
         )}
 
         {!loading && employees.length === 0 && (
-          <div className="text-center py-12">
-            <User className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-gray-900 mb-2">Nenhum funcionário cadastrado</h3>
-            <p className="text-gray-500 mb-4">Comece adicionando os funcionários da sua equipe.</p>
-            <Button onClick={() => setIsDialogOpen(true)}>
+          <div className="text-center py-8 sm:py-12 px-4">
+            <User className="h-10 w-10 sm:h-12 sm:w-12 text-gray-400 mx-auto mb-4" />
+            <h3 className="text-base sm:text-lg font-medium text-gray-900 mb-2">Nenhum funcionário cadastrado</h3>
+            <p className="text-sm sm:text-base text-gray-500 mb-4">Comece adicionando os funcionários da sua equipe.</p>
+            <Button onClick={() => setIsDialogOpen(true)} className="w-full sm:w-auto">
               <Plus className="h-4 w-4 mr-2" />
               Adicionar Primeiro Funcionário
             </Button>
