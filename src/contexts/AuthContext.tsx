@@ -6,9 +6,11 @@ interface AuthContextType {
   user: User | null;
   session: Session | null;
   loading: boolean;
+  userType: 'admin' | 'customer' | null;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   signUp: (email: string, password: string, fullName?: string, phone?: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
+  checkUserType: () => Promise<'admin' | 'customer' | null>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -25,23 +27,66 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [userType, setUserType] = useState<'admin' | 'customer' | null>(null);
 
   useEffect(() => {
     // Set up auth state listener
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
+      async (event, session) => {
+        console.log('Auth state changed:', event, session?.user?.email);
+        
+        if (event === 'SIGNED_OUT') {
+          setSession(null);
+          setUser(null);
+          setUserType(null);
+        } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+          setSession(session);
+          setUser(session?.user ?? null);
+          // Verificar tipo de usuário quando fizer login
+          if (session?.user) {
+            checkUserType().then(setUserType);
+          }
+        } else {
+          setSession(session);
+          setUser(session?.user ?? null);
+          if (session?.user) {
+            checkUserType().then(setUserType);
+          }
+        }
+        
         setLoading(false);
       }
     );
 
-    // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
-    });
+    // Get initial session with error handling
+    const initializeAuth = async () => {
+      try {
+        const { data: { session }, error } = await supabase.auth.getSession();
+        
+        if (error) {
+          console.error('Error getting session:', error);
+          // If there's an error getting session, clear any stored auth data
+          await supabase.auth.signOut();
+          setSession(null);
+          setUser(null);
+        } else {
+          setSession(session);
+          setUser(session?.user ?? null);
+          // Verificar tipo de usuário na inicialização
+          if (session?.user) {
+            checkUserType().then(setUserType);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to initialize auth:', error);
+        setSession(null);
+        setUser(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    initializeAuth();
 
     return () => subscription.unsubscribe();
   }, []);
@@ -94,13 +139,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await supabase.auth.signOut();
   };
 
+  const checkUserType = async (): Promise<'admin' | 'customer' | null> => {
+    if (!user?.email) return null;
+
+    try {
+      // Verifica se o usuário existe na tabela customers
+      const { data: customer, error } = await supabase
+        .from('customers')
+        .select('id')
+        .eq('email', user.email)
+        .single();
+
+      if (!error && customer) {
+        return 'customer';
+      } else {
+        return 'admin';
+      }
+    } catch (error) {
+      console.error('Erro ao verificar tipo de usuário:', error);
+      return 'admin'; // Default para admin em caso de erro
+    }
+  };
+
   const value = {
     user,
     session,
     loading,
+    userType,
     signIn,
     signUp,
     signOut,
+    checkUserType,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

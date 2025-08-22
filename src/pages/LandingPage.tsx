@@ -1,0 +1,259 @@
+import { Link } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Scissors, Sparkles, Users, Shield, Calendar, Star, Clock, MapPin, Phone, Mail } from 'lucide-react';
+
+export default function LandingPage() {
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-rose-50 via-pink-50 to-purple-100">
+      {/* Header */}
+      <header className="bg-white/80 backdrop-blur-lg shadow-sm border-b border-gray-200/50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-16">
+            <div className="flex items-center space-x-3">
+              <div className="relative">
+                <div className="absolute inset-0 bg-gradient-to-r from-rose-400 to-pink-500 rounded-full blur-lg opacity-75"></div>
+                <div className="relative p-2 bg-gradient-to-r from-rose-500 to-pink-600 rounded-full shadow-lg">
+                  <Scissors className="h-6 w-6 text-white" />
+                </div>
+              </div>
+              <div>
+                <h1 className="text-xl font-bold bg-gradient-to-r from-rose-600 to-pink-600 bg-clip-text text-transparent">
+                  Salão Elegance
+                </h1>
+                <p className="text-sm text-gray-600">Beleza & Estilo</p>
+              </div>
+            </div>
+            
+            <div className="flex items-center space-x-3">
+              <Link to="/public-login">
+                <Button variant="outline" size="sm" className="border-rose-200 text-rose-600 hover:bg-rose-50">
+                  <Users className="h-4 w-4 mr-2" />
+                  Área do Cliente
+                </Button>
+              </Link>
+              <Link to="/admin-login">
+                <Button variant="outline" size="sm" className="border-blue-200 text-blue-600 hover:bg-blue-50">
+                  <Shield className="h-4 w-4 mr-2" />
+                  Área Administrativa
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Hero Section */}
+      <section className="relative py-20 px-4 sm:px-6 lg:px-8">
+        {/* Floating elements */}
+        <div className="absolute top-10 left-10 w-20 h-20 bg-rose-200/30 rounded-full blur-xl animate-pulse"></div>
+        <div className="absolute top-40 right-20 w-32 h-32 bg-purple-200/20 rounded-full blur-2xl animate-bounce" style={{animationDuration: '3s'}}></div>
+        <div className="absolute bottom-20 left-20 w-16 h-16 bg-pink-200/40 rounded-full blur-lg animate-pulse" style={{animationDelay: '1s'}}></div>
+        
+        <div className="max-w-7xl mx-auto text-center relative z-10">
+          <div className="mb-8">
+            <div className="flex justify-center mb-6">
+              <div className="relative">
+                <div className="absolute inset-0 bg-gradient-to-r from-rose-400 to-purple-500 rounded-full blur-2xl opacity-50 animate-pulse"></div>
+                <div className="relative p-6 bg-gradient-to-r from-rose-500 to-purple-600 rounded-full shadow-2xl">
+                  <Scissors className="h-12 w-12 text-white" />
+                  <Sparkles className="absolute -top-2 -right-2 h-6 w-6 text-yellow-300 animate-spin" style={{animationDuration: '3s'}} />
+                </div>
+              </div>
+            </div>
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold mb-6">
+              <span className="bg-gradient-to-r from-rose-600 via-pink-600 to-purple-600 bg-clip-text text-transparent">
+                Bem-vindo ao
+              </span>
+              <br />
+              <span className="bg-gradient-to-r from-purple-600 to-rose-600 bg-clip-text text-transparent">
+                Salão Elegance
+              </span>
+            </h1>
+            <p className="text-xl text-gray-600 mb-8 max-w-3xl mx-auto">
+              Transforme sua beleza com nossos serviços profissionais. 
+              Agende online ou gerencie seu salão com nossa plataforma completa.
+            </p>
+          </div>
+          
+          {/* CTA Buttons */}
+          <div className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-16">
+            <Link to="/public-login">
+              <Button 
+                size="lg" 
+                className="w-full sm:w-auto bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white font-semibold px-8 py-4 rounded-xl shadow-lg hover:shadow-xl transform transition-all duration-300 hover:scale-105"
+              >
+                <Users className="h-5 w-5 mr-2" />
+                Sou Cliente - Agendar Serviços
+              </Button>
+            </Link>
+            <Link to="/admin-login">
+              <Button 
+                size="lg" 
+                variant="outline"
+                className="w-full sm:w-auto border-2 border-blue-500 text-blue-600 hover:bg-blue-50 font-semibold px-8 py-4 rounded-xl shadow-lg hover:shadow-xl transform transition-all duration-300 hover:scale-105"
+              >
+                <Shield className="h-5 w-5 mr-2" />
+                Sou Funcionário - Área Admin
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Features Section */}
+      <section className="py-16 px-4 sm:px-6 lg:px-8 bg-white/50 backdrop-blur-sm">
+        <div className="max-w-7xl mx-auto">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl font-bold bg-gradient-to-r from-rose-600 to-purple-600 bg-clip-text text-transparent mb-4">
+              Por que escolher o Salão Elegance?
+            </h2>
+            <p className="text-gray-600 max-w-2xl mx-auto">
+              Oferecemos uma experiência completa de beleza com tecnologia de ponta
+            </p>
+          </div>
+          
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {/* Para Clientes */}
+            <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105">
+              <CardHeader className="text-center">
+                <div className="flex justify-center mb-4">
+                  <div className="p-3 bg-gradient-to-r from-rose-500 to-pink-600 rounded-full">
+                    <Calendar className="h-6 w-6 text-white" />
+                  </div>
+                </div>
+                <CardTitle className="text-rose-600">Agendamento Online</CardTitle>
+                <CardDescription>
+                  Agende seus serviços de forma rápida e prática, 24 horas por dia
+                </CardDescription>
+              </CardHeader>
+            </Card>
+            
+            <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105">
+              <CardHeader className="text-center">
+                <div className="flex justify-center mb-4">
+                  <div className="p-3 bg-gradient-to-r from-purple-500 to-indigo-600 rounded-full">
+                    <Star className="h-6 w-6 text-white" />
+                  </div>
+                </div>
+                <CardTitle className="text-purple-600">Serviços Premium</CardTitle>
+                <CardDescription>
+                  Profissionais qualificados e produtos de alta qualidade
+                </CardDescription>
+              </CardHeader>
+            </Card>
+            
+            <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105">
+              <CardHeader className="text-center">
+                <div className="flex justify-center mb-4">
+                  <div className="p-3 bg-gradient-to-r from-blue-500 to-cyan-600 rounded-full">
+                    <Shield className="h-6 w-6 text-white" />
+                  </div>
+                </div>
+                <CardTitle className="text-blue-600">Gestão Completa</CardTitle>
+                <CardDescription>
+                  Sistema administrativo completo para gerenciar seu salão
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          </div>
+        </div>
+      </section>
+
+      {/* Contact Section */}
+      <section className="py-16 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-4xl mx-auto">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl font-bold bg-gradient-to-r from-rose-600 to-purple-600 bg-clip-text text-transparent mb-4">
+              Entre em Contato
+            </h2>
+            <p className="text-gray-600">
+              Estamos aqui para cuidar da sua beleza
+            </p>
+          </div>
+          
+          <div className="grid md:grid-cols-3 gap-8">
+            <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-lg text-center">
+              <CardContent className="pt-6">
+                <div className="flex justify-center mb-4">
+                  <div className="p-3 bg-gradient-to-r from-rose-500 to-pink-600 rounded-full">
+                    <MapPin className="h-6 w-6 text-white" />
+                  </div>
+                </div>
+                <h3 className="font-semibold text-gray-900 mb-2">Endereço</h3>
+                <p className="text-gray-600 text-sm">
+                  Rua da Beleza, 123<br />
+                  Centro - São Paulo/SP
+                </p>
+              </CardContent>
+            </Card>
+            
+            <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-lg text-center">
+              <CardContent className="pt-6">
+                <div className="flex justify-center mb-4">
+                  <div className="p-3 bg-gradient-to-r from-purple-500 to-indigo-600 rounded-full">
+                    <Phone className="h-6 w-6 text-white" />
+                  </div>
+                </div>
+                <h3 className="font-semibold text-gray-900 mb-2">Telefone</h3>
+                <p className="text-gray-600 text-sm">
+                  (11) 99999-9999<br />
+                  (11) 3333-3333
+                </p>
+              </CardContent>
+            </Card>
+            
+            <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-lg text-center">
+              <CardContent className="pt-6">
+                <div className="flex justify-center mb-4">
+                  <div className="p-3 bg-gradient-to-r from-blue-500 to-cyan-600 rounded-full">
+                    <Clock className="h-6 w-6 text-white" />
+                  </div>
+                </div>
+                <h3 className="font-semibold text-gray-900 mb-2">Horário</h3>
+                <p className="text-gray-600 text-sm">
+                  Seg-Sex: 9h às 19h<br />
+                  Sáb: 8h às 17h
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="bg-white/80 backdrop-blur-sm border-t border-gray-200/50 py-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row justify-between items-center">
+            <div className="flex items-center space-x-3 mb-4 md:mb-0">
+              <div className="p-2 bg-gradient-to-r from-rose-500 to-pink-600 rounded-full">
+                <Scissors className="h-5 w-5 text-white" />
+              </div>
+              <div>
+                <h3 className="font-bold bg-gradient-to-r from-rose-600 to-pink-600 bg-clip-text text-transparent">
+                  Salão Elegance
+                </h3>
+                <p className="text-sm text-gray-600">Beleza & Estilo</p>
+              </div>
+            </div>
+            
+            <div className="flex items-center space-x-6">
+              <Link to="/public-login" className="text-sm text-gray-600 hover:text-rose-600 transition-colors">
+                Área do Cliente
+              </Link>
+              <Link to="/admin-login" className="text-sm text-gray-600 hover:text-blue-600 transition-colors">
+                Área Administrativa
+              </Link>
+            </div>
+          </div>
+          
+          <div className="mt-6 pt-6 border-t border-gray-200 text-center">
+            <p className="text-sm text-gray-500">
+              © 2024 Salão Elegance. Todos os direitos reservados.
+            </p>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}

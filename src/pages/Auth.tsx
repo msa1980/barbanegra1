@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { Navigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,12 +15,20 @@ export default function Auth() {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
-  const { user, signIn, signUp } = useAuth();
+  const { user, userType, signIn, signUp } = useAuth();
   const { toast } = useToast();
+  const navigate = useNavigate();
 
-  if (user) {
-    return <Navigate to="/" replace />;
-  }
+  // Gerenciar redirecionamento baseado no tipo de usuário
+  useEffect(() => {
+    if (user && userType) {
+      if (userType === 'customer') {
+        navigate('/enhanced-booking', { replace: true });
+      } else if (userType === 'admin') {
+        navigate('/', { replace: true });
+      }
+    }
+  }, [user, userType, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,7 +48,12 @@ export default function Auth() {
       } else if (isSignUp) {
         toast({
           title: "Sucesso",
-          description: "Conta criada com sucesso! Verifique seu email.",
+          description: "Conta criada com sucesso! Redirecionando...",
+        });
+      } else {
+        toast({
+          title: "Sucesso",
+          description: "Login realizado com sucesso! Redirecionando...",
         });
       }
     } catch (error) {

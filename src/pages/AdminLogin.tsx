@@ -1,0 +1,191 @@
+import { useState, useEffect } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useNavigate, Link } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
+import { Shield, Lock, Mail, ArrowLeft, Users, BarChart3 } from 'lucide-react';
+
+export default function AdminLogin() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const { user, userType, signIn } = useAuth();
+  const { toast } = useToast();
+  const navigate = useNavigate();
+
+  // Redirecionar administradores para dashboard
+  useEffect(() => {
+    if (user && userType === 'admin') {
+      navigate('/dashboard', { replace: true });
+    } else if (user && userType === 'customer') {
+      // Se um cliente tentar acessar área admin, redirecionar para área pública
+      navigate('/public-login', { replace: true });
+      toast({
+        title: "Acesso Negado",
+        description: "Esta área é restrita a funcionários do salão.",
+        variant: "destructive",
+      });
+    }
+  }, [user, userType, navigate, toast]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+
+    try {
+      const { error } = await signIn(email, password);
+
+      if (error) {
+        toast({
+          title: "Erro de Autenticação",
+          description: error.message,
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Acesso Autorizado",
+          description: "Login administrativo realizado com sucesso!",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Erro",
+        description: "Falha na autenticação. Verifique suas credenciais.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen relative overflow-hidden">
+      {/* Professional background */}
+      <div className="absolute inset-0 bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100"></div>
+      
+      {/* Subtle floating elements */}
+      <div className="absolute top-10 sm:top-20 left-5 sm:left-10 w-16 sm:w-24 h-16 sm:h-24 bg-blue-200/20 rounded-full blur-xl animate-pulse"></div>
+      <div className="absolute top-20 sm:top-40 right-10 sm:right-20 w-20 sm:w-32 h-20 sm:h-32 bg-indigo-200/15 rounded-full blur-2xl animate-bounce" style={{animationDuration: '4s'}}></div>
+      <div className="absolute bottom-10 sm:bottom-20 left-10 sm:left-20 w-12 sm:w-20 h-12 sm:h-20 bg-slate-200/25 rounded-full blur-lg animate-pulse" style={{animationDelay: '2s'}}></div>
+      
+      {/* Back to home button */}
+      <div className="absolute top-4 left-4 z-20">
+        <Link to="/" className="flex items-center gap-2 text-gray-600 hover:text-blue-600 transition-colors duration-300">
+          <ArrowLeft className="h-4 w-4" />
+          <span className="text-sm">Voltar ao início</span>
+        </Link>
+      </div>
+      
+      <div className="relative z-10 min-h-screen flex items-center justify-center p-3 sm:p-4">
+        <Card className="w-full max-w-sm sm:max-w-md bg-white/95 backdrop-blur-lg shadow-2xl border border-gray-200/50">
+          <CardHeader className="text-center pb-6 sm:pb-8 px-4 sm:px-6">
+            <div className="flex justify-center mb-4 sm:mb-6">
+              <div className="relative">
+                <div className="absolute inset-0 bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full blur-lg opacity-20"></div>
+                <div className="relative p-3 sm:p-4 bg-gradient-to-r from-blue-600 to-indigo-700 rounded-full shadow-lg">
+                  <Shield className="h-6 w-6 sm:h-8 sm:w-8 text-white" />
+                </div>
+              </div>
+            </div>
+            <CardTitle className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-blue-700 to-indigo-700 bg-clip-text text-transparent mb-2">
+              Área Administrativa
+            </CardTitle>
+            <CardDescription className="text-gray-600 text-sm sm:text-base px-2">
+              Acesso restrito para funcionários e gerentes
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="px-4 sm:px-8 pb-6 sm:pb-8">
+            <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
+              <div className="space-y-2">
+                <Label htmlFor="email" className="text-gray-700 font-medium flex items-center gap-2 text-sm sm:text-base">
+                  <Mail className="h-3 w-3 sm:h-4 sm:w-4 text-blue-600" />
+                  Email Corporativo *
+                </Label>
+                <Input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="funcionario@salao.com"
+                  required
+                  className="pl-3 sm:pl-4 pr-3 sm:pr-4 py-2.5 sm:py-3 border-2 border-gray-200 rounded-xl focus:border-blue-500 focus:ring-4 focus:ring-blue-100 transition-all duration-300 bg-white/80 backdrop-blur-sm hover:bg-white/95 text-sm sm:text-base"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="password" className="text-gray-700 font-medium flex items-center gap-2 text-sm sm:text-base">
+                  <Lock className="h-3 w-3 sm:h-4 sm:w-4 text-blue-600" />
+                  Senha *
+                </Label>
+                <Input
+                  id="password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Sua senha administrativa"
+                  required
+                  className="pl-3 sm:pl-4 pr-3 sm:pr-4 py-2.5 sm:py-3 border-2 border-gray-200 rounded-xl focus:border-blue-500 focus:ring-4 focus:ring-blue-100 transition-all duration-300 bg-white/80 backdrop-blur-sm hover:bg-white/95 text-sm sm:text-base"
+                />
+              </div>
+              
+              {/* Security notice */}
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-700">
+                <div className="flex items-center gap-2 mb-1">
+                  <Shield className="h-3 w-3" />
+                  <span className="font-medium">Acesso Seguro</span>
+                </div>
+                <p>Esta área é monitorada e restrita a funcionários autorizados.</p>
+              </div>
+              
+              <Button 
+                type="submit" 
+                className="w-full py-2.5 sm:py-3 bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transform transition-all duration-300 hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none text-sm sm:text-base" 
+                disabled={loading}
+              >
+                {loading ? (
+                  <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 sm:w-4 sm:h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                    <span className="text-sm sm:text-base">Autenticando...</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <Shield className="h-3 w-3 sm:h-4 sm:w-4" />
+                    <span className="text-sm sm:text-base">Acessar Sistema</span>
+                  </div>
+                )}
+              </Button>
+            </form>
+            
+            {/* Features preview */}
+            <div className="mt-6 pt-4 border-t border-gray-200">
+              <p className="text-xs text-gray-500 text-center mb-3">Recursos disponíveis:</p>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="flex items-center gap-2 text-gray-600">
+                  <Users className="h-3 w-3 text-blue-500" />
+                  <span>Gestão de Clientes</span>
+                </div>
+                <div className="flex items-center gap-2 text-gray-600">
+                  <BarChart3 className="h-3 w-3 text-blue-500" />
+                  <span>Relatórios</span>
+                </div>
+              </div>
+            </div>
+            
+            {/* Link para login público */}
+            <div className="text-center pt-4 border-t border-gray-200 mt-4">
+              <p className="text-xs text-gray-500 mb-2">Você é cliente?</p>
+              <Link 
+                to="/public-login" 
+                className="text-xs text-rose-600 hover:text-rose-700 underline transition-colors duration-300"
+              >
+                Acesse a área do cliente
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
