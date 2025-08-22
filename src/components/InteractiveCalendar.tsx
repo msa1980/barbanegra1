@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Calendar, Clock, ChevronLeft, ChevronRight, User } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatDateBR, formatDateOnlyBR } from '@/lib/dateUtils';
+import { supabase } from '@/integrations/supabase/client';
 
 interface TimeSlot {
   time: string;
@@ -17,12 +18,24 @@ interface DaySchedule {
   timeSlots: TimeSlot[];
 }
 
+interface Employee {
+  id: string;
+  name: string;
+  working_hours?: {
+    [key: string]: {
+      open: string;
+      close: string;
+      closed: boolean;
+    };
+  };
+}
+
 interface InteractiveCalendarProps {
   selectedDate: string;
   selectedTime: string;
   onDateSelect: (date: string) => void;
   onTimeSelect: (time: string) => void;
-  employees: Array<{ id: string; name: string }>;
+  employees: Employee[];
   selectedEmployee?: string;
   onEmployeeSelect?: (employeeId: string) => void;
   serviceDuration?: number;
@@ -44,37 +57,143 @@ const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
   const [availableSlots, setAvailableSlots] = useState<TimeSlot[]>([]);
   const [hoveredDate, setHoveredDate] = useState<string | null>(null);
 
-  // Gerar horários disponíveis (8h às 18h)
-  const generateTimeSlots = (date: string): TimeSlot[] => {
-    const slots: TimeSlot[] = [];
-    const startHour = 8;
-    const endHour = 18;
-    const interval = 30; // 30 minutos
+  // Função para obter o dia da semana em português
+  const getDayOfWeek = (dateString: string) => {
+    const date = new Date(dateString + 'T00:00:00');
+    const days = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
+    return days[date.getDay()];
+  };
 
-    for (let hour = startHour; hour < endHour; hour++) {
-      for (let minute = 0; minute < 60; minute += interval) {
+  // Gerar horários disponíveis baseado nos funcionários
+  const getAvailableTimeSlots = async (date: string, employeeId?: string) => {
+    if (!date) return [];
+
+    const dayOfWeek = getDayOfWeek(date);
+    const allSlots: TimeSlot[] = [];
+
+    // Se um funcionário específico foi selecionado
+    if (employeeId) {
+      const employee = employees.find(emp => emp.id === employeeId);
+      if (!employee || !employee.working_hours) return [];
+
+      const workingHours = employee.working_hours[dayOfWeek];
+      if (!workingHours || workingHours.closed) return [];
+
+      // Buscar agendamentos existentes para o funcionário na data selecionada
+      const { data: existingAppointments } = await supabase
+        .from('appointments')
+        .select('appointment_date')
+        .eq('employee_id', employeeId)
+        .gte('appointment_date', `${date}T00:00:00`)
+        .lt('appointment_date', `${date}T23:59:59`)
+        .neq('status', 'cancelado');
+
+      const bookedTimes = existingAppointments?.map(apt => {
+        const time = new Date(apt.appointment_date).toLocaleTimeString('pt-BR', { 
+          hour: '2-digit', 
+          minute: '2-digit' 
+        });
+        return time;
+      }) || [];
+
+      // Gerar slots baseado no horário de trabalho do funcionário
+      const [openHour, openMinute] = workingHours.open.split(':').map(Number);
+      const [closeHour, closeMinute] = workingHours.close.split(':').map(Number);
+      
+      const openTime = openHour * 60 + openMinute;
+      const closeTime = closeHour * 60 + closeMinute;
+      
+      for (let time = openTime; time < closeTime; time += 15) {
+        const hour = Math.floor(time / 60);
+        const minute = time % 60;
         const timeString = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
         
-        // Simular disponibilidade (em produção, isso viria do backend)
-        const isAvailable = Math.random() > 0.3; // 70% de chance de estar disponível
-        const randomEmployee = employees[Math.floor(Math.random() * employees.length)];
+        const isAvailable = !bookedTimes.includes(timeString);
         
-        slots.push({
+        allSlots.push({
           time: timeString,
           available: isAvailable,
-          employee: isAvailable ? randomEmployee?.name : undefined
+          employee: employee.name
         });
       }
+    } else {
+      // Se nenhum funcionário específico foi selecionado, mostrar todos os horários disponíveis
+      const employeeSlots = new Map<string, { available: boolean; employees: string[] }>();
+
+      for (const employee of employees) {
+        if (!employee.working_hours) continue;
+
+        const workingHours = employee.working_hours[dayOfWeek];
+        if (!workingHours || workingHours.closed) continue;
+
+        // Buscar agendamentos existentes para o funcionário
+        const { data: existingAppointments } = await supabase
+          .from('appointments')
+          .select('appointment_date')
+          .eq('employee_id', employee.id)
+          .gte('appointment_date', `${date}T00:00:00`)
+          .lt('appointment_date', `${date}T23:59:59`)
+          .neq('status', 'cancelado');
+
+        const bookedTimes = existingAppointments?.map(apt => {
+          const time = new Date(apt.appointment_date).toLocaleTimeString('pt-BR', { 
+            hour: '2-digit', 
+            minute: '2-digit' 
+          });
+          return time;
+        }) || [];
+
+        // Gerar slots para este funcionário
+        const [openHour, openMinute] = workingHours.open.split(':').map(Number);
+        const [closeHour, closeMinute] = workingHours.close.split(':').map(Number);
+        
+        const openTime = openHour * 60 + openMinute;
+        const closeTime = closeHour * 60 + closeMinute;
+        
+        for (let time = openTime; time < closeTime; time += 15) {
+          const hour = Math.floor(time / 60);
+          const minute = time % 60;
+          const timeString = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
+          
+          const isAvailable = !bookedTimes.includes(timeString);
+          
+          if (!employeeSlots.has(timeString)) {
+            employeeSlots.set(timeString, { available: false, employees: [] });
+          }
+          
+          const slot = employeeSlots.get(timeString)!;
+          if (isAvailable) {
+            slot.available = true;
+            slot.employees.push(employee.name);
+          }
+        }
+      }
+
+      // Converter para array de TimeSlot
+      Array.from(employeeSlots.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .forEach(([time, { available, employees: availableEmployees }]) => {
+          allSlots.push({
+            time,
+            available,
+            employee: available ? availableEmployees[0] : undefined
+          });
+        });
     }
-    
-    return slots;
+
+    return allSlots;
   };
 
   useEffect(() => {
-    if (selectedDate) {
-      setAvailableSlots(generateTimeSlots(selectedDate));
-    }
-  }, [selectedDate, employees]);
+    const loadAvailableSlots = async () => {
+      if (selectedDate) {
+        const slots = await getAvailableTimeSlots(selectedDate, selectedEmployee);
+        setAvailableSlots(slots);
+      }
+    };
+    
+    loadAvailableSlots();
+  }, [selectedDate, selectedEmployee, employees]);
 
   // Gerar dias do calendário
   const generateCalendarDays = () => {

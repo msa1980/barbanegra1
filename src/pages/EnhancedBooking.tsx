@@ -18,6 +18,13 @@ interface Employee {
   id: string;
   name: string;
   specialties?: string[];
+  working_hours?: {
+    [key: string]: {
+      open: string;
+      close: string;
+      closed: boolean;
+    };
+  };
 }
 
 interface Service {
@@ -84,7 +91,7 @@ const EnhancedBooking = () => {
       // Carregar funcionários
       const { data: employeesData } = await supabase
         .from('employees')
-        .select('*')
+        .select('id, name, specialties, working_hours')
         .eq('active', true);
       
       if (employeesData) {
@@ -206,16 +213,26 @@ const EnhancedBooking = () => {
       return;
     }
 
+    if (!formData.employee_id) {
+      toast({
+        title: "Erro",
+        description: "Selecione um profissional para o agendamento.",
+        variant: "destructive"
+      });
+      return;
+    }
+
     setSubmitting(true);
     
     try {
       // Criar ou buscar cliente
       let customerId;
-      const { data: existingCustomer } = await supabase
+      const { data: existingCustomers } = await supabase
         .from('customers')
         .select('id')
-        .eq('phone', formData.client_phone)
-        .single();
+        .eq('phone', formData.client_phone);
+      
+      const existingCustomer = existingCustomers && existingCustomers.length > 0 ? existingCustomers[0] : null;
 
       if (existingCustomer) {
         customerId = existingCustomer.id;
@@ -251,7 +268,7 @@ const EnhancedBooking = () => {
           .from('appointments')
           .insert({
             customer_id: customerId,
-            employee_id: formData.employee_id || null,
+            employee_id: formData.employee_id,
             service_id: serviceId,
             appointment_date: appointmentDateTime,
             status: 'agendado',

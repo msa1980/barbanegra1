@@ -14,6 +14,9 @@ interface Employee {
   id: string;
   name: string;
   specialties?: string[];
+  working_hours?: {
+    [key: string]: { open: string; close: string; closed: boolean };
+  };
 }
 
 interface Service {
@@ -56,6 +59,7 @@ const PublicBooking = () => {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
+  const [availableTimeSlots, setAvailableTimeSlots] = useState<string[]>([]);
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
@@ -67,6 +71,20 @@ const PublicBooking = () => {
     notes: ''
   });
   const { toast } = useToast();
+
+  // Atualizar horários disponíveis quando funcionário ou data mudarem
+  useEffect(() => {
+    const updateAvailableSlots = async () => {
+      if (formData.employee_id && formData.appointment_date) {
+        const slots = await getAvailableTimeSlots(formData.employee_id, formData.appointment_date);
+        setAvailableTimeSlots(slots);
+      } else {
+        setAvailableTimeSlots([]);
+      }
+    };
+    
+    updateAvailableSlots();
+  }, [formData.employee_id, formData.appointment_date, employees]);
 
   // Fechar seletor de horário ao clicar fora
   useEffect(() => {
@@ -91,7 +109,7 @@ const PublicBooking = () => {
     try {
       const { data, error } = await supabase
         .from('employees')
-        .select('*')
+        .select('id, name, specialties, working_hours')
         .eq('active', true)
         .order('name');
 
@@ -174,24 +192,104 @@ const PublicBooking = () => {
     }, 0);
   };
 
-  const generateTimeSlots = () => {
+  const getDayOfWeek = (date: string) => {
+    const days = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
+    const dayIndex = new Date(date).getDay();
+    return days[dayIndex];
+  };
+
+  const getAvailableTimeSlots = async (employeeId: string, date: string) => {
+    if (!employeeId || !date) return [];
+
+    const employee = employees.find(emp => emp.id === employeeId);
+    if (!employee || !employee.working_hours) return [];
+
+    const dayOfWeek = getDayOfWeek(date);
+    const workingHours = employee.working_hours[dayOfWeek];
+    
+    if (!workingHours || workingHours.closed) return [];
+
+    // Buscar agendamentos existentes para o funcionário na data selecionada
+    const { data: existingAppointments } = await supabase
+      .from('appointments')
+      .select('appointment_date')
+      .eq('employee_id', employeeId)
+      .gte('appointment_date', `${date}T00:00:00`)
+      .lt('appointment_date', `${date}T23:59:59`)
+      .neq('status', 'cancelado');
+
+    const bookedTimes = existingAppointments?.map(apt => {
+      const time = new Date(apt.appointment_date).toLocaleTimeString('pt-BR', { 
+        hour: '2-digit', 
+        minute: '2-digit' 
+      });
+      return time;
+    }) || [];
+
+    // Gerar slots baseado no horário de trabalho do funcionário
     const slots = [];
-    for (let hour = 8; hour < 18; hour++) {
-      for (let minute = 0; minute < 60; minute += 15) {
-        const timeString = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
+    const [openHour, openMinute] = workingHours.open.split(':').map(Number);
+    const [closeHour, closeMinute] = workingHours.close.split(':').map(Number);
+    
+    const openTime = openHour * 60 + openMinute;
+    const closeTime = closeHour * 60 + closeMinute;
+    
+    for (let time = openTime; time < closeTime; time += 15) {
+      const hour = Math.floor(time / 60);
+      const minute = time % 60;
+      const timeString = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
+      
+      // Verificar se o horário não está ocupado
+      if (!bookedTimes.includes(timeString)) {
         slots.push(timeString);
       }
     }
+    
     return slots;
+  };
+
+  const generateTimeSlots = () => {
+    // Se não há funcionário selecionado, retorna horários padrão
+    if (!formData.employee_id || !formData.appointment_date) {
+      const slots = [];
+      for (let hour = 8; hour < 18; hour++) {
+        for (let minute = 0; minute < 60; minute += 15) {
+          const timeString = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
+          slots.push(timeString);
+        }
+      }
+      return slots;
+    }
+    
+    // Esta função será chamada de forma assíncrona
+    return [];
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
+    // Validações apenas no momento do submit
     if (!formData.name || !formData.phone || !formData.employee_id || 
         formData.service_ids.length === 0 || !formData.appointment_date || !formData.appointment_time) {
+      
+      // Mensagens específicas para cada campo
+      if (formData.service_ids.length === 0) {
+        toast({
+          description: "Selecione pelo menos um serviço",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      if (!formData.appointment_date || !formData.appointment_time) {
+        toast({
+          description: "Escolha uma data e horário para o agendamento",
+          variant: "destructive",
+        });
+        return;
+      }
+      
       toast({
-        title: "Erro",
         description: "Por favor, preencha todos os campos obrigatórios",
         variant: "destructive",
       });
@@ -205,11 +303,12 @@ const PublicBooking = () => {
       let customerId;
       
       // Verificar se cliente já existe pelo telefone
-      const { data: existingCustomer } = await supabase
+      const { data: existingCustomers } = await supabase
         .from('customers')
         .select('id')
-        .eq('phone', formData.phone)
-        .single();
+        .eq('phone', formData.phone);
+      
+      const existingCustomer = existingCustomers && existingCustomers.length > 0 ? existingCustomers[0] : null;
 
       if (existingCustomer) {
         customerId = existingCustomer.id;
@@ -276,7 +375,6 @@ const PublicBooking = () => {
     } catch (error) {
       console.error('Erro ao criar agendamento:', error);
       toast({
-        title: "Erro",
         description: "Erro ao realizar agendamento. Tente novamente.",
         variant: "destructive",
       });
@@ -448,9 +546,7 @@ const PublicBooking = () => {
                         </div>
                       ))}
                     </div>
-                    {formData.service_ids.length === 0 && (
-                      <p className="text-sm text-red-500">* Selecione pelo menos um serviço</p>
-                    )}
+
                   </div>
 
                   {/* Data e Hora */}
@@ -487,25 +583,55 @@ const PublicBooking = () => {
                           </Button>
                           {showTimePicker && (
                             <div className="absolute z-10 mt-1 w-full bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-y-auto">
-                              {generateTimeSlots().map((timeString) => {
-                                return (
-                                  <button
-                                    key={timeString}
-                                    type="button"
-                                    className="w-full px-3 py-2 text-left hover:bg-gray-100 focus:bg-gray-100 focus:outline-none"
-                                    onClick={() => {
-                                      setFormData(prev => ({ ...prev, appointment_time: timeString }));
-                                      setShowTimePicker(false);
-                                    }}
-                                  >
-                                    {timeString}
-                                  </button>
-                                );
-                              })}
+                              {formData.employee_id && formData.appointment_date ? (
+                                availableTimeSlots.length > 0 ? (
+                                  availableTimeSlots.map((timeString) => (
+                                    <button
+                                      key={timeString}
+                                      type="button"
+                                      className="w-full px-3 py-2 text-left hover:bg-gray-100 focus:bg-gray-100 focus:outline-none"
+                                      onClick={() => {
+                                        setFormData(prev => ({ ...prev, appointment_time: timeString }));
+                                        setShowTimePicker(false);
+                                      }}
+                                    >
+                                      {timeString}
+                                    </button>
+                                  ))
+                                ) : (
+                                  <div className="px-3 py-4 text-center text-gray-500">
+                                    <Clock className="w-6 h-6 mx-auto mb-2 opacity-50" />
+                                    <p className="text-sm">Nenhum horário disponível</p>
+                                    <p className="text-xs">para este profissional nesta data</p>
+                                  </div>
+                                )
+                              ) : (
+                                <div className="px-3 py-4 text-center text-gray-500">
+                                  <User className="w-6 h-6 mx-auto mb-2 opacity-50" />
+                                  <p className="text-sm">Selecione um profissional</p>
+                                  <p className="text-xs">e uma data primeiro</p>
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>
-                        <p className="text-xs text-gray-500">Horário de funcionamento: {salonConfig.opening_hours.segunda?.open || '08:00'} às {salonConfig.opening_hours.segunda?.close || '18:00'}</p>
+                        <p className="text-xs text-gray-500">
+                          {formData.employee_id && formData.appointment_date ? (
+                            (() => {
+                              const employee = employees.find(emp => emp.id === formData.employee_id);
+                              const dayOfWeek = getDayOfWeek(formData.appointment_date);
+                              const workingHours = employee?.working_hours?.[dayOfWeek];
+                              
+                              if (workingHours?.closed) {
+                                return `Profissional não trabalha neste dia`;
+                              }
+                              
+                              return `Horário do profissional: ${workingHours?.open || '09:00'} às ${workingHours?.close || '18:00'}`;
+                            })()
+                          ) : (
+                            `Horário de funcionamento: ${salonConfig.opening_hours.segunda?.open || '08:00'} às ${salonConfig.opening_hours.segunda?.close || '18:00'}`
+                          )}
+                        </p>
                       </div>
                     </div>
                   </div>
