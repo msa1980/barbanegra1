@@ -259,6 +259,63 @@ export type Database = {
           },
         ]
       }
+      products: {
+        Row: {
+          active: boolean
+          barcode: string | null
+          brand: string | null
+          category: string | null
+          cost_price: number | null
+          created_at: string
+          current_stock: number
+          description: string | null
+          id: string
+          max_stock: number | null
+          min_stock: number
+          name: string
+          sale_price: number | null
+          supplier: string | null
+          unit: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          barcode?: string | null
+          brand?: string | null
+          category?: string | null
+          cost_price?: number | null
+          created_at?: string
+          current_stock?: number
+          description?: string | null
+          id?: string
+          max_stock?: number | null
+          min_stock?: number
+          name: string
+          sale_price?: number | null
+          supplier?: string | null
+          unit?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          barcode?: string | null
+          brand?: string | null
+          category?: string | null
+          cost_price?: number | null
+          created_at?: string
+          current_stock?: number
+          description?: string | null
+          id?: string
+          max_stock?: number | null
+          min_stock?: number
+          name?: string
+          sale_price?: number | null
+          supplier?: string | null
+          unit?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       reward_redemptions: {
         Row: {
           customer_id: string
@@ -375,7 +432,12 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      appointment_status: "agendado" | "confirmado" | "concluido" | "cancelado"
+      appointment_status:
+        | "agendado"
+        | "confirmado"
+        | "concluido"
+        | "cancelado"
+        | "em_andamento"
       payment_method:
         | "dinheiro"
         | "cartao_credito"
@@ -510,7 +572,13 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      appointment_status: ["agendado", "confirmado", "concluido", "cancelado"],
+      appointment_status: [
+        "agendado",
+        "confirmado",
+        "concluido",
+        "cancelado",
+        "em_andamento",
+      ],
       payment_method: [
         "dinheiro",
         "cartao_credito",

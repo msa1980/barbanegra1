@@ -17,7 +17,7 @@ interface Appointment {
   notes?: string;
   customers?: { name: string; phone: string };
   employees?: { name: string };
-  services?: { name: string; price: number; duration: number };
+  services?: { name: string; price: number; duration_minutes: number };
 }
 
 interface CalendarViewProps {
@@ -117,7 +117,7 @@ const CalendarView = ({ appointments, onDateSelect, onAppointmentClick }: Calend
                           <div className="flex items-center gap-2 mt-1">
                             <Scissors className="w-3 h-3" />
                             <span className="text-xs">{appointment.services?.name}</span>
-                            <span className="text-xs text-muted-foreground">({appointment.services?.duration}min)</span>
+                            <span className="text-xs text-muted-foreground">({appointment.services?.duration_minutes}min)</span>
                           </div>
                         </div>
                       ))}
