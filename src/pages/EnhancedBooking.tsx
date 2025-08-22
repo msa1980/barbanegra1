@@ -12,7 +12,7 @@ import { Sparkles, Calendar, Eye, User, Phone, Mail, MapPin, Star, Clock } from 
 import ServiceSelector from '@/components/ServiceSelector';
 import InteractiveCalendar from '@/components/InteractiveCalendar';
 import AppointmentViewer from '@/components/AppointmentViewer';
-import { formatDateBR } from '@/lib/dateUtils';
+import { formatDateBR, formatDateOnlyBR } from '@/lib/dateUtils';
 
 interface Employee {
   id: string;
@@ -109,31 +109,33 @@ const EnhancedBooking = () => {
         .from('appointments')
         .select(`
           *,
-          clients(*),
+          customers(name, phone, email),
           employees(name),
-          appointment_services(
-            services(id, name, price, duration_minutes)
-          )
+          services(id, name, price, duration_minutes)
         `)
-        .gte('appointment_date', thirtyDaysAgo.toISOString().split('T')[0])
-        .order('appointment_date', { ascending: false })
-        .order('appointment_time', { ascending: false });
+        .gte('appointment_date', thirtyDaysAgo.toISOString())
+        .order('appointment_date', { ascending: false });
 
       if (appointmentsData) {
-        const formattedAppointments: Appointment[] = appointmentsData.map(apt => ({
-          id: apt.id,
-          client_name: apt.clients?.name || 'Cliente não encontrado',
-          client_phone: apt.clients?.phone,
-          client_email: apt.clients?.email,
-          appointment_date: apt.appointment_date,
-          appointment_time: apt.appointment_time,
-          services: apt.appointment_services?.map((as: any) => as.services) || [],
-          employee_name: apt.employees?.name,
-          status: apt.status,
-          notes: apt.notes,
-          total_price: apt.total_price || 0,
-          total_duration: apt.total_duration || 0
-        }));
+        const formattedAppointments: Appointment[] = appointmentsData.map(apt => {
+          const appointmentDate = new Date(apt.appointment_date);
+          const timeString = appointmentDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+          
+          return {
+            id: apt.id,
+            client_name: apt.customers?.name || 'Cliente não encontrado',
+            client_phone: apt.customers?.phone,
+            client_email: apt.customers?.email,
+            appointment_date: apt.appointment_date.split('T')[0],
+            appointment_time: timeString,
+            services: apt.services ? [apt.services] : [],
+            employee_name: apt.employees?.name,
+            status: apt.status === 'agendado' ? 'pending' : apt.status === 'confirmado' ? 'confirmed' : apt.status === 'concluido' ? 'completed' : 'cancelled',
+            notes: apt.notes,
+            total_price: apt.services?.price || 0,
+            total_duration: apt.services?.duration_minutes || 0
+          };
+        });
         setAppointments(formattedAppointments);
       }
     } catch (error) {
@@ -208,27 +210,27 @@ const EnhancedBooking = () => {
     
     try {
       // Criar ou buscar cliente
-      let clientId;
-      const { data: existingClient } = await supabase
-        .from('clients')
+      let customerId;
+      const { data: existingCustomer } = await supabase
+        .from('customers')
         .select('id')
         .eq('phone', formData.client_phone)
         .single();
 
-      if (existingClient) {
-        clientId = existingClient.id;
+      if (existingCustomer) {
+        customerId = existingCustomer.id;
         // Atualizar dados do cliente
         await supabase
-          .from('clients')
+          .from('customers')
           .update({
             name: formData.client_name,
             email: formData.client_email || null
           })
-          .eq('id', clientId);
+          .eq('id', customerId);
       } else {
         // Criar novo cliente
-        const { data: newClient, error: clientError } = await supabase
-          .from('clients')
+        const { data: newCustomer, error: customerError } = await supabase
+          .from('customers')
           .insert({
             name: formData.client_name,
             phone: formData.client_phone,
@@ -237,39 +239,27 @@ const EnhancedBooking = () => {
           .select('id')
           .single();
 
-        if (clientError) throw clientError;
-        clientId = newClient.id;
+        if (customerError) throw customerError;
+        customerId = newCustomer.id;
       }
 
-      // Criar agendamento
-      const { data: appointment, error: appointmentError } = await supabase
-        .from('appointments')
-        .insert({
-          client_id: clientId,
-          employee_id: formData.employee_id || null,
-          appointment_date: formData.appointment_date,
-          appointment_time: formData.appointment_time,
-          status: 'pending',
-          notes: formData.notes || null,
-          total_price: calculateTotalPrice(),
-          total_duration: calculateTotalDuration()
-        })
-        .select('id')
-        .single();
+      // Criar agendamentos (um para cada serviço)
+      const appointmentDateTime = `${formData.appointment_date}T${formData.appointment_time}:00`;
+      
+      for (const serviceId of formData.service_ids) {
+        const { error: appointmentError } = await supabase
+          .from('appointments')
+          .insert({
+            customer_id: customerId,
+            employee_id: formData.employee_id || null,
+            service_id: serviceId,
+            appointment_date: appointmentDateTime,
+            status: 'agendado',
+            notes: formData.notes || null
+          });
 
-      if (appointmentError) throw appointmentError;
-
-      // Associar serviços ao agendamento
-      const appointmentServices = formData.service_ids.map(serviceId => ({
-        appointment_id: appointment.id,
-        service_id: serviceId
-      }));
-
-      const { error: servicesError } = await supabase
-        .from('appointment_services')
-        .insert(appointmentServices);
-
-      if (servicesError) throw servicesError;
+        if (appointmentError) throw appointmentError;
+      }
 
       toast({
         title: "Sucesso!",
@@ -481,7 +471,7 @@ const EnhancedBooking = () => {
                         </div>
                         <div>
                           <h4 className="font-medium text-gray-700">Data e Horário:</h4>
-                          <p className="text-gray-900">{formatDateBR(formData.appointment_date)} às {formData.appointment_time}</p>
+                          <p className="text-gray-900">{formatDateOnlyBR(formData.appointment_date)}, {formData.appointment_time}</p>
                         </div>
                       </div>
                       <div className="space-y-3">

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Trash2, Edit, Plus, Clock, Users, DollarSign, Package } from "lucide-react";
+import { Trash2, Edit, Plus, Clock, Users, DollarSign, Package, User, Mail, Phone, Briefcase } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/DashboardLayout";
+import { formatDateOnlyBR } from "@/lib/dateUtils";
 
 interface Product {
   id: string;
@@ -53,6 +54,21 @@ interface SalonConfig {
   loyaltyPointsPerReal: number;
   lowStockAlert: boolean;
   lowStockThreshold: number;
+}
+
+interface Employee {
+  id: string;
+  name: string;
+  email?: string;
+  phone?: string;
+  position?: string;
+  specialties: string[];
+  hire_date?: string;
+  working_hours: {
+    [key: string]: { open: string; close: string; closed: boolean };
+  };
+  active: boolean;
+  created_at: string;
 }
 
 const Settings = () => {
@@ -104,11 +120,35 @@ const Settings = () => {
     barcode: ''
   });
 
+  // Estados para funcionários
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [isEmployeeDialogOpen, setIsEmployeeDialogOpen] = useState(false);
+  const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
+  const [employeeFormData, setEmployeeFormData] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    position: "",
+    specialties: "",
+    hire_date: "",
+    working_hours: {
+      segunda: { open: '09:00', close: '18:00', closed: false },
+      terca: { open: '09:00', close: '18:00', closed: false },
+      quarta: { open: '09:00', close: '18:00', closed: false },
+      quinta: { open: '09:00', close: '18:00', closed: false },
+      sexta: { open: '09:00', close: '18:00', closed: false },
+      sabado: { open: '09:00', close: '16:00', closed: false },
+      domingo: { open: '09:00', close: '16:00', closed: true }
+    }
+  });
+  const [employeesLoading, setEmployeesLoading] = useState(false);
+
   const { toast } = useToast();
 
   useEffect(() => {
     fetchProducts();
     fetchSalonConfig();
+    fetchEmployees();
   }, []);
 
   const handleGeneralSettingsSave = async () => {
@@ -439,6 +479,153 @@ const Settings = () => {
     setEditingProduct(null);
   };
 
+  // Funções para gerenciar funcionários
+  const fetchEmployees = async () => {
+    setEmployeesLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('employees')
+        .select('*')
+        .eq('active', true)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      setEmployees(data || []);
+    } catch (error) {
+      console.error('Error fetching employees:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível carregar os funcionários.",
+        variant: "destructive",
+      });
+    } finally {
+      setEmployeesLoading(false);
+    }
+  };
+
+  const handleEmployeeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    try {
+      const employeeData = {
+        name: employeeFormData.name,
+        email: employeeFormData.email || null,
+        phone: employeeFormData.phone || null,
+        position: employeeFormData.position || null,
+        specialties: employeeFormData.specialties ? employeeFormData.specialties.split(',').map(s => s.trim()) : [],
+        hire_date: employeeFormData.hire_date || null,
+        working_hours: employeeFormData.working_hours
+      };
+
+      if (editingEmployee) {
+        const { error } = await supabase
+          .from('employees')
+          .update(employeeData)
+          .eq('id', editingEmployee.id);
+        
+        if (error) throw error;
+        
+        toast({
+          title: "Sucesso",
+          description: "Funcionário atualizado com sucesso!",
+        });
+      } else {
+        const { error } = await supabase
+          .from('employees')
+          .insert([employeeData]);
+        
+        if (error) throw error;
+        
+        toast({
+          title: "Sucesso",
+          description: "Funcionário cadastrado com sucesso!",
+        });
+      }
+      
+      setIsEmployeeDialogOpen(false);
+      setEditingEmployee(null);
+      resetEmployeeForm();
+      fetchEmployees();
+    } catch (error) {
+      console.error('Error saving employee:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível salvar o funcionário.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleEmployeeEdit = (employee: Employee) => {
+    setEditingEmployee(employee);
+    setEmployeeFormData({
+      name: employee.name,
+      email: employee.email || "",
+      phone: employee.phone || "",
+      position: employee.position || "",
+      specialties: employee.specialties.join(', '),
+      hire_date: employee.hire_date || "",
+      working_hours: employee.working_hours || {
+        segunda: { open: '09:00', close: '18:00', closed: false },
+        terca: { open: '09:00', close: '18:00', closed: false },
+        quarta: { open: '09:00', close: '18:00', closed: false },
+        quinta: { open: '09:00', close: '18:00', closed: false },
+        sexta: { open: '09:00', close: '18:00', closed: false },
+        sabado: { open: '09:00', close: '16:00', closed: false },
+        domingo: { open: '09:00', close: '16:00', closed: true }
+      }
+    });
+    setIsEmployeeDialogOpen(true);
+  };
+
+  const handleEmployeeDelete = async (id: string) => {
+    if (!confirm('Tem certeza que deseja excluir este funcionário?')) return;
+    
+    try {
+      const { error } = await supabase
+        .from('employees')
+        .update({ active: false })
+        .eq('id', id);
+      
+      if (error) throw error;
+      
+      toast({
+        title: "Sucesso",
+        description: "Funcionário excluído com sucesso!",
+      });
+      
+      fetchEmployees();
+    } catch (error) {
+      console.error('Error deleting employee:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível excluir o funcionário.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const resetEmployeeForm = () => {
+    setEmployeeFormData({
+      name: "",
+      email: "",
+      phone: "",
+      position: "",
+      specialties: "",
+      hire_date: "",
+      working_hours: {
+        segunda: { open: '09:00', close: '18:00', closed: false },
+        terca: { open: '09:00', close: '18:00', closed: false },
+        quarta: { open: '09:00', close: '18:00', closed: false },
+        quinta: { open: '09:00', close: '18:00', closed: false },
+        sexta: { open: '09:00', close: '18:00', closed: false },
+        sabado: { open: '09:00', close: '16:00', closed: false },
+        domingo: { open: '09:00', close: '16:00', closed: true }
+      }
+    });
+    setEditingEmployee(null);
+  };
+
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('pt-BR', {
       style: 'currency',
@@ -538,86 +725,373 @@ const Settings = () => {
             </Card>
           </TabsContent>
 
-          {/* Horários de Funcionamento */}
+          {/* Funcionários e Horários */}
           <TabsContent value="hours">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg sm:text-xl">Horários de Funcionamento</CardTitle>
-                <CardDescription>Configure os horários de funcionamento por dia da semana</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado']
-                  .filter(day => salonConfig.openingHours[day])
-                  .map(day => {
-                    const hours = salonConfig.openingHours[day];
-                    return (
-                      <div key={day} className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 sm:p-4 border rounded-lg">
-                        <div className="flex items-center space-x-2 min-w-[100px]">
-                          <Switch
-                            checked={!hours.closed}
-                            onCheckedChange={(checked) =>
-                              setSalonConfig(prev => ({
-                                ...prev,
-                                openingHours: {
-                                  ...prev.openingHours,
-                                  [day]: { ...prev.openingHours[day], closed: !checked }
-                                }
-                              }))
-                            }
-                          />
-                          <Label className="capitalize text-sm sm:text-base font-medium">
-                            {day === 'segunda' ? 'Segunda' :
-                             day === 'terca' ? 'Terça' :
-                             day === 'quarta' ? 'Quarta' :
-                             day === 'quinta' ? 'Quinta' :
-                             day === 'sexta' ? 'Sexta' :
-                             day === 'sabado' ? 'Sábado' : 'Domingo'}
-                          </Label>
-                        </div>
-                        {!hours.closed && (
-                          <div className="flex items-center space-x-2 sm:space-x-3">
-                            <Input
-                              type="time"
-                              value={hours.open}
-                              onChange={(e) =>
-                                setSalonConfig(prev => ({
-                                  ...prev,
-                                  openingHours: {
-                                    ...prev.openingHours,
-                                    [day]: { ...prev.openingHours[day], open: e.target.value }
-                                  }
-                                }))
-                              }
-                              className="w-auto text-sm"
-                            />
-                            <span className="text-gray-500">às</span>
-                            <Input
-                              type="time"
-                              value={hours.close}
-                              onChange={(e) =>
-                                setSalonConfig(prev => ({
-                                  ...prev,
-                                  openingHours: {
-                                    ...prev.openingHours,
-                                    [day]: { ...prev.openingHours[day], close: e.target.value }
-                                  }
-                                }))
-                              }
-                              className="w-auto text-sm"
-                            />
+            <div className="space-y-6">
+              {/* Seção de Funcionários */}
+              <Card>
+                <CardHeader>
+                  <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
+                    <div>
+                      <CardTitle className="text-lg sm:text-xl">Funcionários</CardTitle>
+                      <CardDescription>Gerencie os funcionários e seus horários individuais</CardDescription>
+                    </div>
+                    <Dialog open={isEmployeeDialogOpen} onOpenChange={setIsEmployeeDialogOpen}>
+                      <DialogTrigger asChild>
+                        <Button onClick={resetEmployeeForm} className="w-full sm:w-auto">
+                          <Plus className="h-4 w-4 mr-2" />
+                          Novo Funcionário
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent className="w-[95vw] max-w-[600px] mx-auto max-h-[90vh] overflow-y-auto">
+                        <DialogHeader>
+                          <DialogTitle>
+                            {editingEmployee ? 'Editar Funcionário' : 'Novo Funcionário'}
+                          </DialogTitle>
+                          <DialogDescription>
+                            {editingEmployee ? 'Edite as informações e horários do funcionário.' : 'Adicione um novo funcionário e configure seus horários.'}
+                          </DialogDescription>
+                        </DialogHeader>
+                        <form onSubmit={handleEmployeeSubmit}>
+                          <div className="grid gap-4 py-4">
+                            {/* Informações básicas */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                              <div className="space-y-2">
+                                <Label htmlFor="employee-name">Nome *</Label>
+                                <Input
+                                  id="employee-name"
+                                  value={employeeFormData.name}
+                                  onChange={(e) => setEmployeeFormData({ ...employeeFormData, name: e.target.value })}
+                                  required
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label htmlFor="employee-position">Cargo</Label>
+                                <Input
+                                  id="employee-position"
+                                  value={employeeFormData.position}
+                                  onChange={(e) => setEmployeeFormData({ ...employeeFormData, position: e.target.value })}
+                                />
+                              </div>
+                            </div>
+                            
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                              <div className="space-y-2">
+                                <Label htmlFor="employee-email">Email</Label>
+                                <Input
+                                  id="employee-email"
+                                  type="email"
+                                  value={employeeFormData.email}
+                                  onChange={(e) => setEmployeeFormData({ ...employeeFormData, email: e.target.value })}
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label htmlFor="employee-phone">Telefone</Label>
+                                <Input
+                                  id="employee-phone"
+                                  value={employeeFormData.phone}
+                                  onChange={(e) => setEmployeeFormData({ ...employeeFormData, phone: e.target.value })}
+                                />
+                              </div>
+                            </div>
+                            
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                              <div className="space-y-2">
+                                <Label htmlFor="employee-specialties">Especialidades</Label>
+                                <Input
+                                  id="employee-specialties"
+                                  value={employeeFormData.specialties}
+                                  onChange={(e) => setEmployeeFormData({ ...employeeFormData, specialties: e.target.value })}
+                                  placeholder="Corte, Coloração, Manicure (separado por vírgula)"
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label htmlFor="employee-hire-date">Data de Contratação</Label>
+                                <Input
+                                  id="employee-hire-date"
+                                  type="date"
+                                  value={employeeFormData.hire_date}
+                                  onChange={(e) => setEmployeeFormData({ ...employeeFormData, hire_date: e.target.value })}
+                                />
+                              </div>
+                            </div>
+                            
+                            {/* Horários de trabalho */}
+                            <div className="space-y-3">
+                              <Label className="text-base font-medium">Horários de Trabalho</Label>
+                              {['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'].map(day => {
+                                const hours = employeeFormData.working_hours[day];
+                                return (
+                                  <div key={day} className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 border rounded-lg">
+                                    <div className="flex items-center space-x-2 min-w-[100px]">
+                                      <Switch
+                                        checked={!hours.closed}
+                                        onCheckedChange={(checked) =>
+                                          setEmployeeFormData(prev => ({
+                                            ...prev,
+                                            working_hours: {
+                                              ...prev.working_hours,
+                                              [day]: { ...prev.working_hours[day], closed: !checked }
+                                            }
+                                          }))
+                                        }
+                                      />
+                                      <Label className="capitalize text-sm font-medium">
+                                        {day === 'segunda' ? 'Segunda' :
+                                         day === 'terca' ? 'Terça' :
+                                         day === 'quarta' ? 'Quarta' :
+                                         day === 'quinta' ? 'Quinta' :
+                                         day === 'sexta' ? 'Sexta' :
+                                         day === 'sabado' ? 'Sábado' : 'Domingo'}
+                                      </Label>
+                                    </div>
+                                    {!hours.closed && (
+                                      <div className="flex items-center space-x-2">
+                                        <Input
+                                          type="time"
+                                          value={hours.open}
+                                          onChange={(e) =>
+                                            setEmployeeFormData(prev => ({
+                                              ...prev,
+                                              working_hours: {
+                                                ...prev.working_hours,
+                                                [day]: { ...prev.working_hours[day], open: e.target.value }
+                                              }
+                                            }))
+                                          }
+                                          className="w-auto text-sm"
+                                        />
+                                        <span className="text-gray-500">às</span>
+                                        <Input
+                                          type="time"
+                                          value={hours.close}
+                                          onChange={(e) =>
+                                            setEmployeeFormData(prev => ({
+                                              ...prev,
+                                              working_hours: {
+                                                ...prev.working_hours,
+                                                [day]: { ...prev.working_hours[day], close: e.target.value }
+                                              }
+                                            }))
+                                          }
+                                          className="w-auto text-sm"
+                                        />
+                                      </div>
+                                    )}
+                                    {hours.closed && (
+                                      <span className="text-red-500 text-sm">Folga</span>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
                           </div>
-                        )}
-                        {hours.closed && (
-                          <span className="text-red-500 text-sm">Fechado</span>
-                        )}
-                      </div>
-                    );
-                  })}
-                <Button onClick={handleOpeningHoursSave} className="w-full sm:w-auto">
-                  Salvar Horários
-                </Button>
-              </CardContent>
-            </Card>
+                          <DialogFooter>
+                            <Button type="submit" className="w-full sm:w-auto">
+                              {editingEmployee ? 'Atualizar' : 'Cadastrar'}
+                            </Button>
+                          </DialogFooter>
+                        </form>
+                      </DialogContent>
+                    </Dialog>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {employeesLoading ? (
+                    <div className="flex justify-center items-center h-32">
+                      <div className="text-gray-500">Carregando funcionários...</div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {employees.map((employee) => (
+                        <Card key={employee.id} className="hover:shadow-lg transition-shadow">
+                          <CardHeader className="pb-3">
+                            <div className="flex justify-between items-start">
+                              <div className="flex-1">
+                                <CardTitle className="text-lg font-semibold text-gray-900 mb-1">
+                                  {employee.name}
+                                </CardTitle>
+                                {employee.position && (
+                                  <p className="text-sm text-gray-600 flex items-center gap-1">
+                                    <Briefcase className="w-3 h-3" />
+                                    {employee.position}
+                                  </p>
+                                )}
+                              </div>
+                              <div className="flex gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleEmployeeEdit(employee)}
+                                  className="h-8 w-8 p-0"
+                                >
+                                  <Edit className="h-3 w-3" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleEmployeeDelete(employee.id)}
+                                  className="h-8 w-8 p-0 text-red-600 hover:text-red-700"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </Button>
+                              </div>
+                            </div>
+                          </CardHeader>
+                          <CardContent className="pt-0">
+                            <div className="space-y-2 text-sm">
+                              {employee.email && (
+                                <div className="flex items-center gap-2 text-gray-600">
+                                  <Mail className="w-3 h-3" />
+                                  <span className="truncate">{employee.email}</span>
+                                </div>
+                              )}
+                              {employee.phone && (
+                                <div className="flex items-center gap-2 text-gray-600">
+                                  <Phone className="w-3 h-3" />
+                                  <span>{employee.phone}</span>
+                                </div>
+                              )}
+                              {employee.specialties && employee.specialties.length > 0 && (
+                                <div className="mt-2">
+                                  <div className="flex flex-wrap gap-1">
+                                    {employee.specialties.map((specialty, index) => (
+                                      <Badge key={index} variant="secondary" className="text-xs">
+                                        {specialty}
+                                      </Badge>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                              {employee.hire_date && (
+                                <div className="text-xs text-gray-500 mt-2">
+                                  Contratado em: {formatDateOnlyBR(employee.hire_date)}
+                                </div>
+                              )}
+                              
+                              {/* Horários resumidos */}
+                              <div className="mt-3 pt-2 border-t">
+                                <div className="text-xs text-gray-500 mb-1">Horários:</div>
+                                <div className="text-xs space-y-1">
+                                  {Object.entries(employee.working_hours || {}).map(([day, hours]) => {
+                                    const dayName = day === 'segunda' ? 'Seg' :
+                                                   day === 'terca' ? 'Ter' :
+                                                   day === 'quarta' ? 'Qua' :
+                                                   day === 'quinta' ? 'Qui' :
+                                                   day === 'sexta' ? 'Sex' :
+                                                   day === 'sabado' ? 'Sáb' : 'Dom';
+                                    return (
+                                      <div key={day} className="flex justify-between">
+                                        <span className="font-medium">{dayName}:</span>
+                                        <span className={hours.closed ? 'text-red-500' : 'text-green-600'}>
+                                          {hours.closed ? 'Folga' : `${hours.open}-${hours.close}`}
+                                        </span>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  )}
+                  
+                  {!employeesLoading && employees.length === 0 && (
+                    <div className="text-center py-8">
+                      <User className="h-12 w-12 text-gray-400 mx-auto mb-3" />
+                      <h3 className="text-lg font-medium text-gray-900 mb-2">Nenhum funcionário cadastrado</h3>
+                      <p className="text-gray-500 mb-4">Comece adicionando os funcionários da sua equipe.</p>
+                      <Button onClick={() => setIsEmployeeDialogOpen(true)}>
+                        <Plus className="h-4 w-4 mr-2" />
+                        Adicionar Primeiro Funcionário
+                      </Button>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+              
+              {/* Horários Gerais do Salão */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg sm:text-xl">Horários Gerais do Salão</CardTitle>
+                  <CardDescription>Configure os horários padrão de funcionamento do salão</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado']
+                    .filter(day => salonConfig.openingHours[day])
+                    .map(day => {
+                      const hours = salonConfig.openingHours[day];
+                      return (
+                        <div key={day} className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 sm:p-4 border rounded-lg">
+                          <div className="flex items-center space-x-2 min-w-[100px]">
+                            <Switch
+                              checked={!hours.closed}
+                              onCheckedChange={(checked) =>
+                                setSalonConfig(prev => ({
+                                  ...prev,
+                                  openingHours: {
+                                    ...prev.openingHours,
+                                    [day]: { ...prev.openingHours[day], closed: !checked }
+                                  }
+                                }))
+                              }
+                            />
+                            <Label className="capitalize text-sm sm:text-base font-medium">
+                              {day === 'segunda' ? 'Segunda' :
+                               day === 'terca' ? 'Terça' :
+                               day === 'quarta' ? 'Quarta' :
+                               day === 'quinta' ? 'Quinta' :
+                               day === 'sexta' ? 'Sexta' :
+                               day === 'sabado' ? 'Sábado' : 'Domingo'}
+                            </Label>
+                          </div>
+                          {!hours.closed && (
+                            <div className="flex items-center space-x-2 sm:space-x-3">
+                              <Input
+                                type="time"
+                                value={hours.open}
+                                onChange={(e) =>
+                                  setSalonConfig(prev => ({
+                                    ...prev,
+                                    openingHours: {
+                                      ...prev.openingHours,
+                                      [day]: { ...prev.openingHours[day], open: e.target.value }
+                                    }
+                                  }))
+                                }
+                                className="w-auto text-sm"
+                              />
+                              <span className="text-gray-500">às</span>
+                              <Input
+                                type="time"
+                                value={hours.close}
+                                onChange={(e) =>
+                                  setSalonConfig(prev => ({
+                                    ...prev,
+                                    openingHours: {
+                                      ...prev.openingHours,
+                                      [day]: { ...prev.openingHours[day], close: e.target.value }
+                                    }
+                                  }))
+                                }
+                                className="w-auto text-sm"
+                              />
+                            </div>
+                          )}
+                          {hours.closed && (
+                            <span className="text-red-500 text-sm">Fechado</span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  <Button onClick={handleOpeningHoursSave} className="w-full sm:w-auto">
+                    Salvar Horários do Salão
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
 
           {/* Configurações de Agendamento */}

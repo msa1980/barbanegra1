@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { Calendar, Clock, User, Phone, Mail, Scissors, MapPin, Star } from 'lucide-react';
-import { formatDateBR, datetimeLocalToISOBR, getNowDatetimeLocalBR } from '@/lib/dateUtils';
+import { formatDateBR, formatDateOnlyBR, datetimeLocalToISOBR, getNowDatetimeLocalBR } from '@/lib/dateUtils';
 
 interface Employee {
   id: string;
@@ -573,9 +573,9 @@ const PublicBooking = () => {
                       <h4 className="font-medium text-gray-900">Data e Horário:</h4>
                       <p className="text-sm text-gray-600">
                         {formData.appointment_date && formData.appointment_time 
-                          ? `${formatDateBR(formData.appointment_date)} às ${formData.appointment_time}`
+                          ? `${formatDateOnlyBR(formData.appointment_date)}, ${formData.appointment_time}`
                           : formData.appointment_date 
-                            ? formatDateBR(formData.appointment_date)
+                            ? formatDateOnlyBR(formData.appointment_date)
                             : formData.appointment_time || 'Não selecionado'
                         }
                       </p>
