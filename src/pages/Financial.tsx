@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { formatDateOnlyBR } from '@/lib/dateUtils';
-import { PaymentMethodSelector, paymentMethods, getPaymentMethodLabel, getPaymentMethodIcon } from '@/components/PaymentMethodSelector';
+import { PaymentMethodSelector } from '@/components/PaymentMethodSelector';
 import { 
   DollarSign, 
   TrendingUp, 
@@ -61,6 +61,15 @@ const FinancialPage = () => {
     supplier: '',
     status: 'paid'
   });
+
+  // Definição local dos métodos de pagamento
+  const paymentMethods = [
+    { value: 'dinheiro', label: 'Dinheiro', icon: Banknote },
+    { value: 'cartao_credito', label: 'Cartão de Crédito', icon: CreditCard },
+    { value: 'cartao_debito', label: 'Cartão de Débito', icon: CreditCard },
+    { value: 'pix', label: 'PIX', icon: DollarSign },
+    { value: 'boleto', label: 'Boleto', icon: Receipt }
+  ];
 
   // Função para buscar dados do banco
   const fetchFinancialData = async () => {
@@ -809,7 +818,7 @@ const FinancialPage = () => {
               <CardContent>
                 <div className="grid gap-4">
                   {paymentMethods.map((method) => {
-                    const Icon = getPaymentMethodIcon(method.value);
+                    const Icon = method.icon;
                     return (
                       <Card key={method.value} className="p-4">
                         <div className="flex items-center justify-between">
