@@ -508,17 +508,17 @@ const PublicBooking = () => {
                     </div>
                   )}
                   
-                  {formData.appointment_date && (
+                  {(formData.appointment_date || formData.appointment_time) && (
                     <div>
-                      <h4 className="font-medium text-gray-900">Data:</h4>
-                      <p className="text-sm text-gray-600">{formatDateBR(formData.appointment_date)}</p>
-                    </div>
-                  )}
-                  
-                  {formData.appointment_time && (
-                    <div>
-                      <h4 className="font-medium text-gray-900">Horário:</h4>
-                      <p className="text-sm text-gray-600">{formData.appointment_time}</p>
+                      <h4 className="font-medium text-gray-900">Data e Horário:</h4>
+                      <p className="text-sm text-gray-600">
+                        {formData.appointment_date && formData.appointment_time 
+                          ? `${formatDateBR(formData.appointment_date)} às ${formData.appointment_time}`
+                          : formData.appointment_date 
+                            ? formatDateBR(formData.appointment_date)
+                            : formData.appointment_time || 'Não selecionado'
+                        }
+                      </p>
                     </div>
                   )}
                 </CardContent>

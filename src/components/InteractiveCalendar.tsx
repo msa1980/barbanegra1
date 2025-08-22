@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Calendar, Clock, ChevronLeft, ChevronRight, User } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { formatDateBR } from '@/lib/dateUtils';
+import { formatDateBR, formatDateOnlyBR } from '@/lib/dateUtils';
 
 interface TimeSlot {
   time: string;
@@ -93,7 +93,7 @@ const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
       const date = new Date(startDate);
       date.setDate(startDate.getDate() + i);
       
-      const dateString = date.toISOString().split('T')[0];
+      const dateString = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
       const isCurrentMonth = date.getMonth() === month;
       const isPast = date < today;
       const isToday = date.getTime() === today.getTime();
@@ -262,7 +262,7 @@ const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
                 Horários Disponíveis
                 {selectedDate && (
                   <Badge variant="secondary">
-                    {formatDateBR(selectedDate)}
+                    {formatDateOnlyBR(selectedDate)}
                   </Badge>
                 )}
               </CardTitle>
@@ -368,7 +368,7 @@ const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
             <div className="flex items-center gap-4 text-sm">
               <span className="flex items-center gap-1">
                 <Calendar className="w-4 h-4 text-green-600" />
-                <strong>{formatDateBR(selectedDate)}</strong>
+                <strong>{formatDateOnlyBR(selectedDate)}</strong>
               </span>
               <span className="flex items-center gap-1">
                 <Clock className="w-4 h-4 text-blue-600" />

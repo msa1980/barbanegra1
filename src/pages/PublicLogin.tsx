@@ -21,8 +21,14 @@ export default function PublicLogin() {
 
   // Redirecionar clientes para página de agendamento
   useEffect(() => {
-    if (user && userType === 'customer') {
-      navigate('/enhanced-booking', { replace: true });
+    // Aguarda o userType ser definido (não null) antes de redirecionar
+    if (user && userType !== null) {
+      if (userType === 'customer') {
+        navigate('/enhanced-booking', { replace: true });
+      } else if (userType === 'admin') {
+        // Se um admin tentar acessar área pública, redirecionar para dashboard
+        navigate('/dashboard', { replace: true });
+      }
     }
   }, [user, userType, navigate]);
 

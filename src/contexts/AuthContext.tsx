@@ -44,13 +44,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setUser(session?.user ?? null);
           // Verificar tipo de usuário quando fizer login
           if (session?.user) {
-            checkUserType().then(setUserType);
+            console.log('AuthContext: Verificando tipo de usuário após login');
+            checkUserType(session.user).then((type) => {
+              console.log('AuthContext: Definindo userType como:', type);
+              setUserType(type);
+            });
           }
         } else {
           setSession(session);
           setUser(session?.user ?? null);
           if (session?.user) {
-            checkUserType().then(setUserType);
+            checkUserType(session.user).then(setUserType);
           }
         }
         
@@ -74,7 +78,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setUser(session?.user ?? null);
           // Verificar tipo de usuário na inicialização
           if (session?.user) {
-            checkUserType().then(setUserType);
+            console.log('AuthContext: Verificando tipo de usuário na inicialização');
+            checkUserType(session.user).then((type) => {
+              console.log('AuthContext: Definindo userType na inicialização como:', type);
+              setUserType(type);
+            });
           }
         }
       } catch (error) {
@@ -139,20 +147,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await supabase.auth.signOut();
   };
 
-  const checkUserType = async (): Promise<'admin' | 'customer' | null> => {
-    if (!user?.email) return null;
+  const checkUserType = async (sessionUser?: User | null): Promise<'admin' | 'customer' | null> => {
+    const currentUser = sessionUser || user;
+    
+    if (!currentUser?.email) {
+      console.log('checkUserType: Nenhum usuário logado');
+      return null;
+    }
+
+    console.log('checkUserType: Verificando tipo para email:', currentUser.email);
 
     try {
       // Verifica se o usuário existe na tabela customers
       const { data: customer, error } = await supabase
         .from('customers')
         .select('id')
-        .eq('email', user.email)
+        .eq('email', currentUser.email)
         .single();
 
+      console.log('checkUserType: Resultado da consulta - customer:', customer, 'error:', error);
+
       if (!error && customer) {
+        console.log('checkUserType: Usuário é CUSTOMER');
         return 'customer';
       } else {
+        console.log('checkUserType: Usuário é ADMIN');
         return 'admin';
       }
     } catch (error) {

@@ -18,39 +18,49 @@ export default function AdminLogin() {
 
   // Redirecionar administradores para dashboard
   useEffect(() => {
-    if (user && userType === 'admin') {
-      navigate('/dashboard', { replace: true });
-    } else if (user && userType === 'customer') {
-      // Se um cliente tentar acessar área admin, redirecionar para área pública
-      navigate('/public-login', { replace: true });
-      toast({
-        title: "Acesso Negado",
-        description: "Esta área é restrita a funcionários do salão.",
-        variant: "destructive",
-      });
+    console.log('AdminLogin useEffect - user:', user?.email, 'userType:', userType);
+    // Aguarda o userType ser definido (não null) antes de redirecionar
+    if (user && userType !== null) {
+      console.log('Redirecionando usuário:', userType);
+      if (userType === 'admin') {
+        navigate('/dashboard', { replace: true });
+      } else if (userType === 'customer') {
+        // Se um cliente tentar acessar área admin, redirecionar para área pública
+        navigate('/public-login', { replace: true });
+        toast({
+          title: "Acesso Negado",
+          description: "Esta área é restrita a funcionários do salão.",
+          variant: "destructive",
+        });
+      }
     }
   }, [user, userType, navigate, toast]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    console.log('AdminLogin: Iniciando processo de login para:', email);
 
     try {
       const { error } = await signIn(email, password);
+      console.log('AdminLogin: Resultado do signIn - error:', error);
 
       if (error) {
+        console.log('AdminLogin: Erro de autenticação:', error.message);
         toast({
           title: "Erro de Autenticação",
           description: error.message,
           variant: "destructive",
         });
       } else {
+        console.log('AdminLogin: Login realizado com sucesso!');
         toast({
           title: "Acesso Autorizado",
           description: "Login administrativo realizado com sucesso!",
         });
       }
     } catch (error) {
+      console.log('AdminLogin: Erro capturado no catch:', error);
       toast({
         title: "Erro",
         description: "Falha na autenticação. Verifique suas credenciais.",
