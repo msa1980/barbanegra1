@@ -8,7 +8,6 @@ import AuthErrorHandler from "@/components/AuthErrorHandler";
 import AuthRedirect from "@/components/AuthRedirect";
 import { initializeSalonConfig } from "@/lib/initDatabase";
 import Index from "./pages/Index";
-import Auth from "./pages/Auth";
 import PublicLogin from "./pages/PublicLogin";
 import AdminLogin from "./pages/AdminLogin";
 import LandingPage from "./pages/LandingPage";
@@ -39,9 +38,8 @@ function App() {
             <BrowserRouter>
               <AuthRedirect>
                 <Routes>
-              <Route path="/" element={<Index />} />
+              <Route path="/" element={<LandingPage />} />
               <Route path="/dashboard" element={<Index />} />
-              <Route path="/auth" element={<Auth />} />
               <Route path="/public-login" element={<PublicLogin />} />
               <Route path="/admin-login" element={<AdminLogin />} />
                   <Route path="/booking" element={<PublicBooking />} />
