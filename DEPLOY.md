@@ -73,10 +73,19 @@ Os seguintes arquivos foram criados/modificados para o deploy:
 
 ## 🐛 Solução de Problemas
 
+### Erro: Cannot find module @rollup/rollup-linux-x64-gnu
+Este erro é comum no ambiente Linux do Vercel devido a problemas com dependências opcionais do Rollup.
+
+**Solução implementada:**
+- Arquivo `.npmrc` configurado com `optional=true`
+- Package-lock.json regenerado com as configurações corretas
+- Dependências reinstaladas para incluir módulos nativos do Linux
+
 ### Build falha
 - Verifique se todas as dependências estão no `package.json`
 - Confirme que não há erros de TypeScript
 - Verifique os logs de build no Vercel
+- Se houver erro de Rollup, verifique se o arquivo `.npmrc` está presente no repositório
 
 ### Variáveis de ambiente não funcionam
 - Certifique-se de que começam com `VITE_`
