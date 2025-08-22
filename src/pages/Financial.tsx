@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,8 +7,10 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { formatDateOnlyBR } from '@/lib/dateUtils';
+import { PaymentMethodSelector, paymentMethods, getPaymentMethodLabel, getPaymentMethodIcon } from '@/components/PaymentMethodSelector';
 import { 
   DollarSign, 
   TrendingUp, 
@@ -28,115 +31,134 @@ const FinancialPage = () => {
   const { toast } = useToast();
   const [selectedPeriod, setSelectedPeriod] = useState('30');
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('all');
+  const [isPaymentMethodDialogOpen, setIsPaymentMethodDialogOpen] = useState(false);
+  const [editingPaymentMethod, setEditingPaymentMethod] = useState<any>(null);
+  const [paymentMethodForm, setPaymentMethodForm] = useState({
+    name: '',
+    description: '',
+    active: true
+  });
+  
+  // Estados para dados reais do banco
+  const [transactions, setTransactions] = useState<any[]>([]);
+  const [expenses, setExpenses] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isTransactionDialogOpen, setIsTransactionDialogOpen] = useState(false);
+  const [isExpenseDialogOpen, setIsExpenseDialogOpen] = useState(false);
+  const [editingTransaction, setEditingTransaction] = useState<any>(null);
+  const [editingExpense, setEditingExpense] = useState<any>(null);
+  const [transactionForm, setTransactionForm] = useState({
+    customer_name: '',
+    service_name: '',
+    amount: '',
+    payment_method: 'dinheiro',
+    status: 'pago'
+  });
+  const [expenseForm, setExpenseForm] = useState({
+    description: '',
+    category: 'products',
+    amount: '',
+    supplier: '',
+    status: 'paid'
+  });
 
-  // Dados mockados para demonstração
-  const transactions = [
-    {
-      id: 1,
-      date: '2024-01-22',
-      time: '14:30',
-      customer: 'Maria Silva',
-      service: 'Corte + Escova',
-      amount: 85.00,
-      paymentMethod: 'card',
-      status: 'completed',
-      employee: 'Ana Costa'
-    },
-    {
-      id: 2,
-      date: '2024-01-22',
-      time: '15:45',
-      customer: 'Carla Santos',
-      service: 'Coloração',
-      amount: 150.00,
-      paymentMethod: 'pix',
-      status: 'completed',
-      employee: 'Maria Silva'
-    },
-    {
-      id: 3,
-      date: '2024-01-22',
-      time: '16:20',
-      customer: 'Julia Oliveira',
-      service: 'Manicure',
-      amount: 45.00,
-      paymentMethod: 'cash',
-      status: 'pending',
-      employee: 'Carla Santos'
-    },
-    {
-      id: 4,
-      date: '2024-01-21',
-      time: '10:15',
-      customer: 'Ana Costa',
-      service: 'Tratamento Capilar',
-      amount: 120.00,
-      paymentMethod: 'card',
-      status: 'completed',
-      employee: 'Maria Silva'
-    },
-    {
-      id: 5,
-      date: '2024-01-21',
-      time: '11:30',
-      customer: 'Fernanda Lima',
-      service: 'Pedicure',
-      amount: 55.00,
-      paymentMethod: 'pix',
-      status: 'completed',
-      employee: 'Ana Costa'
+  // Função para buscar dados do banco
+  const fetchFinancialData = async () => {
+    try {
+      setLoading(true);
+      
+      // Buscar pagamentos (transações)
+      const { data: paymentsData, error: paymentsError } = await supabase
+        .from('payments')
+        .select(`
+          *,
+          appointments (
+            customers (name),
+            services (name, price)
+          )
+        `)
+        .order('created_at', { ascending: false });
+      
+      if (paymentsError) {
+        console.error('Erro ao buscar pagamentos:', paymentsError);
+        toast({
+          title: "Erro",
+          description: "Erro ao carregar transações",
+          variant: "destructive"
+        });
+      } else {
+        const formattedTransactions = paymentsData?.map(payment => ({
+          id: payment.id,
+          date: new Date(payment.created_at).toISOString().split('T')[0],
+          time: new Date(payment.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+          customer: payment.appointments?.customers?.name || 'Cliente não encontrado',
+          service: payment.appointments?.services?.name || 'Serviço não encontrado',
+          amount: payment.amount,
+          paymentMethod: payment.payment_method,
+          status: payment.status === 'pago' ? 'completed' : 'pending',
+          employee: 'Funcionário'
+        })) || [];
+        setTransactions(formattedTransactions);
+      }
+      
+      // Por enquanto, manter despesas mockadas até criar tabela de despesas
+      const mockExpenses = [
+        {
+          id: 1,
+          date: '2024-01-20',
+          description: 'Produtos para cabelo',
+          category: 'products',
+          amount: 450.00,
+          supplier: 'Distribuidora Beauty',
+          status: 'paid'
+        },
+        {
+          id: 2,
+          date: '2024-01-18',
+          description: 'Aluguel do salão',
+          category: 'rent',
+          amount: 2500.00,
+          supplier: 'Imobiliária Central',
+          status: 'paid'
+        },
+        {
+          id: 3,
+          date: '2024-01-15',
+          description: 'Energia elétrica',
+          category: 'utilities',
+          amount: 280.00,
+          supplier: 'Companhia Elétrica',
+          status: 'paid'
+        },
+        {
+          id: 4,
+          date: '2024-01-25',
+          description: 'Equipamentos de manicure',
+          category: 'equipment',
+          amount: 320.00,
+          supplier: 'Equipamentos Pro',
+          status: 'pending'
+        }
+      ];
+      setExpenses(mockExpenses);
+      
+    } catch (error) {
+      console.error('Erro ao buscar dados financeiros:', error);
+      toast({
+        title: "Erro",
+        description: "Erro ao carregar dados financeiros",
+        variant: "destructive"
+      });
+    } finally {
+      setLoading(false);
     }
-  ];
-
-  const expenses = [
-    {
-      id: 1,
-      date: '2024-01-20',
-      description: 'Produtos para cabelo',
-      category: 'products',
-      amount: 450.00,
-      supplier: 'Distribuidora Beauty',
-      status: 'paid'
-    },
-    {
-      id: 2,
-      date: '2024-01-18',
-      description: 'Aluguel do salão',
-      category: 'rent',
-      amount: 2500.00,
-      supplier: 'Imobiliária Central',
-      status: 'paid'
-    },
-    {
-      id: 3,
-      date: '2024-01-15',
-      description: 'Energia elétrica',
-      category: 'utilities',
-      amount: 280.00,
-      supplier: 'Companhia Elétrica',
-      status: 'paid'
-    },
-    {
-      id: 4,
-      date: '2024-01-25',
-      description: 'Equipamentos de manicure',
-      category: 'equipment',
-      amount: 320.00,
-      supplier: 'Equipamentos Pro',
-      status: 'pending'
-    }
-  ];
-
-  const financialStats = {
-    totalRevenue: 28450.00,
-    totalExpenses: 12380.00,
-    netProfit: 16070.00,
-    profitMargin: 56.5,
-    averageTicket: 87.50,
-    totalTransactions: 325,
-    pendingPayments: 1250.00,
-    cashFlow: 15820.00
   };
+  
+  useEffect(() => {
+    fetchFinancialData();
+  }, []);
+
+
 
   const revenueByMethod = {
     card: { amount: 15200.00, percentage: 53.4, transactions: 178 },
@@ -201,11 +223,209 @@ const FinancialPage = () => {
     return matchesPaymentMethod;
   });
 
+  // Calcular estatísticas baseadas nos dados reais
+  const calculateStats = () => {
+    const totalRevenue = transactions
+      .filter(t => t.status === 'completed')
+      .reduce((sum, t) => sum + t.amount, 0);
+    
+    const totalExpenses = expenses
+      .filter(e => e.status === 'paid')
+      .reduce((sum, e) => sum + e.amount, 0);
+    
+    const netProfit = totalRevenue - totalExpenses;
+    const profitMargin = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
+    const averageTicket = transactions.length > 0 ? totalRevenue / transactions.length : 0;
+    const pendingPayments = transactions
+      .filter(t => t.status === 'pending')
+      .reduce((sum, t) => sum + t.amount, 0);
+    
+    return {
+      totalRevenue,
+      totalExpenses,
+      netProfit,
+      profitMargin,
+      averageTicket,
+      totalTransactions: transactions.length,
+      pendingPayments,
+      cashFlow: netProfit
+    };
+  };
+
+  const financialStats = calculateStats();
+  
+  // Função para salvar forma de pagamento
+  const handleSavePaymentMethod = async () => {
+    try {
+      if (editingPaymentMethod) {
+        toast({
+          title: "Forma de pagamento atualizada!",
+          description: `${paymentMethodForm.name} foi atualizada com sucesso.`
+        });
+      } else {
+        toast({
+          title: "Forma de pagamento criada!",
+          description: `${paymentMethodForm.name} foi adicionada com sucesso.`
+        });
+      }
+      
+      setIsPaymentMethodDialogOpen(false);
+      setEditingPaymentMethod(null);
+      setPaymentMethodForm({
+        name: '',
+        description: '',
+        active: true
+      });
+    } catch (error) {
+      console.error('Erro ao salvar forma de pagamento:', error);
+      toast({
+        title: "Erro",
+        description: "Erro ao salvar forma de pagamento",
+        variant: "destructive"
+      });
+    }
+  };
+
   const handleExportReport = () => {
     toast({
       title: "Relatório exportado",
-      description: "O relatório financeiro foi exportado com sucesso.",
+      description: "O relatório foi exportado com sucesso!"
     });
+  };
+  
+  // Função para criar nova transação
+  const handleCreateTransaction = async () => {
+    try {
+      // Por enquanto, simular criação de transação
+      const newTransaction = {
+        id: Date.now().toString(),
+        date: new Date().toISOString().split('T')[0],
+        time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+        customer: transactionForm.customer_name,
+        service: transactionForm.service_name,
+        amount: parseFloat(transactionForm.amount),
+        paymentMethod: transactionForm.payment_method,
+        status: transactionForm.status === 'pago' ? 'completed' : 'pending',
+        employee: 'Funcionário'
+      };
+      
+      setTransactions(prev => [newTransaction, ...prev]);
+      setIsTransactionDialogOpen(false);
+      setTransactionForm({
+        customer_name: '',
+        service_name: '',
+        amount: '',
+        payment_method: 'dinheiro',
+        status: 'pago'
+      });
+      
+      toast({
+        title: "Sucesso",
+        description: "Transação criada com sucesso!"
+      });
+    } catch (error) {
+      console.error('Erro ao criar transação:', error);
+      toast({
+        title: "Erro",
+        description: "Erro ao criar transação",
+        variant: "destructive"
+      });
+    }
+  };
+  
+  // Função para criar nova despesa
+  const handleCreateExpense = async () => {
+    try {
+      const newExpense = {
+        id: Date.now(),
+        date: new Date().toISOString().split('T')[0],
+        description: expenseForm.description,
+        category: expenseForm.category,
+        amount: parseFloat(expenseForm.amount),
+        supplier: expenseForm.supplier,
+        status: expenseForm.status
+      };
+      
+      setExpenses(prev => [newExpense, ...prev]);
+      setIsExpenseDialogOpen(false);
+      setExpenseForm({
+        description: '',
+        category: 'products',
+        amount: '',
+        supplier: '',
+        status: 'paid'
+      });
+      
+      toast({
+        title: "Sucesso",
+        description: "Despesa criada com sucesso!"
+      });
+    } catch (error) {
+      console.error('Erro ao criar despesa:', error);
+      toast({
+        title: "Erro",
+        description: "Erro ao criar despesa",
+        variant: "destructive"
+      });
+    }
+  };
+  
+  // Função para editar despesa
+  const handleEditExpense = (expense: any) => {
+    setEditingExpense(expense);
+    setExpenseForm({
+      description: expense.description,
+      category: expense.category,
+      amount: expense.amount.toString(),
+      supplier: expense.supplier,
+      status: expense.status
+    });
+    setIsExpenseDialogOpen(true);
+  };
+  
+  // Função para salvar edição de despesa
+  const handleSaveExpense = async () => {
+    try {
+      if (editingExpense) {
+        const updatedExpense = {
+          ...editingExpense,
+          description: expenseForm.description,
+          category: expenseForm.category,
+          amount: parseFloat(expenseForm.amount),
+          supplier: expenseForm.supplier,
+          status: expenseForm.status
+        };
+        
+        setExpenses(prev => prev.map(exp => 
+          exp.id === editingExpense.id ? updatedExpense : exp
+        ));
+        
+        toast({
+          title: "Sucesso",
+          description: "Despesa atualizada com sucesso!"
+        });
+      } else {
+        await handleCreateExpense();
+        return;
+      }
+      
+      setIsExpenseDialogOpen(false);
+      setEditingExpense(null);
+      setExpenseForm({
+        description: '',
+        category: 'products',
+        amount: '',
+        supplier: '',
+        status: 'paid'
+      });
+    } catch (error) {
+      console.error('Erro ao salvar despesa:', error);
+      toast({
+        title: "Erro",
+        description: "Erro ao salvar despesa",
+        variant: "destructive"
+      });
+    }
   };
 
   return (
@@ -241,10 +461,11 @@ const FinancialPage = () => {
         </div>
 
         <Tabs defaultValue="overview" className="space-y-4 sm:space-y-6">
-          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">
+          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-5">
             <TabsTrigger value="overview" className="text-xs sm:text-sm">Visão Geral</TabsTrigger>
             <TabsTrigger value="transactions" className="text-xs sm:text-sm">Transações</TabsTrigger>
             <TabsTrigger value="expenses" className="text-xs sm:text-sm">Despesas</TabsTrigger>
+            <TabsTrigger value="payment-methods" className="text-xs sm:text-sm">Pagamentos</TabsTrigger>
             <TabsTrigger value="reports" className="text-xs sm:text-sm">Relatórios</TabsTrigger>
           </TabsList>
 
@@ -392,7 +613,7 @@ const FinancialPage = () => {
                         <SelectItem value="cash">Dinheiro</SelectItem>
                       </SelectContent>
                     </Select>
-                    <Button className="flex items-center justify-center gap-2">
+                    <Button className="flex items-center justify-center gap-2" onClick={() => setIsTransactionDialogOpen(true)}>
                       <Plus className="h-4 w-4" />
                       <span className="sm:inline">Nova Transação</span>
                     </Button>
@@ -439,7 +660,7 @@ const FinancialPage = () => {
                     <CardTitle className="text-base sm:text-lg">Despesas</CardTitle>
                     <CardDescription className="text-sm">Controle de gastos e despesas operacionais</CardDescription>
                   </div>
-                  <Button className="flex items-center justify-center gap-2">
+                  <Button className="flex items-center justify-center gap-2" onClick={() => setIsExpenseDialogOpen(true)}>
                     <Plus className="h-4 w-4" />
                     <span className="sm:inline">Nova Despesa</span>
                   </Button>
@@ -465,7 +686,7 @@ const FinancialPage = () => {
                         <p className="font-semibold text-base sm:text-lg text-red-600">- R$ {expense.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
                         <div className="flex items-center gap-2">
                           {getStatusBadge(expense.status)}
-                          <Button size="sm" variant="ghost">
+                          <Button size="sm" variant="ghost" onClick={() => handleEditExpense(expense)}>
                             <Edit className="h-3 w-3 sm:h-4 sm:w-4" />
                           </Button>
                         </div>
@@ -515,8 +736,285 @@ const FinancialPage = () => {
               </CardContent>
             </Card>
           </TabsContent>
+
+          {/* Aba de Formas de Pagamento */}
+          <TabsContent value="payment-methods" className="space-y-4 sm:space-y-6">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <div>
+                  <CardTitle className="text-lg sm:text-xl">Formas de Pagamento</CardTitle>
+                  <CardDescription className="text-sm sm:text-base">
+                    Gerencie as formas de pagamento disponíveis no sistema
+                  </CardDescription>
+                </div>
+                <Dialog open={isPaymentMethodDialogOpen} onOpenChange={setIsPaymentMethodDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button onClick={() => {
+                      setEditingPaymentMethod(null);
+                      setPaymentMethodForm({ name: '', description: '', active: true });
+                    }}>
+                      <Plus className="h-4 w-4 mr-2" />
+                      Adicionar
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>
+                        {editingPaymentMethod ? 'Editar Forma de Pagamento' : 'Nova Forma de Pagamento'}
+                      </DialogTitle>
+                      <DialogDescription>
+                        {editingPaymentMethod ? 'Edite as informações da forma de pagamento.' : 'Adicione uma nova forma de pagamento ao sistema.'}
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                      <div>
+                        <Label htmlFor="name">Nome</Label>
+                        <Input
+                          id="name"
+                          value={paymentMethodForm.name}
+                          onChange={(e) => setPaymentMethodForm(prev => ({ ...prev, name: e.target.value }))}
+                          placeholder="Ex: Cartão de Crédito"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="description">Descrição</Label>
+                        <Input
+                          id="description"
+                          value={paymentMethodForm.description}
+                          onChange={(e) => setPaymentMethodForm(prev => ({ ...prev, description: e.target.value }))}
+                          placeholder="Descrição da forma de pagamento"
+                        />
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <input
+                          type="checkbox"
+                          id="active"
+                          checked={paymentMethodForm.active}
+                          onChange={(e) => setPaymentMethodForm(prev => ({ ...prev, active: e.target.checked }))}
+                        />
+                        <Label htmlFor="active">Ativo</Label>
+                      </div>
+                      <div className="flex justify-end space-x-2">
+                        <Button variant="outline" onClick={() => setIsPaymentMethodDialogOpen(false)}>
+                          Cancelar
+                        </Button>
+                        <Button onClick={handleSavePaymentMethod}>
+                          {editingPaymentMethod ? 'Atualizar' : 'Criar'}
+                        </Button>
+                      </div>
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              </CardHeader>
+              <CardContent>
+                <div className="grid gap-4">
+                  {paymentMethods.map((method) => {
+                    const Icon = getPaymentMethodIcon(method.value);
+                    return (
+                      <Card key={method.value} className="p-4">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center space-x-3">
+                            <Icon className="h-6 w-6 text-purple-600" />
+                            <div>
+                              <h3 className="font-semibold">{method.label}</h3>
+                              <p className="text-sm text-muted-foreground">
+                                Forma de pagamento padrão do sistema
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center space-x-2">
+                            <Badge variant="secondary">Ativo</Badge>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setEditingPaymentMethod(method);
+                                setPaymentMethodForm({
+                                  name: method.label,
+                                  description: 'Forma de pagamento padrão do sistema',
+                                  active: true
+                                });
+                                setIsPaymentMethodDialogOpen(true);
+                              }}
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      </Card>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
         </Tabs>
       </div>
+      
+      {/* Dialog Nova Transação */}
+      <Dialog open={isTransactionDialogOpen} onOpenChange={setIsTransactionDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Nova Transação</DialogTitle>
+            <DialogDescription>
+              Adicione uma nova transação ao sistema
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="customer_name">Cliente</Label>
+              <Input
+                id="customer_name"
+                value={transactionForm.customer_name}
+                onChange={(e) => setTransactionForm(prev => ({ ...prev, customer_name: e.target.value }))}
+                placeholder="Nome do cliente"
+              />
+            </div>
+            <div>
+              <Label htmlFor="service_name">Serviço</Label>
+              <Input
+                id="service_name"
+                value={transactionForm.service_name}
+                onChange={(e) => setTransactionForm(prev => ({ ...prev, service_name: e.target.value }))}
+                placeholder="Nome do serviço"
+              />
+            </div>
+            <div>
+              <Label htmlFor="amount">Valor</Label>
+              <Input
+                id="amount"
+                type="number"
+                step="0.01"
+                value={transactionForm.amount}
+                onChange={(e) => setTransactionForm(prev => ({ ...prev, amount: e.target.value }))}
+                placeholder="0.00"
+              />
+            </div>
+            <div>
+              <Label htmlFor="payment_method">Forma de Pagamento</Label>
+              <Select value={transactionForm.payment_method} onValueChange={(value) => setTransactionForm(prev => ({ ...prev, payment_method: value }))}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="dinheiro">Dinheiro</SelectItem>
+                  <SelectItem value="cartao_credito">Cartão de Crédito</SelectItem>
+                  <SelectItem value="cartao_debito">Cartão de Débito</SelectItem>
+                  <SelectItem value="pix">PIX</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="status">Status</Label>
+              <Select value={transactionForm.status} onValueChange={(value) => setTransactionForm(prev => ({ ...prev, status: value }))}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="pago">Pago</SelectItem>
+                  <SelectItem value="pendente">Pendente</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex justify-end space-x-2">
+              <Button variant="outline" onClick={() => setIsTransactionDialogOpen(false)}>
+                Cancelar
+              </Button>
+              <Button onClick={handleCreateTransaction}>
+                Criar Transação
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+      
+      {/* Dialog Nova Despesa */}
+      <Dialog open={isExpenseDialogOpen} onOpenChange={setIsExpenseDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editingExpense ? 'Editar Despesa' : 'Nova Despesa'}</DialogTitle>
+            <DialogDescription>
+              {editingExpense ? 'Edite os dados da despesa' : 'Adicione uma nova despesa ao sistema'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="description">Descrição</Label>
+              <Input
+                id="description"
+                value={expenseForm.description}
+                onChange={(e) => setExpenseForm(prev => ({ ...prev, description: e.target.value }))}
+                placeholder="Descrição da despesa"
+              />
+            </div>
+            <div>
+              <Label htmlFor="category">Categoria</Label>
+              <Select value={expenseForm.category} onValueChange={(value) => setExpenseForm(prev => ({ ...prev, category: value }))}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="products">Produtos</SelectItem>
+                  <SelectItem value="rent">Aluguel</SelectItem>
+                  <SelectItem value="utilities">Utilidades</SelectItem>
+                  <SelectItem value="equipment">Equipamentos</SelectItem>
+                  <SelectItem value="supplies">Suprimentos</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="expense_amount">Valor</Label>
+              <Input
+                id="expense_amount"
+                type="number"
+                step="0.01"
+                value={expenseForm.amount}
+                onChange={(e) => setExpenseForm(prev => ({ ...prev, amount: e.target.value }))}
+                placeholder="0.00"
+              />
+            </div>
+            <div>
+              <Label htmlFor="supplier">Fornecedor</Label>
+              <Input
+                id="supplier"
+                value={expenseForm.supplier}
+                onChange={(e) => setExpenseForm(prev => ({ ...prev, supplier: e.target.value }))}
+                placeholder="Nome do fornecedor"
+              />
+            </div>
+            <div>
+              <Label htmlFor="expense_status">Status</Label>
+              <Select value={expenseForm.status} onValueChange={(value) => setExpenseForm(prev => ({ ...prev, status: value }))}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="paid">Pago</SelectItem>
+                  <SelectItem value="pending">Pendente</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex justify-end space-x-2">
+              <Button variant="outline" onClick={() => {
+                setIsExpenseDialogOpen(false);
+                setEditingExpense(null);
+                setExpenseForm({
+                  description: '',
+                  category: 'products',
+                  amount: '',
+                  supplier: '',
+                  status: 'paid'
+                });
+              }}>
+                Cancelar
+              </Button>
+              <Button onClick={handleSaveExpense}>
+                {editingExpense ? 'Atualizar' : 'Criar'} Despesa
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };

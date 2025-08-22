@@ -13,6 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Plus, Search, Edit, Trash, Calendar, Clock, User, Scissors, List } from 'lucide-react';
 import DashboardLayout from '@/components/DashboardLayout';
 import CalendarView from '@/components/CalendarView';
+import { PaymentMethodSelector } from '@/components/PaymentMethodSelector';
 import { formatDateBR, isoToDatetimeLocalBR, datetimeLocalToISOBR, getNowDatetimeLocalBR } from '@/lib/dateUtils';
 
 interface Appointment {
@@ -70,6 +71,7 @@ const Appointments = () => {
     appointment_date: '',
     appointment_time: '',
     status: 'agendado' as const,
+    payment_method: 'dinheiro' as const,
     notes: ''
   });
   const [viewMode, setViewMode] = useState<'calendar' | 'list'>('list');
@@ -285,6 +287,7 @@ const Appointments = () => {
       appointment_date: date,
       appointment_time: time,
       status: appointment.status,
+      payment_method: 'dinheiro', // Valor padrão para agendamentos existentes
       notes: appointment.notes || ''
     });
     setIsDialogOpen(true);
@@ -324,6 +327,7 @@ const Appointments = () => {
       appointment_date: '',
       appointment_time: '',
       status: 'agendado',
+      payment_method: 'dinheiro',
       notes: ''
     });
   };
@@ -587,6 +591,14 @@ const Appointments = () => {
                         <SelectItem value="cancelado">Cancelado</SelectItem>
                       </SelectContent>
                     </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="payment_method" className="text-sm sm:text-base font-medium">Forma de Pagamento</Label>
+                    <PaymentMethodSelector 
+                      value={formData.payment_method} 
+                      onValueChange={(value: string) => setFormData(prev => ({ ...prev, payment_method: value }))}
+                    />
                   </div>
 
                   <div className="space-y-2">
