@@ -11,6 +11,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { useToast } from '@/hooks/use-toast';
 import { formatDateOnlyBR } from '@/lib/dateUtils';
 import { PaymentMethodSelector } from '@/components/PaymentMethodSelector';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
 import { 
   DollarSign, 
   TrendingUp, 
@@ -23,7 +25,8 @@ import {
   Download,
   Plus,
   Eye,
-  Edit
+  Edit,
+  Trash2
 } from 'lucide-react';
 import DashboardLayout from '@/components/DashboardLayout';
 
@@ -76,80 +79,9 @@ const FinancialPage = () => {
     try {
       setLoading(true);
       
-      // Buscar pagamentos (transações)
-      const { data: paymentsData, error: paymentsError } = await supabase
-        .from('payments')
-        .select(`
-          *,
-          appointments (
-            customers (name),
-            services (name, price)
-          )
-        `)
-        .order('created_at', { ascending: false });
-      
-      if (paymentsError) {
-        console.error('Erro ao buscar pagamentos:', paymentsError);
-        toast({
-          title: "Erro",
-          description: "Erro ao carregar transações",
-          variant: "destructive"
-        });
-      } else {
-        const formattedTransactions = paymentsData?.map(payment => ({
-          id: payment.id,
-          date: new Date(payment.created_at).toISOString().split('T')[0],
-          time: new Date(payment.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
-          customer: payment.appointments?.customers?.name || 'Cliente não encontrado',
-          service: payment.appointments?.services?.name || 'Serviço não encontrado',
-          amount: payment.amount,
-          paymentMethod: payment.payment_method,
-          status: payment.status === 'pago' ? 'completed' : 'pending',
-          employee: 'Funcionário'
-        })) || [];
-        setTransactions(formattedTransactions);
-      }
-      
-      // Por enquanto, manter despesas mockadas até criar tabela de despesas
-      const mockExpenses = [
-        {
-          id: 1,
-          date: '2024-01-20',
-          description: 'Produtos para cabelo',
-          category: 'products',
-          amount: 450.00,
-          supplier: 'Distribuidora Beauty',
-          status: 'paid'
-        },
-        {
-          id: 2,
-          date: '2024-01-18',
-          description: 'Aluguel do salão',
-          category: 'rent',
-          amount: 2500.00,
-          supplier: 'Imobiliária Central',
-          status: 'paid'
-        },
-        {
-          id: 3,
-          date: '2024-01-15',
-          description: 'Energia elétrica',
-          category: 'utilities',
-          amount: 280.00,
-          supplier: 'Companhia Elétrica',
-          status: 'paid'
-        },
-        {
-          id: 4,
-          date: '2024-01-25',
-          description: 'Equipamentos de manicure',
-          category: 'equipment',
-          amount: 320.00,
-          supplier: 'Equipamentos Pro',
-          status: 'pending'
-        }
-      ];
-      setExpenses(mockExpenses);
+      // Resetar dados - limpar transações e despesas
+      setTransactions([]);
+      setExpenses([]);
       
     } catch (error) {
       console.error('Erro ao buscar dados financeiros:', error);
@@ -170,18 +102,18 @@ const FinancialPage = () => {
 
 
   const revenueByMethod = {
-    card: { amount: 15200.00, percentage: 53.4, transactions: 178 },
-    pix: { amount: 8950.00, percentage: 31.5, transactions: 102 },
-    cash: { amount: 4300.00, percentage: 15.1, transactions: 45 }
+    card: { amount: 0.00, percentage: 0, transactions: 0 },
+    pix: { amount: 0.00, percentage: 0, transactions: 0 },
+    cash: { amount: 0.00, percentage: 0, transactions: 0 }
   };
 
   const monthlyData = [
-    { month: 'Jul', revenue: 22000, expenses: 10500 },
-    { month: 'Ago', revenue: 24500, expenses: 11200 },
-    { month: 'Set', revenue: 26800, expenses: 11800 },
-    { month: 'Out', revenue: 25200, expenses: 12100 },
-    { month: 'Nov', revenue: 27500, expenses: 12000 },
-    { month: 'Dez', revenue: 28450, expenses: 12380 }
+    { month: 'Jul', revenue: 0, expenses: 0 },
+    { month: 'Ago', revenue: 0, expenses: 0 },
+    { month: 'Set', revenue: 0, expenses: 0 },
+    { month: 'Out', revenue: 0, expenses: 0 },
+    { month: 'Nov', revenue: 0, expenses: 0 },
+    { month: 'Dez', revenue: 0, expenses: 0 }
   ];
 
   const getPaymentMethodIcon = (method: string) => {
@@ -296,10 +228,88 @@ const FinancialPage = () => {
   };
 
   const handleExportReport = () => {
-    toast({
-      title: "Relatório exportado",
-      description: "O relatório foi exportado com sucesso!"
-    });
+    try {
+      const doc = new jsPDF();
+      
+      // Título do relatório
+      doc.setFontSize(20);
+      doc.text('Relatório Financeiro', 20, 20);
+      
+      // Data do relatório
+      doc.setFontSize(12);
+      doc.text(`Data: ${new Date().toLocaleDateString('pt-BR')}`, 20, 35);
+      
+      // Estatísticas gerais
+      const stats = calculateStats();
+      doc.setFontSize(14);
+      doc.text('Resumo Financeiro:', 20, 55);
+      doc.setFontSize(12);
+      doc.text(`Receita Total: R$ ${stats.totalRevenue.toFixed(2)}`, 20, 70);
+      doc.text(`Despesas Totais: R$ ${stats.totalExpenses.toFixed(2)}`, 20, 80);
+      doc.text(`Lucro Líquido: R$ ${stats.netProfit.toFixed(2)}`, 20, 90);
+      doc.text(`Ticket Médio: R$ ${stats.averageTicket.toFixed(2)}`, 20, 100);
+      
+      // Tabela de transações
+      if (transactions.length > 0) {
+        doc.setFontSize(14);
+        doc.text('Transações:', 20, 120);
+        
+        const transactionData = transactions.map(transaction => [
+          transaction.date,
+          transaction.customer,
+          transaction.service,
+          `R$ ${transaction.amount.toFixed(2)}`,
+          transaction.paymentMethod,
+          transaction.status === 'completed' ? 'Pago' : 'Pendente'
+        ]);
+        
+        (doc as any).autoTable({
+          startY: 130,
+          head: [['Data', 'Cliente', 'Serviço', 'Valor', 'Pagamento', 'Status']],
+          body: transactionData,
+          theme: 'grid',
+          styles: { fontSize: 8 }
+        });
+      }
+      
+      // Tabela de despesas
+      if (expenses.length > 0) {
+        const finalY = (doc as any).lastAutoTable ? (doc as any).lastAutoTable.finalY + 20 : 160;
+        doc.setFontSize(14);
+        doc.text('Despesas:', 20, finalY);
+        
+        const expenseData = expenses.map(expense => [
+          expense.date,
+          expense.description,
+          expense.category,
+          `R$ ${expense.amount.toFixed(2)}`,
+          expense.status === 'paid' ? 'Pago' : 'Pendente'
+        ]);
+        
+        (doc as any).autoTable({
+          startY: finalY + 10,
+          head: [['Data', 'Descrição', 'Categoria', 'Valor', 'Status']],
+          body: expenseData,
+          theme: 'grid',
+          styles: { fontSize: 8 }
+        });
+      }
+      
+      // Salvar o PDF
+      doc.save(`relatorio-financeiro-${new Date().toISOString().split('T')[0]}.pdf`);
+      
+      toast({
+        title: "Relatório exportado",
+        description: "O relatório foi exportado com sucesso!"
+      });
+    } catch (error) {
+      console.error('Erro ao exportar relatório:', error);
+      toast({
+        title: "Erro",
+        description: "Erro ao exportar relatório",
+        variant: "destructive"
+      });
+    }
   };
   
   // Função para criar nova transação
@@ -319,14 +329,6 @@ const FinancialPage = () => {
       };
       
       setTransactions(prev => [newTransaction, ...prev]);
-      setIsTransactionDialogOpen(false);
-      setTransactionForm({
-        customer_name: '',
-        service_name: '',
-        amount: '',
-        payment_method: 'dinheiro',
-        status: 'pago'
-      });
       
       toast({
         title: "Sucesso",
@@ -435,6 +437,82 @@ const FinancialPage = () => {
         variant: "destructive"
       });
     }
+  };
+
+  // Função para editar transação
+  const handleEditTransaction = (transaction: any) => {
+    setEditingTransaction(transaction);
+    setTransactionForm({
+      customer_name: transaction.customer,
+      service_name: transaction.service,
+      amount: transaction.amount.toString(),
+      payment_method: transaction.paymentMethod,
+      status: transaction.status === 'completed' ? 'pago' : 'pendente'
+    });
+    setIsTransactionDialogOpen(true);
+  };
+
+  // Função para salvar edição de transação
+  const handleSaveTransaction = async () => {
+    try {
+      if (editingTransaction) {
+        const updatedTransaction = {
+          ...editingTransaction,
+          customer: transactionForm.customer_name,
+          service: transactionForm.service_name,
+          amount: parseFloat(transactionForm.amount),
+          paymentMethod: transactionForm.payment_method,
+          status: transactionForm.status === 'pago' ? 'completed' : 'pending'
+        };
+        
+        setTransactions(prev => prev.map(trans => 
+          trans.id === editingTransaction.id ? updatedTransaction : trans
+        ));
+        
+        toast({
+          title: "Sucesso",
+          description: "Transação atualizada com sucesso!"
+        });
+      } else {
+        await handleCreateTransaction();
+        return;
+      }
+      
+      setIsTransactionDialogOpen(false);
+      setEditingTransaction(null);
+      setTransactionForm({
+        customer_name: '',
+        service_name: '',
+        amount: '',
+        payment_method: 'dinheiro',
+        status: 'pago'
+      });
+    } catch (error) {
+      console.error('Erro ao salvar transação:', error);
+      toast({
+        title: "Erro",
+        description: "Erro ao salvar transação",
+        variant: "destructive"
+      });
+    }
+  };
+
+  // Função para apagar transação
+  const handleDeleteTransaction = (transactionId: string) => {
+    setTransactions(prev => prev.filter(trans => trans.id !== transactionId));
+    toast({
+      title: "Sucesso",
+      description: "Transação removida com sucesso!"
+    });
+  };
+
+  // Função para apagar despesa
+  const handleDeleteExpense = (expenseId: number) => {
+    setExpenses(prev => prev.filter(exp => exp.id !== expenseId));
+    toast({
+      title: "Sucesso",
+      description: "Despesa removida com sucesso!"
+    });
   };
 
   return (
@@ -649,8 +727,11 @@ const FinancialPage = () => {
                         <p className="font-semibold text-base sm:text-lg">R$ {transaction.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
                         <div className="flex items-center gap-2">
                           {getStatusBadge(transaction.status)}
-                          <Button size="sm" variant="ghost">
-                            <Eye className="h-3 w-3 sm:h-4 sm:w-4" />
+                          <Button size="sm" variant="ghost" onClick={() => handleEditTransaction(transaction)}>
+                            <Edit className="h-3 w-3 sm:h-4 sm:w-4" />
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={() => handleDeleteTransaction(transaction.id)}>
+                            <Trash2 className="h-3 w-3 sm:h-4 sm:w-4 text-red-500" />
                           </Button>
                         </div>
                       </div>
@@ -697,6 +778,9 @@ const FinancialPage = () => {
                           {getStatusBadge(expense.status)}
                           <Button size="sm" variant="ghost" onClick={() => handleEditExpense(expense)}>
                             <Edit className="h-3 w-3 sm:h-4 sm:w-4" />
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={() => handleDeleteExpense(expense.id)}>
+                            <Trash2 className="h-3 w-3 sm:h-4 sm:w-4 text-red-500" />
                           </Button>
                         </div>
                       </div>
@@ -967,7 +1051,8 @@ const FinancialPage = () => {
                   <SelectItem value="rent">Aluguel</SelectItem>
                   <SelectItem value="utilities">Utilidades</SelectItem>
                   <SelectItem value="equipment">Equipamentos</SelectItem>
-                  <SelectItem value="supplies">Suprimentos</SelectItem>
+                  <SelectItem value="marketing">Marketing</SelectItem>
+                  <SelectItem value="other">Outros</SelectItem>
                 </SelectContent>
               </Select>
             </div>

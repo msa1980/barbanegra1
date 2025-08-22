@@ -25,9 +25,34 @@ interface Service {
   category?: string;
 }
 
+interface SalonConfig {
+  name: string;
+  address: string;
+  phone: string;
+  email: string;
+  opening_hours: {
+    [key: string]: { open: string; close: string; closed: boolean };
+  };
+}
+
 const PublicBooking = () => {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [services, setServices] = useState<Service[]>([]);
+  const [salonConfig, setSalonConfig] = useState<SalonConfig>({
+    name: 'Salão Beleza & Estilo',
+    address: 'Rua das Flores, 123 - Centro',
+    phone: '(11) 99999-9999',
+    email: 'contato@salao.com',
+    opening_hours: {
+      segunda: { open: '08:00', close: '18:00', closed: false },
+      terca: { open: '08:00', close: '18:00', closed: false },
+      quarta: { open: '08:00', close: '18:00', closed: false },
+      quinta: { open: '08:00', close: '18:00', closed: false },
+      sexta: { open: '08:00', close: '18:00', closed: false },
+      sabado: { open: '08:00', close: '16:00', closed: false },
+      domingo: { open: '08:00', close: '16:00', closed: true }
+    }
+  });
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
@@ -57,6 +82,7 @@ const PublicBooking = () => {
   }, [showTimePicker]);
 
   useEffect(() => {
+    fetchSalonConfig();
     fetchEmployees();
     fetchServices();
   }, []);
@@ -73,6 +99,40 @@ const PublicBooking = () => {
       setEmployees(data || []);
     } catch (error) {
       console.error('Erro ao buscar funcionários:', error);
+    }
+  };
+
+  const fetchSalonConfig = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('salon_config')
+        .select('*')
+        .single();
+
+      if (error && error.code !== 'PGRST116') {
+        console.error('Erro ao carregar configurações do salão:', error);
+        return;
+      }
+
+      if (data) {
+        setSalonConfig({
+          name: data.name || 'Salão Beleza & Estilo',
+          address: data.address || 'Rua das Flores, 123 - Centro',
+          phone: data.phone || '(11) 99999-9999',
+          email: data.email || 'contato@salao.com',
+          opening_hours: data.opening_hours || {
+            segunda: { open: '08:00', close: '18:00', closed: false },
+            terca: { open: '08:00', close: '18:00', closed: false },
+            quarta: { open: '08:00', close: '18:00', closed: false },
+            quinta: { open: '08:00', close: '18:00', closed: false },
+            sexta: { open: '08:00', close: '18:00', closed: false },
+            sabado: { open: '08:00', close: '16:00', closed: false },
+            domingo: { open: '08:00', close: '16:00', closed: true }
+          }
+        });
+      }
+    } catch (error) {
+      console.error('Erro ao carregar configurações do salão:', error);
     }
   };
 
@@ -246,7 +306,7 @@ const PublicBooking = () => {
               <Scissors className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">Salão Beleza & Estilo</h1>
+              <h1 className="text-2xl font-bold text-gray-900">{salonConfig.name}</h1>
               <p className="text-gray-600">Agende seu horário online</p>
             </div>
           </div>
@@ -445,7 +505,7 @@ const PublicBooking = () => {
                             </div>
                           )}
                         </div>
-                        <p className="text-xs text-gray-500">Horário de funcionamento: 08:00 às 18:00</p>
+                        <p className="text-xs text-gray-500">Horário de funcionamento: {salonConfig.opening_hours.segunda?.open || '08:00'} às {salonConfig.opening_hours.segunda?.close || '18:00'}</p>
                       </div>
                     </div>
                   </div>
@@ -538,7 +598,7 @@ const PublicBooking = () => {
                   <MapPin className="w-4 h-4 text-gray-500 mt-0.5" />
                   <div>
                     <p className="text-sm font-medium">Endereço:</p>
-                    <p className="text-sm text-gray-600">Rua das Flores, 123 - Centro</p>
+                    <p className="text-sm text-gray-600">{salonConfig.address}</p>
                   </div>
                 </div>
                 
@@ -546,7 +606,7 @@ const PublicBooking = () => {
                   <Phone className="w-4 h-4 text-gray-500 mt-0.5" />
                   <div>
                     <p className="text-sm font-medium">Telefone:</p>
-                    <p className="text-sm text-gray-600">(11) 99999-9999</p>
+                    <p className="text-sm text-gray-600">{salonConfig.phone}</p>
                   </div>
                 </div>
                 
@@ -554,8 +614,8 @@ const PublicBooking = () => {
                   <Clock className="w-4 h-4 text-gray-500 mt-0.5" />
                   <div>
                     <p className="text-sm font-medium">Horário de Funcionamento:</p>
-                    <p className="text-sm text-gray-600">Segunda a Sexta: 08:00 - 18:00</p>
-                    <p className="text-sm text-gray-600">Sábado: 08:00 - 16:00</p>
+                    <p className="text-sm text-gray-600">Segunda a Sexta: {salonConfig.opening_hours.segunda?.open || '08:00'} - {salonConfig.opening_hours.segunda?.close || '18:00'}</p>
+                    <p className="text-sm text-gray-600">Sábado: {salonConfig.opening_hours.sabado?.open || '08:00'} - {salonConfig.opening_hours.sabado?.close || '16:00'}</p>
                   </div>
                 </div>
               </CardContent>

@@ -1,9 +1,75 @@
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Scissors, Sparkles, Users, Shield, Calendar, Star, Clock, MapPin, Phone, Mail } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+
+interface SalonConfig {
+  name: string;
+  address: string;
+  phone: string;
+  email: string;
+  opening_hours: {
+    [key: string]: { open: string; close: string; closed: boolean };
+  };
+}
 
 export default function LandingPage() {
+  const [salonConfig, setSalonConfig] = useState<SalonConfig>({
+    name: 'Salão Elegance',
+    address: 'Rua das Flores, 123 - Centro',
+    phone: '(11) 99999-9999',
+    email: 'contato@salao.com',
+    opening_hours: {
+      segunda: { open: '08:00', close: '18:00', closed: false },
+      terca: { open: '08:00', close: '18:00', closed: false },
+      quarta: { open: '08:00', close: '18:00', closed: false },
+      quinta: { open: '08:00', close: '18:00', closed: false },
+      sexta: { open: '08:00', close: '18:00', closed: false },
+      sabado: { open: '08:00', close: '16:00', closed: false },
+      domingo: { open: '08:00', close: '16:00', closed: true }
+    }
+  });
+
+  useEffect(() => {
+    fetchSalonConfig();
+  }, []);
+
+  const fetchSalonConfig = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('salon_config')
+        .select('*')
+        .single();
+
+      if (error && error.code !== 'PGRST116') {
+        console.error('Erro ao carregar configurações do salão:', error);
+        return;
+      }
+
+      if (data) {
+        setSalonConfig({
+          name: data.name || 'Salão Elegance',
+          address: data.address || 'Rua das Flores, 123 - Centro',
+          phone: data.phone || '(11) 99999-9999',
+          email: data.email || 'contato@salao.com',
+          opening_hours: data.opening_hours || {
+            segunda: { open: '08:00', close: '18:00', closed: false },
+            terca: { open: '08:00', close: '18:00', closed: false },
+            quarta: { open: '08:00', close: '18:00', closed: false },
+            quinta: { open: '08:00', close: '18:00', closed: false },
+            sexta: { open: '08:00', close: '18:00', closed: false },
+            sabado: { open: '08:00', close: '16:00', closed: false },
+            domingo: { open: '08:00', close: '16:00', closed: true }
+          }
+        });
+      }
+    } catch (error) {
+      console.error('Erro ao carregar configurações do salão:', error);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-rose-50 via-pink-50 to-purple-100">
       {/* Header */}
@@ -19,7 +85,7 @@ export default function LandingPage() {
               </div>
               <div>
                 <h1 className="text-xl font-bold bg-gradient-to-r from-rose-600 to-pink-600 bg-clip-text text-transparent">
-                  Salão Elegance
+                  {salonConfig.name}
                 </h1>
                 <p className="text-sm text-gray-600">Beleza & Estilo</p>
               </div>
@@ -182,8 +248,7 @@ export default function LandingPage() {
                 </div>
                 <h3 className="font-semibold text-gray-900 mb-2">Endereço</h3>
                 <p className="text-gray-600 text-sm">
-                  Rua da Beleza, 123<br />
-                  Centro - São Paulo/SP
+                  {salonConfig.address}
                 </p>
               </CardContent>
             </Card>
@@ -197,8 +262,7 @@ export default function LandingPage() {
                 </div>
                 <h3 className="font-semibold text-gray-900 mb-2">Telefone</h3>
                 <p className="text-gray-600 text-sm">
-                  (11) 99999-9999<br />
-                  (11) 3333-3333
+                  {salonConfig.phone}
                 </p>
               </CardContent>
             </Card>
@@ -212,8 +276,8 @@ export default function LandingPage() {
                 </div>
                 <h3 className="font-semibold text-gray-900 mb-2">Horário</h3>
                 <p className="text-gray-600 text-sm">
-                  Seg-Sex: 9h às 19h<br />
-                  Sáb: 8h às 17h
+                  Seg-Sex: {salonConfig.opening_hours.segunda?.open || '09:00'} às {salonConfig.opening_hours.segunda?.close || '19:00'}<br />
+                  Sáb: {salonConfig.opening_hours.sabado?.open || '08:00'} às {salonConfig.opening_hours.sabado?.close || '17:00'}
                 </p>
               </CardContent>
             </Card>
@@ -231,7 +295,7 @@ export default function LandingPage() {
               </div>
               <div>
                 <h3 className="font-bold bg-gradient-to-r from-rose-600 to-pink-600 bg-clip-text text-transparent">
-                  Salão Elegance
+                  {salonConfig.name}
                 </h3>
                 <p className="text-sm text-gray-600">Beleza & Estilo</p>
               </div>
@@ -249,7 +313,7 @@ export default function LandingPage() {
           
           <div className="mt-6 pt-6 border-t border-gray-200 text-center">
             <p className="text-sm text-gray-500">
-              © 2024 Salão Elegance. Todos os direitos reservados.
+              © 2024 {salonConfig.name}. Todos os direitos reservados.
             </p>
           </div>
         </div>

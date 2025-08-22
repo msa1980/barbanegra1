@@ -27,7 +27,7 @@ const Sidebar: React.FC<SidebarProps> = ({ className = '', onItemClick }) => {
   const { user, signOut } = useAuth();
 
   const menuItems = [
-    { icon: Home, label: 'Dashboard', path: '/' },
+    { icon: Home, label: 'Dashboard', path: '/dashboard' },
     { icon: Calendar, label: 'Agendamentos', path: '/appointments' },
     { icon: Users, label: 'Clientes', path: '/clients' },
     { icon: Scissors, label: 'Serviços', path: '/services' },

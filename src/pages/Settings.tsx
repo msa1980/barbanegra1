@@ -108,27 +108,84 @@ const Settings = () => {
 
   useEffect(() => {
     fetchProducts();
+    fetchSalonConfig();
   }, []);
 
-  const handleGeneralSettingsSave = () => {
-    toast({
-      title: "Configurações gerais salvas",
-      description: "As configurações gerais foram atualizadas com sucesso.",
-    });
+  const handleGeneralSettingsSave = async () => {
+    try {
+      const { error } = await supabase
+        .from('salon_config')
+        .upsert({
+          name: salonConfig.name,
+          address: salonConfig.address,
+          phone: salonConfig.phone,
+          email: salonConfig.email
+        });
+
+      if (error) throw error;
+
+      toast({
+        title: "Configurações gerais salvas",
+        description: "As configurações gerais foram atualizadas com sucesso.",
+      });
+    } catch (error) {
+      console.error('Erro ao salvar configurações:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível salvar as configurações.",
+        variant: "destructive"
+      });
+    }
   };
 
-  const handleOpeningHoursSave = () => {
-    toast({
-      title: "Horários de funcionamento salvos",
-      description: "Os horários de funcionamento foram atualizados com sucesso.",
-    });
+  const handleOpeningHoursSave = async () => {
+    try {
+      const { error } = await supabase
+        .from('salon_config')
+        .upsert({
+          opening_hours: salonConfig.openingHours
+        });
+
+      if (error) throw error;
+
+      toast({
+        title: "Horários de funcionamento salvos",
+        description: "Os horários de funcionamento foram atualizados com sucesso.",
+      });
+    } catch (error) {
+      console.error('Erro ao salvar horários:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível salvar os horários.",
+        variant: "destructive"
+      });
+    }
   };
 
-  const handleBookingSettingsSave = () => {
-    toast({
-      title: "Configurações de agendamento salvas",
-      description: "As configurações de agendamento foram atualizadas com sucesso.",
-    });
+  const handleBookingSettingsSave = async () => {
+    try {
+      const { error } = await supabase
+        .from('salon_config')
+        .upsert({
+          allow_online_booking: salonConfig.allowOnlineBooking,
+          require_confirmation: salonConfig.requireConfirmation,
+          cancelation_policy: salonConfig.cancelationPolicy
+        });
+
+      if (error) throw error;
+
+      toast({
+        title: "Configurações de agendamento salvas",
+        description: "As configurações de agendamento foram atualizadas com sucesso.",
+      });
+    } catch (error) {
+      console.error('Erro ao salvar configurações de agendamento:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível salvar as configurações de agendamento.",
+        variant: "destructive"
+      });
+    }
   };
 
   const handlePaymentMethodsSave = () => {
@@ -152,13 +209,75 @@ const Settings = () => {
     });
   };
 
+  // Função para carregar configurações do salão
+  const fetchSalonConfig = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('salon_config')
+        .select('*')
+        .single();
+
+      if (error && error.code !== 'PGRST116') {
+        throw error;
+      }
+
+      if (data) {
+        setSalonConfig({
+          name: data.name || 'Salão de Beleza',
+          address: data.address || '',
+          phone: data.phone || '',
+          email: data.email || '',
+          openingHours: data.opening_hours || {
+            segunda: { open: '09:00', close: '18:00', closed: false },
+            terca: { open: '09:00', close: '18:00', closed: false },
+            quarta: { open: '09:00', close: '18:00', closed: false },
+            quinta: { open: '09:00', close: '18:00', closed: false },
+            sexta: { open: '09:00', close: '18:00', closed: false },
+            sabado: { open: '09:00', close: '16:00', closed: false },
+            domingo: { open: '09:00', close: '16:00', closed: true }
+          },
+          allowOnlineBooking: data.allow_online_booking ?? true,
+          requireConfirmation: data.require_confirmation ?? false,
+          cancelationPolicy: data.cancelation_policy || 'Cancelamentos até 2 horas antes do agendamento.',
+          loyaltyPointsPerReal: data.loyalty_points_per_real || 1,
+          lowStockAlert: data.low_stock_alert ?? true,
+          lowStockThreshold: data.low_stock_threshold || 10
+        });
+      }
+    } catch (error) {
+      console.error('Erro ao carregar configurações do salão:', error);
+    }
+  };
+
   // Funções para gerenciar produtos
   const fetchProducts = async () => {
+    setProductsLoading(true);
     try {
-      // Remover busca de produtos - tabela não necessária para o sistema básico
-      setProducts([]);
+      const { data, error } = await supabase
+        .from('products')
+        .select('*')
+        .eq('active', true)
+        .order('name');
+
+      if (error) {
+        console.error('Erro ao carregar produtos:', error);
+        toast({
+          title: "Erro",
+          description: "Não foi possível carregar os produtos.",
+          variant: "destructive",
+        });
+        setProducts([]);
+        return;
+      }
+
+      setProducts(data || []);
     } catch (error) {
       console.error('Erro ao carregar produtos:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível carregar os produtos.",
+        variant: "destructive",
+      });
       setProducts([]);
     } finally {
       setProductsLoading(false);
@@ -179,24 +298,56 @@ const Settings = () => {
 
     try {
       const productData = {
-        ...productFormData,
         name: productFormData.name.trim(),
-        description: productFormData.description.trim(),
-        category: productFormData.category.trim(),
-        brand: productFormData.brand.trim(),
-        supplier: productFormData.supplier.trim(),
-        barcode: productFormData.barcode.trim(),
+        description: productFormData.description.trim() || null,
+        category: productFormData.category.trim() || null,
+        brand: productFormData.brand.trim() || null,
+        unit: productFormData.unit,
+        current_stock: productFormData.current_stock,
+        min_stock: productFormData.min_stock,
+        max_stock: productFormData.max_stock || null,
+        cost_price: productFormData.cost_price || null,
+        sale_price: productFormData.sale_price || null,
+        supplier: productFormData.supplier.trim() || null,
+        barcode: productFormData.barcode.trim() || null,
         active: true
       };
 
       if (editingProduct) {
-        // Update product logic would go here
+        const { error } = await supabase
+          .from('products')
+          .update(productData)
+          .eq('id', editingProduct.id);
+
+        if (error) {
+          console.error('Erro ao atualizar produto:', error);
+          toast({
+            title: "Erro",
+            description: "Não foi possível atualizar o produto.",
+            variant: "destructive",
+          });
+          return;
+        }
+
         toast({
           title: "Sucesso",
           description: "Produto atualizado com sucesso!",
         });
       } else {
-        // Create product logic would go here
+        const { error } = await supabase
+          .from('products')
+          .insert([productData]);
+
+        if (error) {
+          console.error('Erro ao criar produto:', error);
+          toast({
+            title: "Erro",
+            description: "Não foi possível cadastrar o produto.",
+            variant: "destructive",
+          });
+          return;
+        }
+
         toast({
           title: "Sucesso",
           description: "Produto cadastrado com sucesso!",
@@ -240,7 +391,21 @@ const Settings = () => {
     if (!confirm('Tem certeza que deseja excluir este produto?')) return;
     
     try {
-      // Delete product logic would go here
+      const { error } = await supabase
+        .from('products')
+        .update({ active: false })
+        .eq('id', id);
+
+      if (error) {
+        console.error('Erro ao excluir produto:', error);
+        toast({
+          title: "Erro",
+          description: "Não foi possível excluir o produto.",
+          variant: "destructive",
+        });
+        return;
+      }
+
       toast({
         title: "Sucesso",
         description: "Produto excluído com sucesso!",
@@ -381,68 +546,73 @@ const Settings = () => {
                 <CardDescription>Configure os horários de funcionamento por dia da semana</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                {Object.entries(salonConfig.openingHours).map(([day, hours]) => (
-                  <div key={day} className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 sm:p-4 border rounded-lg">
-                    <div className="flex items-center space-x-2 min-w-[100px]">
-                      <Switch
-                        checked={!hours.closed}
-                        onCheckedChange={(checked) =>
-                          setSalonConfig(prev => ({
-                            ...prev,
-                            openingHours: {
-                              ...prev.openingHours,
-                              [day]: { ...prev.openingHours[day], closed: !checked }
+                {['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado']
+                  .filter(day => salonConfig.openingHours[day])
+                  .map(day => {
+                    const hours = salonConfig.openingHours[day];
+                    return (
+                      <div key={day} className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 sm:p-4 border rounded-lg">
+                        <div className="flex items-center space-x-2 min-w-[100px]">
+                          <Switch
+                            checked={!hours.closed}
+                            onCheckedChange={(checked) =>
+                              setSalonConfig(prev => ({
+                                ...prev,
+                                openingHours: {
+                                  ...prev.openingHours,
+                                  [day]: { ...prev.openingHours[day], closed: !checked }
+                                }
+                              }))
                             }
-                          }))
-                        }
-                      />
-                      <Label className="capitalize text-sm sm:text-base font-medium">
-                        {day === 'segunda' ? 'Segunda' :
-                         day === 'terca' ? 'Terça' :
-                         day === 'quarta' ? 'Quarta' :
-                         day === 'quinta' ? 'Quinta' :
-                         day === 'sexta' ? 'Sexta' :
-                         day === 'sabado' ? 'Sábado' : 'Domingo'}
-                      </Label>
-                    </div>
-                    {!hours.closed && (
-                      <div className="flex items-center space-x-2 sm:space-x-3">
-                        <Input
-                          type="time"
-                          value={hours.open}
-                          onChange={(e) =>
-                            setSalonConfig(prev => ({
-                              ...prev,
-                              openingHours: {
-                                ...prev.openingHours,
-                                [day]: { ...prev.openingHours[day], open: e.target.value }
+                          />
+                          <Label className="capitalize text-sm sm:text-base font-medium">
+                            {day === 'segunda' ? 'Segunda' :
+                             day === 'terca' ? 'Terça' :
+                             day === 'quarta' ? 'Quarta' :
+                             day === 'quinta' ? 'Quinta' :
+                             day === 'sexta' ? 'Sexta' :
+                             day === 'sabado' ? 'Sábado' : 'Domingo'}
+                          </Label>
+                        </div>
+                        {!hours.closed && (
+                          <div className="flex items-center space-x-2 sm:space-x-3">
+                            <Input
+                              type="time"
+                              value={hours.open}
+                              onChange={(e) =>
+                                setSalonConfig(prev => ({
+                                  ...prev,
+                                  openingHours: {
+                                    ...prev.openingHours,
+                                    [day]: { ...prev.openingHours[day], open: e.target.value }
+                                  }
+                                }))
                               }
-                            }))
-                          }
-                          className="w-auto text-sm"
-                        />
-                        <span className="text-gray-500">às</span>
-                        <Input
-                          type="time"
-                          value={hours.close}
-                          onChange={(e) =>
-                            setSalonConfig(prev => ({
-                              ...prev,
-                              openingHours: {
-                                ...prev.openingHours,
-                                [day]: { ...prev.openingHours[day], close: e.target.value }
+                              className="w-auto text-sm"
+                            />
+                            <span className="text-gray-500">às</span>
+                            <Input
+                              type="time"
+                              value={hours.close}
+                              onChange={(e) =>
+                                setSalonConfig(prev => ({
+                                  ...prev,
+                                  openingHours: {
+                                    ...prev.openingHours,
+                                    [day]: { ...prev.openingHours[day], close: e.target.value }
+                                  }
+                                }))
                               }
-                            }))
-                          }
-                          className="w-auto text-sm"
-                        />
+                              className="w-auto text-sm"
+                            />
+                          </div>
+                        )}
+                        {hours.closed && (
+                          <span className="text-red-500 text-sm">Fechado</span>
+                        )}
                       </div>
-                    )}
-                    {hours.closed && (
-                      <span className="text-red-500 text-sm">Fechado</span>
-                    )}
-                  </div>
-                ))}
+                    );
+                  })}
                 <Button onClick={handleOpeningHoursSave} className="w-full sm:w-auto">
                   Salvar Horários
                 </Button>
