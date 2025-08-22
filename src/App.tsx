@@ -39,7 +39,7 @@ function App() {
             <BrowserRouter>
               <AuthRedirect>
                 <Routes>
-              <Route path="/" element={<LandingPage />} />
+              <Route path="/" element={<Index />} />
               <Route path="/dashboard" element={<Index />} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/public-login" element={<PublicLogin />} />
