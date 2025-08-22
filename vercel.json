@@ -17,8 +17,14 @@
   ],
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "installCommand": "npm install",
+  "installCommand": "npm install --include=optional --force",
   "framework": "vite",
+  "env": {
+    "NODE_ENV": "production",
+    "SWC_NATIVE": "true",
+    "TARGET_LIBC": "glibc",
+    "ROLLUP_NATIVE": "true"
+  },
   "headers": [
     {
       "source": "/assets/(.*)",

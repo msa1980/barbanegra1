@@ -9,7 +9,8 @@
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "preview": "vite preview",
-    "postinstall": "npx --yes @swc/core@1.3.85 install"
+    "prebuild": "npm install @swc/core-linux-x64-gnu@^1.13.4 @rollup/rollup-linux-x64-gnu@^4.47.1 --save-optional --force",
+    "postinstall": "npm install @swc/core-linux-x64-gnu@^1.13.4 @rollup/rollup-linux-x64-gnu@^4.47.1 --save-optional --force --silent || true"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
@@ -87,5 +88,9 @@
   },
   "engines": {
     "node": "20.x"
+  },
+  "optionalDependencies": {
+    "@rollup/rollup-linux-x64-gnu": "^4.47.1",
+    "@swc/core-linux-x64-gnu": "^1.13.4"
   }
 }

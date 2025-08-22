@@ -140,6 +140,45 @@ Este erro ocorre quando o SWC (Speedy Web Compiler) não consegue carregar os bi
 
 Estas soluções garantem que tanto o Rollup quanto o SWC tenham acesso aos módulos nativos necessários para o ambiente Linux do Vercel.
 
+### Erro Persistente: Failed to load native binding (SWC) - Solução Robusta
+
+Se o erro do SWC persistir mesmo após as correções anteriores, implemente esta solução mais robusta:
+
+**1. Scripts otimizados no package.json:**
+```json
+{
+  "scripts": {
+    "prebuild": "npm install @swc/core-linux-x64-gnu@^1.13.4 @rollup/rollup-linux-x64-gnu@^4.47.1 --save-optional --force",
+    "postinstall": "npm install @swc/core-linux-x64-gnu@^1.13.4 @rollup/rollup-linux-x64-gnu@^4.47.1 --save-optional --force --silent || true"
+  }
+}
+```
+
+**2. Configurações avançadas no .npmrc:**
+```
+# Configurações específicas para Vercel
+vercel_build=true
+node_env=production
+optional_deps=true
+native_modules=true
+rebuild_native=true
+```
+
+**3. Configurações do vercel.json:**
+```json
+{
+  "installCommand": "npm install --include=optional --force",
+  "env": {
+    "NODE_ENV": "production",
+    "SWC_NATIVE": "true",
+    "TARGET_LIBC": "glibc",
+    "ROLLUP_NATIVE": "true"
+  }
+}
+```
+
+Esta solução força a instalação de dependências nativas tanto no prebuild quanto no postinstall, garantindo máxima compatibilidade com o ambiente Linux do Vercel.
+
 ### Build falha
 - Verifique se todas as dependências estão no `package.json`
 - Confirme que não há erros de TypeScript
