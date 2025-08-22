@@ -25,6 +25,7 @@ interface Appointment {
   status: 'agendado' | 'confirmado' | 'em_andamento' | 'concluido' | 'cancelado';
   notes?: string;
   created_at: string;
+  updated_at: string;
   customers?: { name: string; phone: string };
   employees?: { name: string };
   services?: { name: string; price: number; duration_minutes: number };
@@ -70,8 +71,8 @@ const Appointments = () => {
     service_ids: [] as string[],
     appointment_date: '',
     appointment_time: '',
-    status: 'agendado' as const,
-    payment_method: 'dinheiro' as const,
+    status: 'agendado' as 'agendado' | 'confirmado' | 'concluido' | 'cancelado' | 'em_andamento',
+    payment_method: 'dinheiro' as string,
     notes: ''
   });
   const [viewMode, setViewMode] = useState<'calendar' | 'list'>('list');
@@ -232,7 +233,7 @@ const Appointments = () => {
         employee_id: formData.employee_id,
         service_id: formData.service_ids[0], // Primeiro serviço selecionado
         appointment_date: appointmentDateISO,
-        status: formData.status,
+        status: formData.status as any, // Temporary fix for enum
         notes: formData.notes
       };
 
@@ -251,7 +252,7 @@ const Appointments = () => {
       } else {
         const { error } = await supabase
           .from('appointments')
-          .insert([dataToSave]);
+          .insert(dataToSave as any);
 
         if (error) throw error;
 

@@ -1,4 +1,4 @@
-export type AppointmentStatus = 'agendado' | 'confirmado' | 'concluido' | 'cancelado';
+export type AppointmentStatus = 'agendado' | 'confirmado' | 'concluido' | 'cancelado' | 'em_andamento';
 export type PaymentMethod = 'dinheiro' | 'cartao_credito' | 'cartao_debito' | 'pix' | 'boleto';
 export type PaymentStatus = 'pendente' | 'pago' | 'cancelado';
 
