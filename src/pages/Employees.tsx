@@ -65,35 +65,57 @@ const Employees = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
+    // Validação básica
+    if (!formData.name.trim()) {
+      toast({
+        description: "O nome do funcionário é obrigatório.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     try {
       const employeeData = {
-        name: formData.name,
-        email: formData.email || null,
-        phone: formData.phone || null,
-        position: formData.position || null,
-        specialties: formData.specialties ? formData.specialties.split(',').map(s => s.trim()) : [],
-        hire_date: formData.hire_date || null
+        name: formData.name.trim(),
+        email: formData.email.trim() || null,
+        phone: formData.phone.trim() || null,
+        position: formData.position.trim() || null,
+        specialties: formData.specialties ? formData.specialties.split(',').map(s => s.trim()).filter(s => s.length > 0) : []
       };
 
+      console.log('Dados do funcionário a serem salvos:', employeeData);
+
       if (editingEmployee) {
-        const { error } = await supabase
+        console.log('Atualizando funcionário:', editingEmployee.id);
+        const { data, error } = await supabase
           .from('employees')
           .update(employeeData)
-          .eq('id', editingEmployee.id);
+          .eq('id', editingEmployee.id)
+          .select();
         
-        if (error) throw error;
+        if (error) {
+          console.error('Erro ao atualizar funcionário:', error);
+          throw error;
+        }
         
+        console.log('Funcionário atualizado com sucesso:', data);
         toast({
           title: "Sucesso",
           description: "Funcionário atualizado com sucesso!",
         });
       } else {
-        const { error } = await supabase
+        console.log('Criando novo funcionário');
+        const { data, error } = await supabase
           .from('employees')
-          .insert([employeeData]);
+          .insert([employeeData])
+          .select();
         
-        if (error) throw error;
+        if (error) {
+          console.error('Erro ao criar funcionário:', error);
+          throw error;
+        }
         
+        console.log('Funcionário criado com sucesso:', data);
         toast({
           title: "Sucesso",
           description: "Funcionário cadastrado com sucesso!",
@@ -104,11 +126,21 @@ const Employees = () => {
       setEditingEmployee(null);
       setFormData({ name: "", email: "", phone: "", position: "", specialties: "", hire_date: "" });
       fetchEmployees();
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error saving employee:', error);
+      
+      let errorMessage = "Não foi possível salvar o funcionário.";
+      
+      if (error?.message) {
+        errorMessage += ` Detalhes: ${error.message}`;
+      }
+      
+      if (error?.details) {
+        errorMessage += ` (${error.details})`;
+      }
+      
       toast({
-        title: "Erro",
-        description: "Não foi possível salvar o funcionário.",
+        description: errorMessage,
         variant: "destructive",
       });
     }
@@ -122,7 +154,7 @@ const Employees = () => {
       phone: employee.phone || "",
       position: employee.position || "",
       specialties: employee.specialties.join(', '),
-      hire_date: employee.hire_date || ""
+      hire_date: ""
     });
     setIsDialogOpen(true);
   };
