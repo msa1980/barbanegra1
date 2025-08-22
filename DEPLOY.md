@@ -74,16 +74,71 @@ Os seguintes arquivos foram criados/modificados para o deploy:
 ## 🐛 Solução de Problemas
 
 ### Erro: Cannot find module @rollup/rollup-linux-x64-gnu
-Este erro é comum no ambiente Linux do Vercel devido a problemas com dependências opcionais do Rollup.
 
-**Soluções implementadas (versão robusta):**
-- Dependência `@rollup/rollup-linux-x64-gnu` instalada explicitamente como opcional
-- Arquivo `.npmrc` configurado com:
-  - `optional=true` e `include=optional`
-  - `target_platform=linux` e `target_arch=x64`
-  - `rollup_native=true`
-- Script `prebuild` adicionado ao `package.json` para garantir instalação de dependências opcionais
-- Package-lock.json regenerado com as configurações corretas
+Este erro ocorre quando o Rollup não consegue encontrar os bindings nativos para Linux no ambiente de build do Vercel.
+
+**Solução implementada:**
+
+1. **Instalação explícita da dependência nativa:**
+   ```bash
+   npm install @rollup/rollup-linux-x64-gnu --save-optional
+   ```
+
+2. **Configuração do .npmrc:**
+   ```
+   optional=true
+   legacy-peer-deps=true
+   engine-strict=false
+   prefer-offline=false
+   strict-ssl=true
+   registry=https://registry.npmjs.org/
+   include=optional
+   target_platform=linux
+   target_arch=x64
+   rollup_native=true
+   ```
+
+3. **Script prebuild no package.json:**
+   ```json
+   {
+     "scripts": {
+       "prebuild": "npm install --include=optional && npm install @rollup/rollup-linux-x64-gnu --save-optional"
+     }
+   }
+   ```
+
+4. **Regeneração do package-lock.json:**
+   - Remover o arquivo `package-lock.json` existente
+   - Executar `npm install` para gerar um novo com as dependências corretas
+
+### Erro: Failed to load native binding (SWC)
+
+Este erro ocorre quando o SWC (Speedy Web Compiler) não consegue carregar os bindings nativos para Linux no ambiente de build do Vercel.
+
+**Solução implementada:**
+
+1. **Instalação explícita da dependência nativa do SWC:**
+   ```bash
+   npm install @swc/core-linux-x64-gnu --save-optional
+   ```
+
+2. **Configuração adicional no .npmrc:**
+   ```
+   # Configurações específicas para SWC
+   swc_native=true
+   target_libc=glibc
+   ```
+
+3. **Atualização do script prebuild:**
+   ```json
+   {
+     "scripts": {
+       "prebuild": "npm install --include=optional && npm install @swc/core-linux-x64-gnu --save-optional"
+     }
+   }
+   ```
+
+Estas soluções garantem que tanto o Rollup quanto o SWC tenham acesso aos módulos nativos necessários para o ambiente Linux do Vercel.
 
 ### Build falha
 - Verifique se todas as dependências estão no `package.json`
