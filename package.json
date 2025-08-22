@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "prebuild": "npm install --include=optional && npm install @swc/core-linux-x64-gnu --save-optional",
+    "prebuild": "npm install @swc/core-linux-x64-gnu @rollup/rollup-linux-x64-gnu --save-optional --force",
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
