@@ -70,8 +70,8 @@ const Appointments = () => {
     service_ids: [] as string[],
     appointment_date: '',
     appointment_time: '',
-    status: 'agendado' as const,
-    payment_method: 'dinheiro' as const,
+    status: 'agendado' as 'agendado' | 'confirmado' | 'concluido' | 'cancelado' | 'em_andamento',
+    payment_method: 'dinheiro' as string,
     notes: ''
   });
   const [viewMode, setViewMode] = useState<'calendar' | 'list'>('list');

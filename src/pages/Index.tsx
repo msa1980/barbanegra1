@@ -203,20 +203,8 @@ const Index = () => {
 
   const fetchStockAlerts = async () => {
     try {
-      const { data, error } = await supabase
-        .from('products')
-        .select('*')
-        .eq('active', true);
-
-      if (error) {
-        console.error('Error fetching stock alerts:', error);
-        setStockAlerts([]);
-      } else {
-        const lowStockProducts = data?.filter(product => 
-          product.current_stock < product.min_stock
-        ) || [];
-        setStockAlerts(lowStockProducts);
-      }
+      // Remover busca de produtos (tabela não existe)
+      setStockAlerts([]);
     } catch (error) {
       console.error('Error fetching stock alerts:', error);
       setStockAlerts([]);

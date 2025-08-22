@@ -15,7 +15,7 @@ interface Service {
   name: string;
   description?: string;
   price: number;
-  duration: number;
+  duration_minutes: number;
   category?: string;
   created_at: string;
 }
