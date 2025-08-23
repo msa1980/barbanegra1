@@ -19,7 +19,7 @@ interface SalonConfig {
 
 export default function LandingPage() {
   const [salonConfig, setSalonConfig] = useState<SalonConfig>({
-    name: 'Salão Elegance',
+    name: 'Salão de Beleza',
     address: 'Rua das Flores, 123 - Centro',
     phone: '(11) 99999-9999',
     email: 'contato@salao.com',
@@ -43,7 +43,9 @@ export default function LandingPage() {
       const { data, error } = await supabase
         .from('salon_config')
         .select('*')
-        .single();
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
       if (error && error.code !== 'PGRST116') {
         console.error('Erro ao carregar configurações do salão:', error);
@@ -52,13 +54,21 @@ export default function LandingPage() {
 
       if (data) {
         setSalonConfig({
-          name: data.name || 'Salão Elegance',
+          name: data.name || 'Salão de Beleza',
           address: data.address || 'Rua das Flores, 123 - Centro',
           phone: data.phone || '(11) 99999-9999',
           email: data.email || 'contato@salao.com',
           logoUrl: data.logo_url || '',
-          welcomeImageUrl: data.welcome_image_url || '',
-          opening_hours: data.opening_hours || {
+          welcomeImageUrl: '',
+          opening_hours: data.opening_hours ? {
+            segunda: data.opening_hours.monday || { open: '08:00', close: '18:00', closed: false },
+            terca: data.opening_hours.tuesday || { open: '08:00', close: '18:00', closed: false },
+            quarta: data.opening_hours.wednesday || { open: '08:00', close: '18:00', closed: false },
+            quinta: data.opening_hours.thursday || { open: '08:00', close: '18:00', closed: false },
+            sexta: data.opening_hours.friday || { open: '08:00', close: '18:00', closed: false },
+            sabado: data.opening_hours.saturday || { open: '08:00', close: '16:00', closed: false },
+            domingo: data.opening_hours.sunday || { open: '08:00', close: '16:00', closed: true }
+          } : {
             segunda: { open: '08:00', close: '18:00', closed: false },
             terca: { open: '08:00', close: '18:00', closed: false },
             quarta: { open: '08:00', close: '18:00', closed: false },
@@ -160,7 +170,7 @@ export default function LandingPage() {
               </span>
               <br />
               <span className="bg-gradient-to-r from-purple-600 to-rose-600 bg-clip-text text-transparent">
-                Salão Elegance
+                {salonConfig.name}
               </span>
             </h1>
             <p className="text-xl text-gray-600 mb-8 max-w-3xl mx-auto">
@@ -199,7 +209,7 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto">
           <div className="text-center mb-12">
             <h2 className="text-3xl font-bold bg-gradient-to-r from-rose-600 to-purple-600 bg-clip-text text-transparent mb-4">
-              Por que escolher o Salão Elegance?
+              Por que escolher o {salonConfig.name}?
             </h2>
             <p className="text-gray-600 max-w-2xl mx-auto">
               Oferecemos uma experiência completa de beleza com tecnologia de ponta

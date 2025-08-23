@@ -20,7 +20,7 @@ export const SalonHeader = () => {
 
   const handleSignOut = async () => {
     await signOut();
-    navigate('/auth');
+    navigate('/');
   };
 
   const fetchSalonConfig = async () => {
@@ -28,7 +28,9 @@ export const SalonHeader = () => {
       const { data, error } = await supabase
         .from('salon_config')
         .select('name, logo_url')
-        .single();
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
       if (error && error.code !== 'PGRST116') {
         console.error('Erro ao carregar configurações do salão:', error);

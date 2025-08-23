@@ -44,7 +44,7 @@ const Sidebar: React.FC<SidebarProps> = ({ className = '', onItemClick }) => {
 
   const handleSignOut = async () => {
     await signOut();
-    navigate('/auth');
+    navigate('/');
   };
 
   return (

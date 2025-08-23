@@ -73,7 +73,7 @@ export const AuthErrorHandler: React.FC<AuthErrorHandlerProps> = ({ children }) 
         setAuthError('Sessão expirada. Redirecionando para login...');
         
         setTimeout(() => {
-          window.location.href = '/auth';
+          window.location.href = '/';
         }, 2000);
       } else {
         // Success - clear error
@@ -94,7 +94,7 @@ export const AuthErrorHandler: React.FC<AuthErrorHandlerProps> = ({ children }) 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
     setAuthError(null);
-    window.location.href = '/auth';
+    window.location.href = '/';
   };
 
   if (authError) {

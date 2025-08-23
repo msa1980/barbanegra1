@@ -168,9 +168,7 @@ const Settings = () => {
           name: salonConfig.name,
           address: salonConfig.address,
           phone: salonConfig.phone,
-          email: salonConfig.email,
-          logo_url: salonConfig.logoUrl,
-          welcome_image_url: salonConfig.welcomeImageUrl
+          email: salonConfig.email
         });
 
       if (error) throw error;
@@ -266,7 +264,9 @@ const Settings = () => {
       const { data, error } = await supabase
         .from('salon_config')
         .select('*')
-        .single();
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
       if (error && error.code !== 'PGRST116') {
         throw error;
@@ -279,7 +279,7 @@ const Settings = () => {
           phone: data.phone || '',
           email: data.email || '',
           logoUrl: data.logo_url || '',
-          welcomeImageUrl: data.welcome_image_url || '',
+          welcomeImageUrl: '',
           openingHours: data.opening_hours || {
             segunda: { open: '09:00', close: '18:00', closed: false },
             terca: { open: '09:00', close: '18:00', closed: false },

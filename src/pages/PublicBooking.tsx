@@ -125,7 +125,9 @@ const PublicBooking = () => {
       const { data, error } = await supabase
         .from('salon_config')
         .select('*')
-        .single();
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
       if (error && error.code !== 'PGRST116') {
         console.error('Erro ao carregar configurações do salão:', error);
@@ -138,7 +140,15 @@ const PublicBooking = () => {
           address: data.address || 'Rua das Flores, 123 - Centro',
           phone: data.phone || '(11) 99999-9999',
           email: data.email || 'contato@salao.com',
-          opening_hours: data.opening_hours || {
+          opening_hours: data.opening_hours ? {
+            segunda: data.opening_hours.monday || { open: '08:00', close: '18:00', closed: false },
+            terca: data.opening_hours.tuesday || { open: '08:00', close: '18:00', closed: false },
+            quarta: data.opening_hours.wednesday || { open: '08:00', close: '18:00', closed: false },
+            quinta: data.opening_hours.thursday || { open: '08:00', close: '18:00', closed: false },
+            sexta: data.opening_hours.friday || { open: '08:00', close: '18:00', closed: false },
+            sabado: data.opening_hours.saturday || { open: '08:00', close: '16:00', closed: false },
+            domingo: data.opening_hours.sunday || { open: '08:00', close: '16:00', closed: true }
+          } : {
             segunda: { open: '08:00', close: '18:00', closed: false },
             terca: { open: '08:00', close: '18:00', closed: false },
             quarta: { open: '08:00', close: '18:00', closed: false },
