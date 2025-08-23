@@ -10,6 +10,8 @@ interface SalonConfig {
   address: string;
   phone: string;
   email: string;
+  logoUrl?: string;
+  welcomeImageUrl?: string;
   opening_hours: {
     [key: string]: { open: string; close: string; closed: boolean };
   };
@@ -54,6 +56,8 @@ export default function LandingPage() {
           address: data.address || 'Rua das Flores, 123 - Centro',
           phone: data.phone || '(11) 99999-9999',
           email: data.email || 'contato@salao.com',
+          logoUrl: data.logo_url || '',
+          welcomeImageUrl: data.welcome_image_url || '',
           opening_hours: data.opening_hours || {
             segunda: { open: '08:00', close: '18:00', closed: false },
             terca: { open: '08:00', close: '18:00', closed: false },
@@ -78,10 +82,20 @@ export default function LandingPage() {
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center space-x-3">
               <div className="relative">
-                <div className="absolute inset-0 bg-gradient-to-r from-rose-400 to-pink-500 rounded-full blur-lg opacity-75"></div>
-                <div className="relative p-2 bg-gradient-to-r from-rose-500 to-pink-600 rounded-full shadow-lg">
-                  <Scissors className="h-6 w-6 text-white" />
-                </div>
+                {salonConfig.logoUrl ? (
+                  <img 
+                    src={salonConfig.logoUrl} 
+                    alt={`Logo ${salonConfig.name}`}
+                    className="h-10 w-10 object-cover rounded-full shadow-lg"
+                  />
+                ) : (
+                  <>
+                    <div className="absolute inset-0 bg-gradient-to-r from-rose-400 to-pink-500 rounded-full blur-lg opacity-75"></div>
+                    <div className="relative p-2 bg-gradient-to-r from-rose-500 to-pink-600 rounded-full shadow-lg">
+                      <Scissors className="h-6 w-6 text-white" />
+                    </div>
+                  </>
+                )}
               </div>
               <div>
                 <h1 className="text-xl font-bold bg-gradient-to-r from-rose-600 to-pink-600 bg-clip-text text-transparent">
@@ -120,11 +134,24 @@ export default function LandingPage() {
           <div className="mb-8">
             <div className="flex justify-center mb-6">
               <div className="relative">
-                <div className="absolute inset-0 bg-gradient-to-r from-rose-400 to-purple-500 rounded-full blur-2xl opacity-50 animate-pulse"></div>
-                <div className="relative p-6 bg-gradient-to-r from-rose-500 to-purple-600 rounded-full shadow-2xl">
-                  <Scissors className="h-12 w-12 text-white" />
-                  <Sparkles className="absolute -top-2 -right-2 h-6 w-6 text-yellow-300 animate-spin" style={{animationDuration: '3s'}} />
-                </div>
+                {salonConfig.welcomeImageUrl ? (
+                  <div className="relative">
+                    <img 
+                      src={salonConfig.welcomeImageUrl} 
+                      alt="Imagem de boas-vindas"
+                      className="h-24 w-24 object-cover rounded-full shadow-2xl"
+                    />
+                    <Sparkles className="absolute -top-2 -right-2 h-6 w-6 text-yellow-300 animate-spin" style={{animationDuration: '3s'}} />
+                  </div>
+                ) : (
+                  <>
+                    <div className="absolute inset-0 bg-gradient-to-r from-rose-400 to-purple-500 rounded-full blur-2xl opacity-50 animate-pulse"></div>
+                    <div className="relative p-6 bg-gradient-to-r from-rose-500 to-purple-600 rounded-full shadow-2xl">
+                      <Scissors className="h-12 w-12 text-white" />
+                      <Sparkles className="absolute -top-2 -right-2 h-6 w-6 text-yellow-300 animate-spin" style={{animationDuration: '3s'}} />
+                    </div>
+                  </>
+                )}
               </div>
             </div>
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold mb-6">
@@ -290,9 +317,17 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row justify-between items-center">
             <div className="flex items-center space-x-3 mb-4 md:mb-0">
-              <div className="p-2 bg-gradient-to-r from-rose-500 to-pink-600 rounded-full">
-                <Scissors className="h-5 w-5 text-white" />
-              </div>
+              {salonConfig.logoUrl ? (
+                <img 
+                  src={salonConfig.logoUrl} 
+                  alt={`Logo ${salonConfig.name}`}
+                  className="h-8 w-8 object-cover rounded-full shadow-lg"
+                />
+              ) : (
+                <div className="p-2 bg-gradient-to-r from-rose-500 to-pink-600 rounded-full">
+                  <Scissors className="h-5 w-5 text-white" />
+                </div>
+              )}
               <div>
                 <h3 className="font-bold bg-gradient-to-r from-rose-600 to-pink-600 bg-clip-text text-transparent">
                   {salonConfig.name}

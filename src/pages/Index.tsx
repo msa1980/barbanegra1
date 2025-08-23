@@ -54,84 +54,137 @@ const Index = () => {
   const [servicesLoading, setServicesLoading] = useState(true);
   const { toast } = useToast();
 
-  const maxRevenue = weeklyRevenue.length > 0 ? Math.max(...weeklyRevenue.map(d => d.value)) : 0;
-
-  const currentDate = getNowBR().toLocaleDateString('pt-BR', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    timeZone: 'America/Sao_Paulo'
-  });
-
-  useEffect(() => {
-    fetchTodayAppointments();
-    fetchStockAlerts();
-    fetchTodayRevenue();
-    fetchWeeklyRevenue();
-    fetchNewClients();
-    fetchTotalClients();
-    fetchServicesDistribution();
-  }, []);
-
   const fetchTodayAppointments = async () => {
     try {
-      const today = new Date();
-      const startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-      const endOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+      const today = getNowBR().toISOString().split('T')[0];
       
       const { data, error } = await supabase
         .from('appointments')
         .select(`
-          *,
-          customers(name, phone),
+          id,
+          appointment_date,
+          status,
+          customers(name),
           employees(name),
-          services(name, price, duration_minutes)
+          appointment_services(
+            services(name)
+          )
         `)
-        .gte('appointment_date', startOfDay.toISOString())
-        .lt('appointment_date', endOfDay.toISOString())
+        .eq('appointment_date', today)
         .order('appointment_date', { ascending: true });
 
       if (error) throw error;
-      
-      console.log('Agendamentos encontrados para hoje:', data?.length || 0);
-      console.log('Data de hoje (startOfDay):', startOfDay.toISOString());
-      console.log('Data de hoje (endOfDay):', endOfDay.toISOString());
-      if (data && data.length > 0) {
-        console.log('Primeiro agendamento:', data[0]);
-      }
-      
-      const formattedAppointments = data?.map(apt => ({
-        id: apt.id,
-        client_name: apt.customers?.name || 'Cliente não encontrado',
-        service_name: apt.services?.name || 'Serviço não encontrado',
-        appointment_date: apt.appointment_date,
-        status: apt.status,
-        employee_name: apt.employees?.name
+
+      const appointments = data?.map(appointment => ({
+        ...appointment,
+        client_name: appointment.customers?.name || 'Cliente não especificado',
+        employee_name: appointment.employees?.name || 'Funcionário não especificado',
+        service_name: appointment.appointment_services?.[0]?.services?.name || 'Serviço não especificado'
       })) || [];
-      
-      setTodayAppointments(formattedAppointments);
-      setAppointmentsCount(formattedAppointments.length);
+
+      setTodayAppointments(appointments);
+      setAppointmentsCount(appointments.length);
     } catch (error) {
       console.error('Error fetching appointments:', error);
-      setTodayAppointments([]);
-      setAppointmentsCount(0);
+      toast({
+        title: "Erro",
+        description: "Erro ao carregar agendamentos de hoje",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchTodayRevenue = async () => {
+    try {
+      const today = getNowBR().toISOString().split('T')[0];
+      
+      const { data, error } = await supabase
+        .from('appointments')
+        .select(`
+          appointment_services(
+            services(price)
+          )
+        `)
+        .eq('appointment_date', today)
+        .eq('status', 'concluido');
+
+      if (error) throw error;
+
+      let total = 0;
+      data?.forEach(appointment => {
+        appointment.appointment_services?.forEach(appointmentService => {
+          total += appointmentService.services?.price || 0;
+        });
+      });
+
+      setTodayRevenue(total);
+    } catch (error) {
+      console.error('Error fetching today revenue:', error);
+      setTodayRevenue(0);
+    }
+  };
+
+  const fetchWeeklyRevenue = async () => {
+    try {
+      const today = getNowBR();
+      const startOfWeek = new Date(today);
+      startOfWeek.setDate(today.getDate() - today.getDay());
+      
+      const weekData = [];
+      const dayNames = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+      
+      for (let i = 0; i < 7; i++) {
+        const currentDay = new Date(startOfWeek);
+        currentDay.setDate(startOfWeek.getDate() + i);
+        const dayStr = currentDay.toISOString().split('T')[0];
+        
+        const { data, error } = await supabase
+          .from('appointments')
+          .select(`
+            appointment_services(
+              services(price)
+            )
+          `)
+          .eq('appointment_date', dayStr)
+          .eq('status', 'concluido');
+
+        if (error) throw error;
+
+        let dayTotal = 0;
+        data?.forEach(appointment => {
+          appointment.appointment_services?.forEach(appointmentService => {
+            dayTotal += appointmentService.services?.price || 0;
+          });
+        });
+
+        weekData.push({
+          day: dayNames[i],
+          value: dayTotal,
+          label: `${dayNames[i]}: R$ ${dayTotal.toFixed(2)}`
+        });
+      }
+      
+      setWeeklyRevenue(weekData);
+    } catch (error) {
+      console.error('Error fetching weekly revenue:', error);
+      setWeeklyRevenue([]);
+    } finally {
+      setRevenueLoading(false);
     }
   };
 
   const fetchNewClients = async () => {
     try {
       const today = getNowBR();
-      const weekStart = new Date(today);
-      weekStart.setDate(today.getDate() - today.getDay());
-      weekStart.setHours(0, 0, 0, 0);
+      const thirtyDaysAgo = new Date(today);
+      thirtyDaysAgo.setDate(today.getDate() - 30);
       
       const { data, error } = await supabase
         .from('customers')
-        .select('id, created_at')
-        .gte('created_at', weekStart.toISOString());
+        .select('id')
+        .gte('created_at', thirtyDaysAgo.toISOString());
 
       if (error) throw error;
       
@@ -166,19 +219,28 @@ const Index = () => {
       const { data, error } = await supabase
         .from('appointments')
         .select(`
-          services(name)
+          appointment_services(
+            services(name)
+          )
         `)
         .eq('status', 'concluido');
 
       if (error) throw error;
 
       const serviceCounts: { [key: string]: number } = {};
-      data?.forEach(appointment => {
-        const serviceName = appointment.services?.name;
-        if (serviceName) {
-          serviceCounts[serviceName] = (serviceCounts[serviceName] || 0) + 1;
-        }
-      });
+      
+      if (data) {
+        data.forEach(appointment => {
+          if (appointment.appointment_services) {
+            appointment.appointment_services.forEach(appointmentService => {
+              const serviceName = appointmentService.services?.name;
+              if (serviceName) {
+                serviceCounts[serviceName] = (serviceCounts[serviceName] || 0) + 1;
+              }
+            });
+          }
+        });
+      }
 
       const total = Object.values(serviceCounts).reduce((sum, count) => sum + count, 0);
       const colors = ['#8B5CF6', '#06B6D4', '#10B981', '#F59E0B', '#EF4444', '#F97316'];
@@ -205,18 +267,15 @@ const Index = () => {
     try {
       const { data, error } = await supabase
         .from('products')
-        .select('id, name, current_stock, min_stock, unit')
-        .order('current_stock', { ascending: true });
+        .select('*')
+        .filter('stock_quantity', 'lt', 'min_stock_level');
 
-      if (error) {
-        console.log('Products table not found or error:', error.message);
-        setStockAlerts([]);
-        return;
-      }
-
-      const lowStockProducts = (data || []).filter(product => 
-        product.current_stock <= product.min_stock
-      );
+      if (error) throw error;
+      
+      // Filtrar produtos onde stock_quantity < min_stock_level
+      const lowStockProducts = data?.filter(product => 
+        product.stock_quantity < product.min_stock_level
+      ) || [];
       
       setStockAlerts(lowStockProducts);
     } catch (error) {
@@ -227,243 +286,115 @@ const Index = () => {
     }
   };
 
-  const fetchTodayRevenue = async () => {
-    try {
-      const today = new Date();
-      const startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-      const endOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
-      
-      const { data, error } = await supabase
-        .from('appointments')
-        .select(`
-          *,
-          customers(name, phone),
-          employees(name),
-          services(name, price, duration_minutes)
-        `)
-        .gte('appointment_date', startOfDay.toISOString())
-        .lt('appointment_date', endOfDay.toISOString())
-        .eq('status', 'concluido')
-        .order('appointment_date', { ascending: true });
+  useEffect(() => {
+    fetchTodayAppointments();
+    fetchTodayRevenue();
+    fetchWeeklyRevenue();
+    fetchNewClients();
+    fetchTotalClients();
+    fetchServicesDistribution();
+    fetchStockAlerts();
+  }, []);
 
-      if (error) throw error;
-
-      console.log('Agendamentos concluídos encontrados para hoje:', data?.length || 0);
-      if (data && data.length > 0) {
-        console.log('Primeiro agendamento concluído:', data[0]);
-        console.log('Preços dos serviços:', data.map(apt => apt.services?.price));
-      }
-
-      const totalRevenue = data?.reduce((total, appointment) => {
-        return total + (appointment.services?.price || 0);
-      }, 0) || 0;
-
-      setTodayRevenue(totalRevenue);
-    } catch (error) {
-      console.error('Error fetching today revenue:', error);
-      setTodayRevenue(0);
-    }
-  };
-
-  const fetchWeeklyRevenue = async () => {
-    try {
-      const today = getNowBR();
-      const weekStart = new Date(today);
-      weekStart.setDate(today.getDate() - today.getDay());
-      
-      const weeklyData = [];
-      const dayNames = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-      const dayLabels = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-
-      for (let i = 0; i < 7; i++) {
-        const currentDay = new Date(weekStart);
-        currentDay.setDate(weekStart.getDate() + i);
-        const dayStr = currentDay.toISOString().split('T')[0];
-
-        const { data, error } = await supabase
-          .from('appointments')
-          .select(`
-            id,
-            service_id,
-            services!inner(price)
-          `)
-          .gte('appointment_date', dayStr + 'T00:00:00')
-          .lt('appointment_date', dayStr + 'T23:59:59')
-          .eq('status', 'concluido');
-
-        if (error) throw error;
-
-        const dayRevenue = data?.reduce((total, appointment) => {
-          return total + (appointment.services?.price || 0);
-        }, 0) || 0;
-
-        weeklyData.push({
-          day: dayNames[i],
-          value: dayRevenue,
-          label: dayLabels[i]
-        });
-      }
-
-      setWeeklyRevenue(weeklyData);
-    } catch (error) {
-      console.error('Error fetching weekly revenue:', error);
-      setWeeklyRevenue([
-        { day: 'Dom', value: 0, label: 'Domingo' },
-        { day: 'Seg', value: 0, label: 'Segunda' },
-        { day: 'Ter', value: 0, label: 'Terça' },
-        { day: 'Qua', value: 0, label: 'Quarta' },
-        { day: 'Qui', value: 0, label: 'Quinta' },
-        { day: 'Sex', value: 0, label: 'Sexta' },
-        { day: 'Sáb', value: 0, label: 'Sábado' }
-      ]);
-    } finally {
-      setRevenueLoading(false);
-    }
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'confirmed':
-        return <Badge className="bg-green-100 text-green-800 border-green-200">Confirmado</Badge>;
-      case 'pending':
-        return <Badge className="bg-yellow-100 text-yellow-800 border-yellow-200">Pendente</Badge>;
-      case 'completed':
-        return <Badge className="bg-blue-100 text-blue-800 border-blue-200">Concluído</Badge>;
-      case 'cancelled':
-        return <Badge className="bg-red-100 text-red-800 border-red-200">Cancelado</Badge>;
-      default:
-        return <Badge variant="secondary">{status}</Badge>;
-    }
-  };
-
-  const getStockLevel = (current: number, min: number) => {
-    const percentage = (current / min) * 100;
-    if (percentage <= 30) return { level: 'CRÍTICO', color: 'bg-red-500' };
-    if (percentage <= 50) return { level: 'BAIXO', color: 'bg-orange-500' };
-    return { level: 'OK', color: 'bg-green-500' };
-  };
+  const maxWeeklyValue = Math.max(...weeklyRevenue.map(item => item.value));
 
   return (
     <DashboardLayout>
-      <div className="mb-6 sm:mb-8">
-        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">Dashboard</h1>
-        <p className="text-sm sm:text-base text-gray-600 capitalize">{currentDate}</p>
-      </div>
+      <div className="space-y-6">
+        {/* Cards de estatísticas principais */}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Agendamentos Hoje</CardTitle>
+              <Calendar className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{loading ? "..." : appointmentsCount}</div>
+              <p className="text-xs text-muted-foreground">
+                {appointmentsCount > 0 ? "agendamentos para hoje" : "Nenhum agendamento hoje"}
+              </p>
+            </CardContent>
+          </Card>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-6 sm:mb-8">
-        <Card className="bg-white border-0 shadow-sm">
-          <CardContent className="p-4 sm:p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600 mb-1">Agendamentos Hoje</p>
-                <p className="text-2xl sm:text-3xl font-bold text-gray-900">{appointmentsCount}</p>
-                <p className="text-sm text-gray-500 mt-1">{appointmentsCount} hoje</p>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Receita Hoje</CardTitle>
+              <DollarSign className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                {revenueLoading ? "..." : `R$ ${todayRevenue.toFixed(2)}`}
               </div>
-              <div className="w-10 h-10 sm:w-12 sm:h-12 bg-purple-100 rounded-lg flex items-center justify-center">
-                <Calendar className="h-5 w-5 sm:h-6 sm:w-6 text-purple-600" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+              <p className="text-xs text-muted-foreground">
+                Receita de serviços concluídos
+              </p>
+            </CardContent>
+          </Card>
 
-        <Card className="bg-white border-0 shadow-sm">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600 mb-1">Faturamento Hoje</p>
-                <p className="text-2xl sm:text-3xl font-bold text-gray-900">
-                  {revenueLoading ? 'Carregando...' : `R$ ${todayRevenue.toFixed(2).replace('.', ',')}`}
-                </p>
-                <div className="flex items-center mt-1">
-                  <ArrowUp className="h-4 w-4 text-green-500 mr-1" />
-                  <p className="text-sm text-green-500">Baseado em agendamentos concluídos</p>
-                </div>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Novos Clientes</CardTitle>
+              <User className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                {clientsLoading ? "..." : newClientsCount}
               </div>
-              <div className="w-10 h-10 sm:w-12 sm:h-12 bg-green-100 rounded-lg flex items-center justify-center">
-                <DollarSign className="h-5 w-5 sm:h-6 sm:w-6 text-green-600" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+              <p className="text-xs text-muted-foreground">
+                Últimos 30 dias
+              </p>
+            </CardContent>
+          </Card>
 
-        <Card className="bg-white border-0 shadow-sm">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600 mb-1">Novos Clientes</p>
-                <p className="text-2xl sm:text-3xl font-bold text-gray-900">
-                  {clientsLoading ? 'Carregando...' : newClientsCount}
-                </p>
-                <p className="text-sm text-gray-500 mt-1">{newClientsCount} esta semana</p>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total de Clientes</CardTitle>
+              <Users className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                {totalClientsLoading ? "..." : totalClientsCount}
               </div>
-              <div className="w-10 h-10 sm:w-12 sm:h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                <Users className="h-5 w-5 sm:h-6 sm:w-6 text-blue-600" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+              <p className="text-xs text-muted-foreground">
+                Clientes cadastrados
+              </p>
+            </CardContent>
+          </Card>
+        </div>
 
-        <Card className="bg-white border-0 shadow-sm">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600 mb-1">Total de Clientes</p>
-                <p className="text-3xl font-bold text-gray-900">
-                  {totalClientsLoading ? 'Carregando...' : totalClientsCount}
-                </p>
-                <p className="text-sm text-gray-500 mt-1">
-                  {totalClientsLoading ? 'Carregando...' : `${totalClientsCount} cadastrados`}
-                </p>
-              </div>
-              <div className="w-10 h-10 sm:w-12 sm:h-12 bg-orange-100 rounded-lg flex items-center justify-center">
-                <User className="h-5 w-5 sm:h-6 sm:w-6 text-orange-600" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-8">
-        <div className="lg:col-span-2 space-y-4 sm:space-y-6">
-          <Card className="bg-white border-0 shadow-sm">
-            <CardHeader className="pb-3 sm:pb-4">
-              <CardTitle className="text-base sm:text-lg font-semibold text-gray-900 flex items-center">
-                <Calendar className="h-4 w-4 sm:h-5 sm:w-5 mr-2 text-purple-600" />
-                Agendamentos Hoje
+        {/* Gráficos e informações adicionais */}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
+          <Card className="col-span-4">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <TrendingUp className="h-5 w-5" />
+                Receita Semanal
               </CardTitle>
             </CardHeader>
             <CardContent>
-              {loading ? (
-                <div className="text-center py-8 text-gray-500">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600 mx-auto mb-4"></div>
-                  <p>Carregando agendamentos...</p>
-                </div>
-              ) : todayAppointments.length === 0 ? (
-                <div className="text-center py-6 sm:py-8 text-gray-500">
-                  <Calendar className="h-10 w-10 sm:h-12 sm:w-12 mx-auto mb-3 sm:mb-4 text-gray-300" />
-                  <p className="text-sm sm:text-base">Nenhum agendamento para hoje</p>
+              {revenueLoading ? (
+                <div className="flex items-center justify-center h-32">
+                  <div className="text-muted-foreground">Carregando...</div>
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {todayAppointments.map((appointment) => (
-                    <div key={appointment.id} className="flex items-center justify-between p-3 sm:p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between mb-2">
-                          <h4 className="font-medium text-gray-900 text-sm sm:text-base truncate pr-2">{appointment.client_name}</h4>
-                          <div className="flex-shrink-0">{getStatusBadge(appointment.status)}</div>
+                  {weeklyRevenue.map((item, index) => (
+                    <div key={index} className="flex items-center space-x-3">
+                      <div className="w-12 text-sm font-medium text-muted-foreground">
+                        {item.day}
+                      </div>
+                      <div className="flex-1">
+                        <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+                          <div 
+                            className="h-full bg-blue-500 transition-all duration-300"
+                            style={{ 
+                              width: maxWeeklyValue > 0 ? `${(item.value / maxWeeklyValue) * 100}%` : '0%' 
+                            }}
+                          />
                         </div>
-                        <p className="text-xs sm:text-sm text-gray-600 mb-1 truncate">{appointment.service_name}</p>
-                        <div className="flex items-center text-xs sm:text-sm text-gray-500 flex-wrap">
-                          <Clock className="h-3 w-3 sm:h-4 sm:w-4 mr-1 flex-shrink-0" />
-                          <span className="mr-2">{formatTimeOnlyBR(appointment.appointment_date)}</span>
-                          {appointment.employee_name && (
-                            <>
-                              <span className="mx-1 sm:mx-2 hidden sm:inline">•</span>
-                              <User className="h-3 w-3 sm:h-4 sm:w-4 mr-1 flex-shrink-0" />
-                              <span className="truncate">{appointment.employee_name}</span>
-                            </>
-                          )}
-                        </div>
+                      </div>
+                      <div className="w-20 text-sm font-medium text-right">
+                        R$ {item.value.toFixed(2)}
                       </div>
                     </div>
                   ))}
@@ -472,124 +403,135 @@ const Index = () => {
             </CardContent>
           </Card>
 
-          <Card className="bg-white border-0 shadow-sm">
-            <CardHeader className="pb-3 sm:pb-4">
-              <CardTitle className="text-base sm:text-lg font-semibold text-gray-900 flex items-center">
-                <BarChart3 className="h-4 w-4 sm:h-5 sm:w-5 mr-2 text-green-600" />
-                Receita Semanal
+          <Card className="col-span-3">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <BarChart3 className="h-5 w-5" />
+                Distribuição de Serviços
               </CardTitle>
             </CardHeader>
             <CardContent>
-              {revenueLoading ? (
-                <div className="flex items-center justify-center h-48 sm:h-64">
-                  <div className="text-center">
-                    <div className="animate-spin rounded-full h-6 w-6 sm:h-8 sm:w-8 border-b-2 border-green-600 mx-auto mb-3 sm:mb-4"></div>
-                    <p className="text-sm sm:text-base text-gray-500">Carregando dados da receita...</p>
-                  </div>
+              {servicesLoading ? (
+                <div className="flex items-center justify-center h-32">
+                  <div className="text-muted-foreground">Carregando...</div>
+                </div>
+              ) : servicesDistribution.length === 0 ? (
+                <div className="flex items-center justify-center h-32">
+                  <div className="text-muted-foreground">Nenhum dado disponível</div>
                 </div>
               ) : (
-                <div className="h-48 sm:h-64 p-2 sm:p-4">
-                  <div className="flex items-end justify-between h-full space-x-2">
-                    {weeklyRevenue.map((data, index) => {
-                      const height = maxRevenue > 0 ? (data.value / maxRevenue) * 100 : 0;
-                      return (
-                        <div key={data.day} className="flex flex-col items-center flex-1">
-                          <div className="w-full flex flex-col items-center mb-2">
-                            <div className="text-xs text-gray-600 mb-1">
-                              R$ {data.value.toFixed(2).replace('.', ',')}
-                            </div>
-                            <div 
-                              className="w-full bg-gradient-to-t from-green-500 to-green-400 rounded-t-sm transition-all duration-500 hover:from-green-600 hover:to-green-500"
-                              style={{ height: `${height}%`, minHeight: '20px' }}
-                            ></div>
-                          </div>
-                          <div className="text-xs font-medium text-gray-700">{data.day}</div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                <div className="space-y-3">
+                  {servicesDistribution.map((service, index) => (
+                    <div key={index} className="flex items-center space-x-3">
+                      <div 
+                        className="w-3 h-3 rounded-full"
+                        style={{ backgroundColor: service.color }}
+                      />
+                      <div className="flex-1 text-sm text-gray-600 truncate">
+                        {service.name}
+                      </div>
+                      <span className="text-sm font-medium text-gray-900 ml-2">{service.value}%</span>
+                    </div>
+                  ))}
                 </div>
               )}
             </CardContent>
           </Card>
         </div>
 
-        <div className="space-y-4 sm:space-y-6">
-          <Card className="bg-white border-0 shadow-sm">
-            <CardHeader className="pb-3 sm:pb-4">
-              <CardTitle className="text-base sm:text-lg font-semibold text-gray-900 flex items-center">
-                <AlertTriangle className="h-4 w-4 sm:h-5 sm:w-5 mr-2 text-red-600" />
-                Alertas de Estoque
+        {/* Agendamentos de hoje e alertas de estoque */}
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Clock className="h-5 w-5" />
+                Agendamentos de Hoje
               </CardTitle>
             </CardHeader>
             <CardContent>
-              {stockLoading ? (
-                <div className="text-center py-6 text-gray-500">
-                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-red-600 mx-auto mb-3"></div>
-                  <p className="text-sm">Carregando alertas...</p>
+              {loading ? (
+                <div className="space-y-2">
+                  <div className="h-4 bg-gray-200 rounded animate-pulse" />
+                  <div className="h-4 bg-gray-200 rounded animate-pulse" />
+                  <div className="h-4 bg-gray-200 rounded animate-pulse" />
                 </div>
-              ) : stockAlerts.length === 0 ? (
-                <div className="text-center py-6 text-gray-500">
-                  <Package className="h-8 w-8 mx-auto mb-3 text-gray-300" />
-                  <p className="text-sm">Nenhum alerta de estoque</p>
-                </div>
+              ) : todayAppointments.length === 0 ? (
+                <p className="text-muted-foreground">Nenhum agendamento para hoje</p>
               ) : (
                 <div className="space-y-3">
-                  {stockAlerts.map((product) => {
-                    const stockInfo = getStockLevel(product.current_stock, product.min_stock);
-                    return (
-                      <div key={product.id} className="flex items-center justify-between p-3 bg-red-50 rounded-lg border border-red-100">
-                        <div className="flex-1 min-w-0">
-                          <h4 className="font-medium text-gray-900 text-sm truncate">{product.name}</h4>
-                          <p className="text-xs text-gray-600 mt-1">
-                            Estoque: {product.current_stock} {product.unit}
-                          </p>
-                        </div>
-                        <div className="flex-shrink-0 ml-3">
-                          <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium text-white ${stockInfo.color}`}>
-                            {stockInfo.level}
-                          </span>
-                        </div>
+                  {todayAppointments.slice(0, 5).map((appointment) => (
+                    <div key={appointment.id} className="flex items-center justify-between p-2 rounded-lg border">
+                      <div>
+                        <p className="font-medium">{appointment.client_name}</p>
+                        <p className="text-sm text-muted-foreground">{appointment.service_name}</p>
+                        {appointment.employee_name && (
+                          <p className="text-xs text-muted-foreground">com {appointment.employee_name}</p>
+                        )}
                       </div>
-                    );
-                  })}
+                      <div className="text-right">
+                        <p className="text-sm font-medium">
+                          {formatTimeOnlyBR(appointment.appointment_date)}
+                        </p>
+                        <Badge 
+                          variant={appointment.status === 'confirmado' ? 'default' : 
+                                 appointment.status === 'concluido' ? 'secondary' : 'outline'}
+                        >
+                          {appointment.status}
+                        </Badge>
+                      </div>
+                    </div>
+                  ))}
+                  {todayAppointments.length > 5 && (
+                    <p className="text-sm text-muted-foreground text-center">
+                      +{todayAppointments.length - 5} agendamentos
+                    </p>
+                  )}
                 </div>
               )}
             </CardContent>
           </Card>
 
-          <Card className="bg-white border-0 shadow-sm">
-            <CardHeader className="pb-3 sm:pb-4">
-              <CardTitle className="text-base sm:text-lg font-semibold text-gray-900 flex items-center">
-                <TrendingUp className="h-4 w-4 sm:h-5 sm:w-5 mr-2 text-blue-600" />
-                Distribuição de Serviços
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5 text-orange-500" />
+                Alertas de Estoque
               </CardTitle>
             </CardHeader>
             <CardContent>
-              {servicesLoading ? (
-                <div className="text-center py-6 text-gray-500">
-                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mx-auto mb-3"></div>
-                  <p className="text-sm">Carregando dados...</p>
+              {stockLoading ? (
+                <div className="space-y-2">
+                  <div className="h-4 bg-gray-200 rounded animate-pulse" />
+                  <div className="h-4 bg-gray-200 rounded animate-pulse" />
+                  <div className="h-4 bg-gray-200 rounded animate-pulse" />
                 </div>
-              ) : servicesDistribution.length === 0 ? (
-                <div className="text-center py-6 text-gray-500">
-                  <BarChart3 className="h-8 w-8 mx-auto mb-3 text-gray-300" />
-                  <p className="text-sm">Nenhum dado de serviços disponível</p>
-                </div>
+              ) : stockAlerts.length === 0 ? (
+                <p className="text-muted-foreground">Nenhum alerta de estoque</p>
               ) : (
                 <div className="space-y-3">
-                  {servicesDistribution.map((service, index) => (
-                    <div key={index} className="flex items-center justify-between">
-                      <div className="flex items-center flex-1 min-w-0">
-                        <div 
-                          className="w-3 h-3 rounded-full mr-3 flex-shrink-0" 
-                          style={{ backgroundColor: service.color }}
-                        ></div>
-                        <span className="text-sm text-gray-700 truncate">{service.name}</span>
+                  {stockAlerts.slice(0, 5).map((product) => (
+                    <div key={product.id} className="flex items-center justify-between p-2 rounded-lg border border-orange-200 bg-orange-50">
+                      <div>
+                        <p className="font-medium">{product.name}</p>
+                        <p className="text-sm text-muted-foreground">
+                          Estoque atual: {product.current_stock} {product.unit}
+                        </p>
                       </div>
-                      <span className="text-sm font-medium text-gray-900 ml-2">{service.value}%</span>
+                      <div className="text-right">
+                        <Badge variant="outline" className="border-orange-500 text-orange-700">
+                          Baixo
+                        </Badge>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Mín: {product.min_stock} {product.unit}
+                        </p>
+                      </div>
                     </div>
                   ))}
+                  {stockAlerts.length > 5 && (
+                    <p className="text-sm text-muted-foreground text-center">
+                      +{stockAlerts.length - 5} produtos em baixo estoque
+                    </p>
+                  )}
                 </div>
               )}
             </CardContent>

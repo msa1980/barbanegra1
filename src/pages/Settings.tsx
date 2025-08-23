@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Trash2, Edit, Plus, Clock, Users, DollarSign, Package, User, Mail, Phone, Briefcase } from "lucide-react";
+import { Trash2, Edit, Plus, Clock, Users, DollarSign, Package, User, Mail, Phone, Briefcase, Upload, Image } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -12,6 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { uploadImage, validateImageFile, createPreviewUrl, revokePreviewUrl } from '@/lib/imageUpload';
 import DashboardLayout from "@/components/DashboardLayout";
 import { formatDateOnlyBR } from "@/lib/dateUtils";
 
@@ -45,6 +46,8 @@ interface SalonConfig {
   address: string;
   phone: string;
   email: string;
+  logoUrl: string;
+  welcomeImageUrl: string;
   openingHours: {
     [key: string]: { open: string; close: string; closed: boolean };
   };
@@ -85,6 +88,8 @@ const Settings = () => {
     address: '',
     phone: '',
     email: '',
+    logoUrl: '',
+    welcomeImageUrl: '',
     openingHours: {
       segunda: { open: '09:00', close: '18:00', closed: false },
       terca: { open: '09:00', close: '18:00', closed: false },
@@ -124,6 +129,14 @@ const Settings = () => {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [isEmployeeDialogOpen, setIsEmployeeDialogOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
+  
+  // Estados para upload de imagens
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [welcomeImageFile, setWelcomeImageFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string>('');
+  const [welcomeImagePreview, setWelcomeImagePreview] = useState<string>('');
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingWelcomeImage, setUploadingWelcomeImage] = useState(false);
   const [employeeFormData, setEmployeeFormData] = useState({
     name: "",
     email: "",
@@ -159,7 +172,9 @@ const Settings = () => {
           name: salonConfig.name,
           address: salonConfig.address,
           phone: salonConfig.phone,
-          email: salonConfig.email
+          email: salonConfig.email,
+          logo_url: salonConfig.logoUrl,
+          welcome_image_url: salonConfig.welcomeImageUrl
         });
 
       if (error) throw error;
@@ -267,6 +282,8 @@ const Settings = () => {
           address: data.address || '',
           phone: data.phone || '',
           email: data.email || '',
+          logoUrl: data.logo_url || '',
+          welcomeImageUrl: data.welcome_image_url || '',
           openingHours: data.opening_hours || {
             segunda: { open: '09:00', close: '18:00', closed: false },
             terca: { open: '09:00', close: '18:00', closed: false },
@@ -286,6 +303,119 @@ const Settings = () => {
       }
     } catch (error) {
       console.error('Erro ao carregar configurações do salão:', error);
+    }
+  };
+
+  // Funções para upload de imagens
+  const handleLogoFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const validation = validateImageFile(file);
+    if (!validation.valid) {
+      toast({
+        title: "Erro",
+        description: validation.error,
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setLogoFile(file);
+    const previewUrl = createPreviewUrl(file);
+    setLogoPreview(previewUrl);
+  };
+
+  const handleWelcomeImageFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const validation = validateImageFile(file);
+    if (!validation.valid) {
+      toast({
+        title: "Erro",
+        description: validation.error,
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setWelcomeImageFile(file);
+    const previewUrl = createPreviewUrl(file);
+    setWelcomeImagePreview(previewUrl);
+  };
+
+  const handleLogoUpload = async () => {
+    if (!logoFile) return;
+
+    setUploadingLogo(true);
+    try {
+      const result = await uploadImage(logoFile, 'logos');
+      
+      if (result.success && result.url) {
+        setSalonConfig(prev => ({ ...prev, logoUrl: result.url! }));
+        setLogoFile(null);
+        if (logoPreview) {
+          revokePreviewUrl(logoPreview);
+          setLogoPreview('');
+        }
+        toast({
+          title: "Sucesso",
+          description: "Logo enviado com sucesso!"
+        });
+      } else {
+        toast({
+          title: "Erro",
+          description: result.error || "Erro ao enviar logo",
+          variant: "destructive"
+        });
+      }
+    } catch (error) {
+      console.error('Erro no upload do logo:', error);
+      toast({
+        title: "Erro",
+        description: "Erro inesperado ao enviar logo",
+        variant: "destructive"
+      });
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
+  const handleWelcomeImageUpload = async () => {
+    if (!welcomeImageFile) return;
+
+    setUploadingWelcomeImage(true);
+    try {
+      const result = await uploadImage(welcomeImageFile, 'welcome-images');
+      
+      if (result.success && result.url) {
+        setSalonConfig(prev => ({ ...prev, welcomeImageUrl: result.url! }));
+        setWelcomeImageFile(null);
+        if (welcomeImagePreview) {
+          revokePreviewUrl(welcomeImagePreview);
+          setWelcomeImagePreview('');
+        }
+        toast({
+          title: "Sucesso",
+          description: "Imagem de boas-vindas enviada com sucesso!"
+        });
+      } else {
+        toast({
+          title: "Erro",
+          description: result.error || "Erro ao enviar imagem",
+          variant: "destructive"
+        });
+      }
+    } catch (error) {
+      console.error('Erro no upload da imagem de boas-vindas:', error);
+      toast({
+        title: "Erro",
+        description: "Erro inesperado ao enviar imagem",
+        variant: "destructive"
+      });
+    } finally {
+      setUploadingWelcomeImage(false);
     }
   };
 
@@ -718,6 +848,171 @@ const Settings = () => {
                     rows={3}
                   />
                 </div>
+                
+                {/* Seção de Imagens */}
+                <div className="space-y-4 pt-4 border-t border-gray-200">
+                  <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                    <Image className="h-5 w-5" />
+                    Imagens do Salão
+                  </h3>
+                  
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+                    <div className="space-y-4">
+                      <div>
+                        <Label htmlFor="salon-logo">Logo do Salão</Label>
+                        <p className="text-xs text-gray-500 mb-2">Imagem exibida ao lado do nome do salão</p>
+                        
+                        {/* Upload de arquivo */}
+                        <div className="space-y-2">
+                          <input
+                            type="file"
+                            id="logo-file"
+                            accept="image/*"
+                            onChange={handleLogoFileSelect}
+                            className="hidden"
+                          />
+                          <div className="flex gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => document.getElementById('logo-file')?.click()}
+                              className="flex items-center gap-2"
+                            >
+                              <Upload className="h-4 w-4" />
+                              Selecionar Arquivo
+                            </Button>
+                            {logoFile && (
+                              <Button
+                                type="button"
+                                onClick={handleLogoUpload}
+                                disabled={uploadingLogo}
+                                className="flex items-center gap-2"
+                              >
+                                {uploadingLogo ? 'Enviando...' : 'Enviar'}
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                        
+                        {/* Preview da imagem selecionada */}
+                        {logoPreview && (
+                          <div className="mt-2">
+                            <p className="text-xs text-gray-500 mb-1">Preview:</p>
+                            <img 
+                              src={logoPreview} 
+                              alt="Preview do Logo" 
+                              className="w-16 h-16 object-cover rounded-lg border"
+                            />
+                          </div>
+                        )}
+                        
+                        {/* URL manual */}
+                        <div className="space-y-2">
+                          <Label htmlFor="salon-logo">Ou insira URL manualmente:</Label>
+                          <Input
+                            id="salon-logo"
+                            value={salonConfig.logoUrl}
+                            onChange={(e) => setSalonConfig(prev => ({ ...prev, logoUrl: e.target.value }))}
+                            placeholder="https://exemplo.com/logo.png"
+                          />
+                        </div>
+                        
+                        {/* Preview da imagem atual */}
+                        {salonConfig.logoUrl && !logoPreview && (
+                          <div className="mt-2">
+                            <p className="text-xs text-gray-500 mb-1">Imagem atual:</p>
+                            <img 
+                              src={salonConfig.logoUrl} 
+                              alt="Logo atual" 
+                              className="w-16 h-16 object-cover rounded-lg border"
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    
+                    <div className="space-y-4">
+                      <div>
+                        <Label htmlFor="welcome-image">Imagem de Boas-vindas</Label>
+                        <p className="text-xs text-gray-500 mb-2">Imagem exibida acima da mensagem de boas-vindas</p>
+                        
+                        {/* Upload de arquivo */}
+                        <div className="space-y-2">
+                          <input
+                            type="file"
+                            id="welcome-image-file"
+                            accept="image/*"
+                            onChange={handleWelcomeImageFileSelect}
+                            className="hidden"
+                          />
+                          <div className="flex gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => document.getElementById('welcome-image-file')?.click()}
+                              className="flex items-center gap-2"
+                            >
+                              <Upload className="h-4 w-4" />
+                              Selecionar Arquivo
+                            </Button>
+                            {welcomeImageFile && (
+                              <Button
+                                type="button"
+                                onClick={handleWelcomeImageUpload}
+                                disabled={uploadingWelcomeImage}
+                                className="flex items-center gap-2"
+                              >
+                                {uploadingWelcomeImage ? 'Enviando...' : 'Enviar'}
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                        
+                        {/* Preview da imagem selecionada */}
+                        {welcomeImagePreview && (
+                          <div className="mt-2">
+                            <p className="text-xs text-gray-500 mb-1">Preview:</p>
+                            <img 
+                              src={welcomeImagePreview} 
+                              alt="Preview da Imagem de Boas-vindas" 
+                              className="w-24 h-16 object-cover rounded-lg border"
+                            />
+                          </div>
+                        )}
+                        
+                        {/* URL manual */}
+                        <div className="space-y-2">
+                          <Label htmlFor="welcome-image">Ou insira URL manualmente:</Label>
+                          <Input
+                            id="welcome-image"
+                            value={salonConfig.welcomeImageUrl}
+                            onChange={(e) => setSalonConfig(prev => ({ ...prev, welcomeImageUrl: e.target.value }))}
+                            placeholder="https://exemplo.com/welcome.png"
+                          />
+                        </div>
+                        
+                        {/* Preview da imagem atual */}
+                        {salonConfig.welcomeImageUrl && !welcomeImagePreview && (
+                          <div className="mt-2">
+                            <p className="text-xs text-gray-500 mb-1">Imagem atual:</p>
+                            <img 
+                              src={salonConfig.welcomeImageUrl} 
+                              alt="Imagem de boas-vindas atual" 
+                              className="w-24 h-16 object-cover rounded-lg border"
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                
                 <Button onClick={handleGeneralSettingsSave} className="w-full sm:w-auto">
                   Salvar Configurações Gerais
                 </Button>

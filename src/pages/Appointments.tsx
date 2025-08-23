@@ -167,31 +167,42 @@ const Appointments = () => {
     }
   };
 
-  const checkTimeConflict = async (employeeId: string, appointmentDate: string, excludeId?: string) => {
-    const appointmentTime = new Date(appointmentDate);
-    const startTime = new Date(appointmentTime.getTime() - 30 * 60000); // 30 min antes
-    const endTime = new Date(appointmentTime.getTime() + 30 * 60000); // 30 min depois
-
-    let query = supabase
+  const checkTimeConflict = async (employeeId: string, appointmentDate: string, startTime: string, endTime: string, excludeId?: string) => {
+    const { data: existingAppointments, error } = await supabase
       .from('appointments')
-      .select('id')
+      .select('*')
       .eq('employee_id', employeeId)
-      .gte('appointment_date', startTime.toISOString())
-      .lte('appointment_date', endTime.toISOString())
+      .eq('appointment_date', appointmentDate)
       .neq('status', 'cancelado');
 
-    if (excludeId) {
-      query = query.neq('id', excludeId);
-    }
-
-    const { data, error } = await query;
-
     if (error) {
-      console.error('Erro ao verificar conflito:', error);
+      console.error('Erro ao verificar conflitos:', error);
       return false;
     }
 
-    return data && data.length > 0;
+    if (!existingAppointments) return false;
+
+    // Converter horários para minutos para facilitar comparação
+    const [newStartHour, newStartMin] = startTime.split(':').map(Number);
+    const [newEndHour, newEndMin] = endTime.split(':').map(Number);
+    const newStartMinutes = newStartHour * 60 + newStartMin;
+    const newEndMinutes = newEndHour * 60 + newEndMin;
+    
+    for (const appointment of existingAppointments) {
+      if (excludeId && appointment.id === excludeId) continue;
+      
+      const [existingStartHour, existingStartMin] = appointment.start_time.split(':').map(Number);
+      const [existingEndHour, existingEndMin] = appointment.end_time.split(':').map(Number);
+      const existingStartMinutes = existingStartHour * 60 + existingStartMin;
+      const existingEndMinutes = existingEndHour * 60 + existingEndMin;
+      
+      // Verificar se há sobreposição de horários
+      if ((newStartMinutes < existingEndMinutes && newEndMinutes > existingStartMinutes)) {
+        return true;
+      }
+    }
+    
+    return false;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -210,10 +221,24 @@ const Appointments = () => {
     const appointmentDateTime = `${formData.appointment_date}T${formData.appointment_time}:00`;
     const appointmentDateISO = new Date(appointmentDateTime).toISOString();
 
+    // Calcular duração do serviço para end_time
+    const selectedService = services.find(s => s.id === formData.service_ids[0]);
+    const serviceDuration = selectedService?.duration_minutes || 60; // Default 60 minutos
+    
+    // Calcular end_time baseado no start_time + duração do serviço
+    const startTime = formData.appointment_time;
+    const [hours, minutes] = startTime.split(':').map(Number);
+    const endTimeMinutes = hours * 60 + minutes + serviceDuration;
+    const endHours = Math.floor(endTimeMinutes / 60);
+    const endMins = endTimeMinutes % 60;
+    const endTime = `${endHours.toString().padStart(2, '0')}:${endMins.toString().padStart(2, '0')}`;
+
     // Verificar conflito de horário
     const hasConflict = await checkTimeConflict(
       formData.employee_id,
-      appointmentDateISO,
+      formData.appointment_date,
+      startTime,
+      endTime,
       editingAppointment?.id
     );
 
@@ -227,13 +252,19 @@ const Appointments = () => {
     }
 
     try {
-      // Para compatibilidade, vamos usar apenas o primeiro serviço selecionado por enquanto
+      // Calcular preço total
+      const totalPrice = selectedService?.price || 0;
+      
       const dataToSave = {
         customer_id: formData.customer_id,
         employee_id: formData.employee_id,
-        service_id: formData.service_ids[0], // Primeiro serviço selecionado
-        appointment_date: appointmentDateISO,
-        status: formData.status as any, // Temporary fix for enum
+        appointment_date: formData.appointment_date, // Apenas a data (YYYY-MM-DD)
+        start_time: startTime, // Apenas o horário (HH:MM)
+        end_time: endTime, // Horário de fim calculado
+        status: formData.status,
+        total_price: totalPrice,
+        final_price: totalPrice,
+        payment_method: formData.payment_method,
         notes: formData.notes
       };
 
@@ -243,18 +274,65 @@ const Appointments = () => {
           .update(dataToSave)
           .eq('id', editingAppointment.id);
 
-        if (error) throw error;
+        if (error) {
+          console.error('Erro ao atualizar agendamento:', error);
+          throw error;
+        }
+
+        // Atualizar serviços do agendamento
+        // Primeiro, remover serviços existentes
+        await supabase
+          .from('appointment_services')
+          .delete()
+          .eq('appointment_id', editingAppointment.id);
+
+        // Inserir novos serviços
+        for (const serviceId of formData.service_ids) {
+          const service = services.find(s => s.id === serviceId);
+          if (service) {
+            await supabase
+              .from('appointment_services')
+              .insert({
+                appointment_id: editingAppointment.id,
+                service_id: serviceId,
+                price: service.price
+              });
+          }
+        }
 
         toast({
           title: "Sucesso",
           description: "Agendamento atualizado com sucesso",
         });
       } else {
-        const { error } = await supabase
+        const { data: newAppointment, error } = await supabase
           .from('appointments')
-          .insert(dataToSave as any);
+          .insert(dataToSave)
+          .select('id')
+          .single();
 
-        if (error) throw error;
+        if (error) {
+          console.error('Erro ao criar agendamento:', error);
+          throw error;
+        }
+
+        // Inserir serviços do agendamento
+        for (const serviceId of formData.service_ids) {
+          const service = services.find(s => s.id === serviceId);
+          if (service) {
+            const { error: serviceError } = await supabase
+              .from('appointment_services')
+              .insert({
+                appointment_id: newAppointment.id,
+                service_id: serviceId,
+                price: service.price
+              });
+            
+            if (serviceError) {
+              console.error('Erro ao inserir serviço do agendamento:', serviceError);
+            }
+          }
+        }
 
         toast({
           title: "Sucesso",

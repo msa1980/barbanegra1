@@ -112,19 +112,54 @@ export default function Clients() {
   };
 
   const handleDelete = async (id: string) => {
+    // Confirmar exclusão
+    if (!confirm('Tem certeza que deseja excluir este cliente? Esta ação não pode ser desfeita.')) {
+      return;
+    }
+
     try {
+      // Verificar se o cliente tem agendamentos ou registros de fidelidade
+      const { data: appointments, error: appointmentsError } = await supabase
+        .from('appointments')
+        .select('id')
+        .eq('customer_id', id)
+        .limit(1);
+
+      if (appointmentsError) {
+        console.error('Erro ao verificar agendamentos:', appointmentsError);
+      }
+
+      const { data: loyaltyRecords, error: loyaltyError } = await supabase
+        .from('loyalty_customers')
+        .select('id')
+        .eq('customer_id', id)
+        .limit(1);
+
+      if (loyaltyError) {
+        console.error('Erro ao verificar registros de fidelidade:', loyaltyError);
+      }
+
+      // Excluir o cliente (as constraints CASCADE devem cuidar dos registros relacionados)
       const { error } = await supabase
         .from('customers')
         .delete()
         .eq('id', id);
 
-      if (error) throw error;
-      toast({ title: "Sucesso", description: "Cliente excluído com sucesso!" });
+      if (error) {
+        console.error('Erro detalhado ao excluir cliente:', error);
+        throw error;
+      }
+
+      toast({ 
+        title: "Sucesso", 
+        description: "Cliente excluído com sucesso!" 
+      });
       fetchCustomers();
-    } catch (error) {
+    } catch (error: any) {
+      console.error('Erro ao excluir cliente:', error);
       toast({
         title: "Erro",
-        description: "Erro ao excluir cliente",
+        description: error.message || "Erro ao excluir cliente. Verifique se não há registros relacionados.",
         variant: "destructive",
       });
     }
