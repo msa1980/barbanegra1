@@ -13,6 +13,8 @@ interface Appointment {
   employee_id: string;
   service_id: string;
   appointment_date: string;
+  start_time: string;
+  end_time: string;
   status: 'agendado' | 'confirmado' | 'em_andamento' | 'concluido' | 'cancelado';
   notes?: string;
   customers?: { name: string; phone: string };
@@ -170,7 +172,7 @@ const CalendarView = ({ appointments, onDateSelect, onAppointmentClick }: Calend
                       <div className="font-medium truncate">{appointment.customers?.name}</div>
                       <div className="text-xs truncate">{appointment.services?.name}</div>
                       <div className="text-xs">
-                        {formatTimeOnlyBR(appointment.appointment_date)}
+                        {appointment.start_time.slice(0, 5)}
                       </div>
                     </div>
                   ))}

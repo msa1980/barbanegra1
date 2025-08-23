@@ -32,9 +32,8 @@ interface Appointment {
 interface Product {
   id: string;
   name: string;
-  current_stock: number;
-  min_stock: number;
-  unit: string;
+  stock_quantity: number;
+  min_stock_level: number;
 }
 
 const Index = () => {
@@ -63,6 +62,7 @@ const Index = () => {
         .select(`
           id,
           appointment_date,
+          start_time,
           status,
           customers(name),
           employees(name),
@@ -71,7 +71,7 @@ const Index = () => {
           )
         `)
         .eq('appointment_date', today)
-        .order('appointment_date', { ascending: true });
+        .order('start_time', { ascending: true });
 
       if (error) throw error;
 
@@ -267,8 +267,7 @@ const Index = () => {
     try {
       const { data, error } = await supabase
         .from('products')
-        .select('*')
-        .filter('stock_quantity', 'lt', 'min_stock_level');
+        .select('*');
 
       if (error) throw error;
       
@@ -470,7 +469,7 @@ const Index = () => {
                       </div>
                       <div className="text-right">
                         <p className="text-sm font-medium">
-                          {formatTimeOnlyBR(appointment.appointment_date)}
+                          {appointment.start_time.slice(0, 5)}
                         </p>
                         <Badge 
                           variant={appointment.status === 'confirmado' ? 'default' : 
@@ -514,7 +513,7 @@ const Index = () => {
                       <div>
                         <p className="font-medium">{product.name}</p>
                         <p className="text-sm text-muted-foreground">
-                          Estoque atual: {product.current_stock} {product.unit}
+                          Estoque atual: {product.stock_quantity}
                         </p>
                       </div>
                       <div className="text-right">
@@ -522,7 +521,7 @@ const Index = () => {
                           Baixo
                         </Badge>
                         <p className="text-xs text-muted-foreground mt-1">
-                          Mín: {product.min_stock} {product.unit}
+                          Mín: {product.min_stock_level}
                         </p>
                       </div>
                     </div>

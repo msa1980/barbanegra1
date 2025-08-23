@@ -132,3 +132,15 @@ export const getNowBR = (): Date => {
 export const getNowDatetimeLocalBR = (): string => {
   return getNowBR().toISOString().slice(0, 16);
 };
+
+/**
+ * Formata uma data no formato YYYY-MM-DD para o padrão brasileiro DD/MM/YYYY
+ * @param dateString - String da data no formato YYYY-MM-DD
+ * @returns Data formatada no padrão brasileiro DD/MM/YYYY
+ */
+export const formatDateInputBR = (dateString: string): string => {
+  if (!dateString) return '';
+  
+  const [year, month, day] = dateString.split('-');
+  return `${day}/${month}/${year}`;
+};

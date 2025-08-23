@@ -22,15 +22,13 @@ interface Product {
   description?: string;
   category?: string;
   brand?: string;
-  unit: string;
-  current_stock: number;
-  min_stock: number;
-  max_stock?: number;
-  cost_price?: number;
-  sale_price?: number;
+  stock_quantity: number;
+  min_stock_level: number;
+  cost?: number;
+  price: number;
   supplier?: string;
   barcode?: string;
-  active: boolean;
+  is_active: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -70,7 +68,7 @@ interface Employee {
   working_hours: {
     [key: string]: { open: string; close: string; closed: boolean };
   };
-  active: boolean;
+  is_active: boolean;
   created_at: string;
 }
 
@@ -115,12 +113,10 @@ const Settings = () => {
     description: '',
     category: '',
     brand: '',
-    unit: 'unidades',
-    current_stock: 0,
-    min_stock: 0,
-    max_stock: 0,
-    cost_price: 0,
-    sale_price: 0,
+    stock_quantity: 0,
+    min_stock_level: 0,
+    cost: 0,
+    price: 0,
     supplier: '',
     barcode: ''
   });
@@ -426,7 +422,7 @@ const Settings = () => {
       const { data, error } = await supabase
         .from('products')
         .select('*')
-        .eq('active', true)
+        .eq('is_active', true)
         .order('name');
 
       if (error) {
@@ -457,6 +453,8 @@ const Settings = () => {
   const handleProductSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
+    console.log('handleProductSubmit iniciado', { productFormData, editingProduct });
+    
     if (!productFormData.name.trim()) {
       toast({
         title: "Erro",
@@ -467,21 +465,22 @@ const Settings = () => {
     }
 
     try {
+      // Corrigindo nomes das colunas conforme estrutura real do banco
       const productData = {
         name: productFormData.name.trim(),
         description: productFormData.description.trim() || null,
         category: productFormData.category.trim() || null,
         brand: productFormData.brand.trim() || null,
-        unit: productFormData.unit,
-        current_stock: productFormData.current_stock,
-        min_stock: productFormData.min_stock,
-        max_stock: productFormData.max_stock || null,
-        cost_price: productFormData.cost_price || null,
-        sale_price: productFormData.sale_price || null,
+        stock_quantity: productFormData.stock_quantity || 0,
+        min_stock_level: productFormData.min_stock_level || 5,
+        price: productFormData.price || 0,
+        cost: productFormData.cost || null,
         supplier: productFormData.supplier.trim() || null,
         barcode: productFormData.barcode.trim() || null,
-        active: true
+        is_active: true
       };
+      
+      console.log('ProductData sendo enviado (sem purchase_price):', productData);
 
       if (editingProduct) {
         const { error } = await supabase
@@ -504,20 +503,25 @@ const Settings = () => {
           description: "Produto atualizado com sucesso!",
         });
       } else {
-        const { error } = await supabase
+        console.log('Tentando inserir produto no banco...', productData);
+        const { data, error } = await supabase
           .from('products')
-          .insert([productData]);
+          .insert([productData])
+          .select();
+
+        console.log('Resultado da inserção:', { data, error });
 
         if (error) {
           console.error('Erro ao criar produto:', error);
           toast({
             title: "Erro",
-            description: "Não foi possível cadastrar o produto.",
+            description: `Não foi possível cadastrar o produto: ${error.message}`,
             variant: "destructive",
           });
           return;
         }
 
+        console.log('Produto cadastrado com sucesso!');
         toast({
           title: "Sucesso",
           description: "Produto cadastrado com sucesso!",
@@ -545,12 +549,10 @@ const Settings = () => {
       description: product.description || '',
       category: product.category || '',
       brand: product.brand || '',
-      unit: product.unit || 'unidades',
-      current_stock: product.current_stock || 0,
-      min_stock: product.min_stock || 0,
-      max_stock: product.max_stock || 0,
-      cost_price: product.cost_price || 0,
-      sale_price: product.sale_price || 0,
+      stock_quantity: product.stock_quantity || 0,
+      min_stock_level: product.min_stock_level || 0,
+      cost: product.cost || 0,
+      price: product.price || 0,
       supplier: product.supplier || '',
       barcode: product.barcode || ''
     });
@@ -597,12 +599,10 @@ const Settings = () => {
       description: '',
       category: '',
       brand: '',
-      unit: 'unidades',
-      current_stock: 0,
-      min_stock: 0,
-      max_stock: 0,
-      cost_price: 0,
-      sale_price: 0,
+      stock_quantity: 0,
+      min_stock_level: 0,
+      cost: 0,
+      price: 0,
       supplier: '',
       barcode: ''
     });
@@ -616,7 +616,7 @@ const Settings = () => {
       const { data, error } = await supabase
         .from('employees')
         .select('*')
-        .eq('active', true)
+        .eq('is_active', true)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
@@ -644,7 +644,8 @@ const Settings = () => {
         position: employeeFormData.position || null,
         specialties: employeeFormData.specialties ? employeeFormData.specialties.split(',').map(s => s.trim()) : [],
         hire_date: employeeFormData.hire_date || null,
-        working_hours: employeeFormData.working_hours
+        working_hours: employeeFormData.working_hours,
+        is_active: true
       };
 
       if (editingEmployee) {
@@ -1567,55 +1568,46 @@ const Settings = () => {
                               <div className="space-y-2">
                                 <Label htmlFor="current-stock">Estoque Atual</Label>
                                 <Input
-                                  id="current-stock"
+                                  id="stock-quantity"
                                   type="number"
                                   min="0"
-                                  value={productFormData.current_stock}
-                                  onChange={(e) => setProductFormData(prev => ({ ...prev, current_stock: parseInt(e.target.value) || 0 }))}
+                                  value={productFormData.stock_quantity}
+                                  onChange={(e) => setProductFormData(prev => ({ ...prev, stock_quantity: parseInt(e.target.value) || 0 }))}
                                 />
                               </div>
                               <div className="space-y-2">
                                 <Label htmlFor="min-stock">Estoque Mín.</Label>
                                 <Input
-                                  id="min-stock"
+                                  id="min-stock-level"
                                   type="number"
                                   min="0"
-                                  value={productFormData.min_stock}
-                                  onChange={(e) => setProductFormData(prev => ({ ...prev, min_stock: parseInt(e.target.value) || 0 }))}
+                                  value={productFormData.min_stock_level}
+                                  onChange={(e) => setProductFormData(prev => ({ ...prev, min_stock_level: parseInt(e.target.value) || 0 }))}
                                 />
                               </div>
-                              <div className="space-y-2">
-                                <Label htmlFor="max-stock">Estoque Máx.</Label>
-                                <Input
-                                  id="max-stock"
-                                  type="number"
-                                  min="0"
-                                  value={productFormData.max_stock}
-                                  onChange={(e) => setProductFormData(prev => ({ ...prev, max_stock: parseInt(e.target.value) || 0 }))}
-                                />
-                              </div>
+
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                               <div className="space-y-2">
                                 <Label htmlFor="cost-price">Preço de Custo (R$)</Label>
                                 <Input
-                                  id="cost-price"
+                                  id="cost"
                                   type="number"
                                   min="0"
                                   step="0.01"
-                                  value={productFormData.cost_price}
-                                  onChange={(e) => setProductFormData(prev => ({ ...prev, cost_price: parseFloat(e.target.value) || 0 }))}
+                                  value={productFormData.cost}
+                                  onChange={(e) => setProductFormData(prev => ({ ...prev, cost: parseFloat(e.target.value) || 0 }))}
                                 />
                               </div>
                               <div className="space-y-2">
                                 <Label htmlFor="sale-price">Preço de Venda (R$)</Label>
                                 <Input
-                                  id="sale-price"
+                                  id="price"
                                   type="number"
                                   min="0"
                                   step="0.01"
-                                  value={productFormData.sale_price}
-                                  onChange={(e) => setProductFormData(prev => ({ ...prev, sale_price: parseFloat(e.target.value) || 0 }))}
+                                  value={productFormData.price}
+                                  onChange={(e) => setProductFormData(prev => ({ ...prev, price: parseFloat(e.target.value) || 0 }))}
                                 />
                               </div>
                             </div>
@@ -1685,7 +1677,7 @@ const Settings = () => {
                   ) : (
                     <div className="space-y-4">
                       {products.map((product) => {
-                        const stockStatus = getStockStatus(product.current_stock, product.min_stock);
+                        const stockStatus = getStockStatus(product.stock_quantity, product.min_stock_level);
                         return (
                           <div key={product.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50">
                             <div className="flex-1 min-w-0">
@@ -1696,10 +1688,10 @@ const Settings = () => {
                                 </Badge>
                               </div>
                               <div className="flex flex-wrap items-center gap-4 text-sm text-gray-600">
-                                <span>Estoque: {product.current_stock}</span>
-                                <span>Mín: {product.min_stock}</span>
-                                {product.sale_price && (
-                                  <span>Preço: {formatPrice(product.sale_price)}</span>
+                                <span>Estoque: {product.stock_quantity}</span>
+                                <span>Mín: {product.min_stock_level}</span>
+                                {product.price && (
+                                  <span>Preço: {formatPrice(product.price)}</span>
                                 )}
                                 {product.category && (
                                   <span>Categoria: {product.category}</span>

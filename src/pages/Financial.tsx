@@ -11,6 +11,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { useToast } from '@/hooks/use-toast';
 import { formatDateOnlyBR } from '@/lib/dateUtils';
 import { PaymentMethodSelector } from '@/components/PaymentMethodSelector';
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { 
@@ -51,11 +53,19 @@ const FinancialPage = () => {
   const [editingTransaction, setEditingTransaction] = useState<any>(null);
   const [editingExpense, setEditingExpense] = useState<any>(null);
   const [transactionForm, setTransactionForm] = useState({
+    customer_id: '',
     customer_name: '',
     service_name: '',
     amount: '',
     payment_method: 'dinheiro',
     status: 'pago'
+  });
+  const [customers, setCustomers] = useState<any[]>([]);
+  const [showNewCustomerForm, setShowNewCustomerForm] = useState(false);
+  const [newCustomerForm, setNewCustomerForm] = useState({
+    name: '',
+    phone: '',
+    email: ''
   });
   const [expenseForm, setExpenseForm] = useState({
     description: '',
@@ -74,14 +84,96 @@ const FinancialPage = () => {
     { value: 'boleto', label: 'Boleto', icon: Receipt }
   ];
 
+  // Função para buscar clientes
+  const fetchCustomers = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('customers')
+        .select('*')
+        .order('name');
+
+      if (error) throw error;
+      setCustomers(data || []);
+    } catch (error) {
+      console.error('Erro ao carregar clientes:', error);
+    }
+  };
+
   // Função para buscar dados do banco
   const fetchFinancialData = async () => {
     try {
       setLoading(true);
       
-      // Resetar dados - limpar transações e despesas
-      setTransactions([]);
-      setExpenses([]);
+      // Buscar transações (receitas) da tabela financial_transactions
+      const { data: revenueData, error: revenueError } = await supabase
+        .from('financial_transactions')
+        .select('*')
+        .eq('type', 'receita')
+        .order('created_at', { ascending: false });
+
+      if (revenueError) {
+        console.error('Erro ao buscar receitas:', revenueError);
+        throw revenueError;
+      }
+
+      // Buscar despesas da tabela financial_transactions
+      const { data: expenseData, error: expenseError } = await supabase
+        .from('financial_transactions')
+        .select('*')
+        .eq('type', 'despesa')
+        .order('created_at', { ascending: false });
+
+      if (expenseError) {
+        console.error('Erro ao buscar despesas:', expenseError);
+        throw expenseError;
+      }
+
+      console.log('Dados de receitas encontrados:', revenueData?.length || 0);
+      console.log('Dados de despesas encontrados:', expenseData?.length || 0);
+
+      // Transformar dados de receitas para o formato esperado
+      const formattedTransactions = (revenueData || []).map(transaction => {
+        // Extrair nome do cliente e serviço das notas ou descrição
+        const notes = transaction.notes || '';
+        const description = transaction.description || '';
+        
+        // Tentar extrair cliente das notas (formato: "Cliente: Nome, Serviço: Serviço")
+        const clienteMatch = notes.match(/Cliente: ([^,]+)/);
+        const servicoMatch = notes.match(/Serviço: (.+)/);
+        
+        const customerName = clienteMatch ? clienteMatch[1].trim() : 'Cliente não informado';
+        const serviceName = servicoMatch ? servicoMatch[1].trim() : description.split(' - ')[0] || 'Serviço';
+        
+        return {
+          id: transaction.id,
+          date: transaction.transaction_date,
+          time: new Date(transaction.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+          customer: customerName,
+          customer_id: null,
+          service: serviceName,
+          amount: parseFloat(transaction.amount),
+          paymentMethod: transaction.payment_method || 'dinheiro',
+          status: 'completed',
+          employee: 'Funcionário'
+        };
+      });
+
+      // Transformar dados de despesas para o formato esperado
+      const formattedExpenses = (expenseData || []).map(expense => ({
+        id: expense.id,
+        date: expense.transaction_date,
+        description: expense.description,
+        category: expense.category || 'outros',
+        amount: parseFloat(expense.amount),
+        supplier: 'Fornecedor',
+        status: 'paid'
+      }));
+
+      console.log('Transações formatadas:', formattedTransactions.length);
+      console.log('Despesas formatadas:', formattedExpenses.length);
+
+      setTransactions(formattedTransactions);
+      setExpenses(formattedExpenses);
       
     } catch (error) {
       console.error('Erro ao buscar dados financeiros:', error);
@@ -97,24 +189,80 @@ const FinancialPage = () => {
   
   useEffect(() => {
     fetchFinancialData();
+    fetchCustomers();
   }, []);
 
 
 
-  const revenueByMethod = {
-    card: { amount: 0.00, percentage: 0, transactions: 0 },
-    pix: { amount: 0.00, percentage: 0, transactions: 0 },
-    cash: { amount: 0.00, percentage: 0, transactions: 0 }
+  // Calcular receita por método de pagamento baseado nos dados reais
+  const calculateRevenueByMethod = () => {
+    const totalRevenue = transactions.reduce((sum, t) => sum + t.amount, 0);
+    
+    const methodTotals = {
+      card: transactions.filter(t => t.paymentMethod === 'cartao_credito' || t.paymentMethod === 'cartao_debito').reduce((sum, t) => sum + t.amount, 0),
+      pix: transactions.filter(t => t.paymentMethod === 'pix').reduce((sum, t) => sum + t.amount, 0),
+      cash: transactions.filter(t => t.paymentMethod === 'dinheiro').reduce((sum, t) => sum + t.amount, 0)
+    };
+    
+    const methodCounts = {
+      card: transactions.filter(t => t.paymentMethod === 'cartao_credito' || t.paymentMethod === 'cartao_debito').length,
+      pix: transactions.filter(t => t.paymentMethod === 'pix').length,
+      cash: transactions.filter(t => t.paymentMethod === 'dinheiro').length
+    };
+    
+    return {
+      card: { 
+        amount: methodTotals.card, 
+        percentage: totalRevenue > 0 ? Math.round((methodTotals.card / totalRevenue) * 100) : 0, 
+        transactions: methodCounts.card 
+      },
+      pix: { 
+        amount: methodTotals.pix, 
+        percentage: totalRevenue > 0 ? Math.round((methodTotals.pix / totalRevenue) * 100) : 0, 
+        transactions: methodCounts.pix 
+      },
+      cash: { 
+        amount: methodTotals.cash, 
+        percentage: totalRevenue > 0 ? Math.round((methodTotals.cash / totalRevenue) * 100) : 0, 
+        transactions: methodCounts.cash 
+      }
+    };
   };
 
-  const monthlyData = [
-    { month: 'Jul', revenue: 0, expenses: 0 },
-    { month: 'Ago', revenue: 0, expenses: 0 },
-    { month: 'Set', revenue: 0, expenses: 0 },
-    { month: 'Out', revenue: 0, expenses: 0 },
-    { month: 'Nov', revenue: 0, expenses: 0 },
-    { month: 'Dez', revenue: 0, expenses: 0 }
-  ];
+  // Calcular dados mensais baseado nos dados reais
+  const calculateMonthlyData = () => {
+    const months = ['Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+    const currentDate = new Date();
+    
+    return months.map((month, index) => {
+      const monthNumber = currentDate.getMonth() - (5 - index);
+      const year = monthNumber < 0 ? currentDate.getFullYear() - 1 : currentDate.getFullYear();
+      const adjustedMonth = monthNumber < 0 ? 12 + monthNumber : monthNumber;
+      
+      const monthRevenue = transactions
+        .filter(t => {
+          const transactionDate = new Date(t.date);
+          return transactionDate.getMonth() === adjustedMonth && transactionDate.getFullYear() === year;
+        })
+        .reduce((sum, t) => sum + t.amount, 0);
+      
+      const monthExpenses = expenses
+        .filter(e => {
+          const expenseDate = new Date(e.date);
+          return expenseDate.getMonth() === adjustedMonth && expenseDate.getFullYear() === year;
+        })
+        .reduce((sum, e) => sum + e.amount, 0);
+      
+      return {
+        month,
+        revenue: monthRevenue,
+        expenses: monthExpenses
+      };
+    });
+  };
+
+  const revenueByMethod = calculateRevenueByMethod();
+  const monthlyData = calculateMonthlyData();
 
   const getPaymentMethodIcon = (method: string) => {
     switch (method) {
@@ -315,20 +463,59 @@ const FinancialPage = () => {
   // Função para criar nova transação
   const handleCreateTransaction = async () => {
     try {
-      // Por enquanto, simular criação de transação
-      const newTransaction = {
-        id: Date.now().toString(),
-        date: new Date().toISOString().split('T')[0],
-        time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
-        customer: transactionForm.customer_name,
-        service: transactionForm.service_name,
-        amount: parseFloat(transactionForm.amount),
-        paymentMethod: transactionForm.payment_method,
-        status: transactionForm.status === 'pago' ? 'completed' : 'pending',
-        employee: 'Funcionário'
-      };
+      // Validar campos obrigatórios
+      if (!transactionForm.customer_name.trim()) {
+        toast({
+          title: "Erro",
+          description: "Por favor, selecione um cliente",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      if (!transactionForm.service_name.trim()) {
+        toast({
+          title: "Erro",
+          description: "Por favor, informe o nome do serviço",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      if (!transactionForm.amount || parseFloat(transactionForm.amount) <= 0) {
+        toast({
+          title: "Erro",
+          description: "Por favor, informe um valor válido",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      // Inserir transação na tabela financial_transactions
+      const { data, error } = await supabase
+        .from('financial_transactions')
+        .insert({
+          type: 'receita',
+          description: `${transactionForm.service_name} - ${transactionForm.customer_name}`,
+          amount: parseFloat(transactionForm.amount),
+          payment_method: transactionForm.payment_method,
+          transaction_date: new Date().toISOString().split('T')[0],
+          notes: `Cliente: ${transactionForm.customer_name}, Serviço: ${transactionForm.service_name}`
+        })
+        .select()
+        .single();
+
+      if (error) {
+        console.error('Erro do Supabase:', error);
+        throw error;
+      }
+
+      console.log('Transação criada com sucesso:', data);
+
+      // Recarregar dados financeiros para atualizar a interface
+      await fetchFinancialData();
       
-      setTransactions(prev => [newTransaction, ...prev]);
+      resetForm();
       
       toast({
         title: "Sucesso",
@@ -338,7 +525,7 @@ const FinancialPage = () => {
       console.error('Erro ao criar transação:', error);
       toast({
         title: "Erro",
-        description: "Erro ao criar transação",
+        description: `Erro ao criar transação: ${error.message || 'Erro desconhecido'}`,
         variant: "destructive"
       });
     }
@@ -347,17 +534,27 @@ const FinancialPage = () => {
   // Função para criar nova despesa
   const handleCreateExpense = async () => {
     try {
-      const newExpense = {
-        id: Date.now(),
-        date: new Date().toISOString().split('T')[0],
-        description: expenseForm.description,
-        category: expenseForm.category,
-        amount: parseFloat(expenseForm.amount),
-        supplier: expenseForm.supplier,
-        status: expenseForm.status
-      };
+      // Inserir despesa na tabela financial_transactions
+      const { data, error } = await supabase
+        .from('financial_transactions')
+        .insert({
+          type: 'despesa',
+          description: expenseForm.description,
+          category: expenseForm.category,
+          amount: parseFloat(expenseForm.amount),
+          transaction_date: new Date().toISOString().split('T')[0],
+          notes: `Fornecedor: ${expenseForm.supplier}, Status: ${expenseForm.status}`
+        })
+        .select()
+        .single();
+
+      if (error) {
+        throw error;
+      }
+
+      // Recarregar dados financeiros para atualizar a interface
+      await fetchFinancialData();
       
-      setExpenses(prev => [newExpense, ...prev]);
       setIsExpenseDialogOpen(false);
       setExpenseForm({
         description: '',
@@ -443,6 +640,7 @@ const FinancialPage = () => {
   const handleEditTransaction = (transaction: any) => {
     setEditingTransaction(transaction);
     setTransactionForm({
+      customer_id: transaction.customer_id || '',
       customer_name: transaction.customer,
       service_name: transaction.service,
       amount: transaction.amount.toString(),
@@ -452,6 +650,62 @@ const FinancialPage = () => {
     setIsTransactionDialogOpen(true);
   };
 
+  const resetForm = () => {
+    setTransactionForm({
+      customer_id: '',
+      customer_name: '',
+      service_name: '',
+      amount: '',
+      payment_method: 'dinheiro',
+      status: 'pago'
+    });
+    setNewCustomerForm({
+      name: '',
+      phone: '',
+      email: ''
+    });
+    setShowNewCustomerForm(false);
+    setEditingTransaction(null);
+    setIsTransactionDialogOpen(false);
+  };
+
+  const handleCreateNewCustomer = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('customers')
+        .insert([newCustomerForm])
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      // Atualizar lista de clientes
+      await fetchCustomers();
+      
+      // Selecionar o novo cliente
+      setTransactionForm(prev => ({
+        ...prev,
+        customer_id: data.id,
+        customer_name: data.name
+      }));
+      
+      setShowNewCustomerForm(false);
+      setNewCustomerForm({ name: '', phone: '', email: '' });
+      
+      toast({
+        title: "Sucesso",
+        description: "Cliente cadastrado com sucesso",
+      });
+    } catch (error) {
+      console.error('Erro ao cadastrar cliente:', error);
+      toast({
+        title: "Erro",
+        description: "Erro ao cadastrar cliente",
+        variant: "destructive",
+      });
+    }
+  };
+
   // Função para salvar edição de transação
   const handleSaveTransaction = async () => {
     try {
@@ -459,6 +713,7 @@ const FinancialPage = () => {
         const updatedTransaction = {
           ...editingTransaction,
           customer: transactionForm.customer_name,
+          customer_id: transactionForm.customer_id,
           service: transactionForm.service_name,
           amount: parseFloat(transactionForm.amount),
           paymentMethod: transactionForm.payment_method,
@@ -478,15 +733,7 @@ const FinancialPage = () => {
         return;
       }
       
-      setIsTransactionDialogOpen(false);
-      setEditingTransaction(null);
-      setTransactionForm({
-        customer_name: '',
-        service_name: '',
-        amount: '',
-        payment_method: 'dinheiro',
-        status: 'pago'
-      });
+      resetForm();
     } catch (error) {
       console.error('Erro ao salvar transação:', error);
       toast({
@@ -619,36 +866,31 @@ const FinancialPage = () => {
                 <CardDescription className="text-sm">Comparativo mensal dos últimos 6 meses</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="h-60 sm:h-80 flex items-end justify-between gap-2 sm:gap-4 p-2 sm:p-4">
-                  {monthlyData.map((data, index) => (
-                    <div key={index} className="flex flex-col items-center gap-1 sm:gap-2 flex-1">
-                      <div className="text-xs font-medium">R$ {(data.revenue / 1000).toFixed(0)}k</div>
-                      <div className="flex flex-col gap-1 w-full">
-                        <div 
-                          className="bg-green-500 rounded-t-md w-full transition-all hover:bg-green-600"
-                          style={{ height: `${(data.revenue / 30000) * (window.innerWidth < 640 ? 100 : 150)}px` }}
-                          title={`Receita: R$ ${data.revenue.toLocaleString()}`}
-                        />
-                        <div 
-                          className="bg-red-500 rounded-b-md w-full transition-all hover:bg-red-600"
-                          style={{ height: `${(data.expenses / 30000) * (window.innerWidth < 640 ? 100 : 150)}px` }}
-                          title={`Despesas: R$ ${data.expenses.toLocaleString()}`}
-                        />
-                      </div>
-                      <div className="text-xs text-muted-foreground">{data.month}</div>
-                    </div>
-                  ))}
-                </div>
-                <div className="flex justify-center gap-4 sm:gap-6 mt-4">
-                  <div className="flex items-center gap-2">
-                    <div className="w-3 h-3 bg-green-500 rounded" />
-                    <span className="text-xs sm:text-sm">Receita</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-3 h-3 bg-red-500 rounded" />
-                    <span className="text-xs sm:text-sm">Despesas</span>
-                  </div>
-                </div>
+                <ChartContainer
+                  config={{
+                    revenue: {
+                      label: "Receita",
+                      color: "hsl(var(--chart-1))",
+                    },
+                    expenses: {
+                      label: "Despesas",
+                      color: "hsl(var(--chart-2))",
+                    },
+                  }}
+                  className="h-[300px]"
+                >
+                  <BarChart data={monthlyData}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="month" />
+                    <YAxis />
+                    <ChartTooltip
+                      content={<ChartTooltipContent />}
+                      formatter={(value: number) => [`R$ ${value.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, '']}
+                    />
+                    <Bar dataKey="revenue" fill="#22c55e" name="Receita" />
+                    <Bar dataKey="expenses" fill="#ef4444" name="Despesas" />
+                  </BarChart>
+                </ChartContainer>
               </CardContent>
             </Card>
 
@@ -674,7 +916,8 @@ const FinancialPage = () => {
                         <p className="text-xs sm:text-sm text-muted-foreground">{data.percentage}%</p>
                       </div>
                     </div>
-                  ))}
+                  ))
+                }
                 </div>
               </CardContent>
             </Card>
@@ -709,34 +952,46 @@ const FinancialPage = () => {
               </CardHeader>
               <CardContent>
                 <div className="space-y-3 sm:space-y-4">
-                  {filteredTransactions.map((transaction) => (
-                    <div key={transaction.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 sm:p-4 border rounded-lg gap-3 sm:gap-4">
-                      <div className="flex items-center gap-3 sm:gap-4">
-                        <div className="w-8 h-8 sm:w-10 sm:h-10 bg-purple-100 rounded-full flex items-center justify-center flex-shrink-0">
-                          {getPaymentMethodIcon(transaction.paymentMethod)}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm sm:text-base font-medium truncate">{transaction.customer}</p>
-                          <p className="text-xs sm:text-sm text-muted-foreground truncate">{transaction.service}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {formatDateOnlyBR(transaction.date)} às {transaction.time} • {transaction.employee}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-between sm:flex-col sm:items-end sm:text-right">
-                        <p className="font-semibold text-base sm:text-lg">R$ {transaction.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
-                        <div className="flex items-center gap-2">
-                          {getStatusBadge(transaction.status)}
-                          <Button size="sm" variant="ghost" onClick={() => handleEditTransaction(transaction)}>
-                            <Edit className="h-3 w-3 sm:h-4 sm:w-4" />
-                          </Button>
-                          <Button size="sm" variant="ghost" onClick={() => handleDeleteTransaction(transaction.id)}>
-                            <Trash2 className="h-3 w-3 sm:h-4 sm:w-4 text-red-500" />
-                          </Button>
-                        </div>
-                      </div>
+                  {loading ? (
+                    <div className="flex items-center justify-center py-8">
+                      <p className="text-muted-foreground">Carregando transações...</p>
                     </div>
-                  ))}
+                  ) : filteredTransactions.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-8 text-center">
+                      <Receipt className="h-12 w-12 text-muted-foreground mb-4" />
+                      <p className="text-muted-foreground mb-2">Nenhuma transação encontrada</p>
+                      <p className="text-sm text-muted-foreground">Crie uma nova transação para começar</p>
+                    </div>
+                  ) : (
+                    filteredTransactions.map((transaction) => (
+                      <div key={transaction.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 sm:p-4 border rounded-lg gap-3 sm:gap-4">
+                        <div className="flex items-center gap-3 sm:gap-4">
+                          <div className="w-8 h-8 sm:w-10 sm:h-10 bg-purple-100 rounded-full flex items-center justify-center flex-shrink-0">
+                            {getPaymentMethodIcon(transaction.paymentMethod)}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm sm:text-base font-medium truncate">{transaction.customer}</p>
+                            <p className="text-xs sm:text-sm text-muted-foreground truncate">{transaction.service}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {formatDateOnlyBR(transaction.date)} às {transaction.time} • {transaction.employee}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between sm:flex-col sm:items-end sm:text-right">
+                          <p className="font-semibold text-base sm:text-lg">R$ {transaction.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                          <div className="flex items-center gap-2">
+                            {getStatusBadge(transaction.status)}
+                            <Button size="sm" variant="ghost" onClick={() => handleEditTransaction(transaction)}>
+                              <Edit className="h-3 w-3 sm:h-4 sm:w-4" />
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => handleDeleteTransaction(transaction.id)}>
+                              <Trash2 className="h-3 w-3 sm:h-4 sm:w-4 text-red-500" />
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -956,12 +1211,93 @@ const FinancialPage = () => {
           <div className="space-y-4">
             <div>
               <Label htmlFor="customer_name">Cliente</Label>
-              <Input
-                id="customer_name"
-                value={transactionForm.customer_name}
-                onChange={(e) => setTransactionForm(prev => ({ ...prev, customer_name: e.target.value }))}
-                placeholder="Nome do cliente"
-              />
+              {!showNewCustomerForm ? (
+                <div className="space-y-2">
+                  <Select 
+                    value={transactionForm.customer_id} 
+                    onValueChange={(value) => {
+                      if (value === 'new') {
+                        setShowNewCustomerForm(true);
+                        setTransactionForm(prev => ({ ...prev, customer_id: '', customer_name: '' }));
+                      } else {
+                        const selectedCustomer = customers.find(c => c.id === value);
+                        setTransactionForm(prev => ({
+                          ...prev,
+                          customer_id: value,
+                          customer_name: selectedCustomer?.name || ''
+                        }));
+                      }
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Selecione um cliente" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {customers.map((customer) => (
+                        <SelectItem key={customer.id} value={customer.id}>
+                          {customer.name} {customer.phone && `- ${customer.phone}`}
+                        </SelectItem>
+                      ))}
+                      <SelectItem value="new" className="text-blue-600 font-medium">
+                        + Cadastrar novo cliente
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : (
+                <div className="space-y-3 p-4 border rounded-lg bg-gray-50">
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-medium">Cadastrar Novo Cliente</h4>
+                    <Button 
+                      type="button" 
+                      variant="ghost" 
+                      size="sm" 
+                      onClick={() => setShowNewCustomerForm(false)}
+                    >
+                      Cancelar
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3">
+                    <div>
+                      <Label htmlFor="new_customer_name">Nome *</Label>
+                      <Input
+                        id="new_customer_name"
+                        value={newCustomerForm.name}
+                        onChange={(e) => setNewCustomerForm(prev => ({ ...prev, name: e.target.value }))}
+                        placeholder="Nome do cliente"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="new_customer_phone">Telefone</Label>
+                      <Input
+                        id="new_customer_phone"
+                        value={newCustomerForm.phone}
+                        onChange={(e) => setNewCustomerForm(prev => ({ ...prev, phone: e.target.value }))}
+                        placeholder="(00) 00000-0000"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="new_customer_email">Email</Label>
+                      <Input
+                        id="new_customer_email"
+                        type="email"
+                        value={newCustomerForm.email}
+                        onChange={(e) => setNewCustomerForm(prev => ({ ...prev, email: e.target.value }))}
+                        placeholder="cliente@email.com"
+                      />
+                    </div>
+                    <Button 
+                      type="button" 
+                      onClick={handleCreateNewCustomer}
+                      disabled={!newCustomerForm.name.trim()}
+                      className="w-full"
+                    >
+                      Cadastrar Cliente
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
             <div>
               <Label htmlFor="service_name">Serviço</Label>

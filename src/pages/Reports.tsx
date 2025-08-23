@@ -15,54 +15,517 @@ import { useToast } from '@/hooks/use-toast';
 import { formatDateOnlyBR, formatDateBR } from '@/lib/dateUtils';
 
 const ReportsPage = () => {
+  const { toast } = useToast();
   const [selectedPeriod, setSelectedPeriod] = useState('30');
   const [selectedService, setSelectedService] = useState('all');
+  const [loading, setLoading] = useState(true);
+  
+  // Estados para dados reais
+  const [revenueData, setRevenueData] = useState<any[]>([]);
+  const [topServices, setTopServices] = useState<any[]>([]);
+  const [topEmployees, setTopEmployees] = useState<any[]>([]);
+  const [appointmentStats, setAppointmentStats] = useState({
+    total: 0,
+    completed: 0,
+    cancelled: 0,
+    noShow: 0,
+    completionRate: 0,
+    averageDuration: 0
+  });
+  const [customerStats, setCustomerStats] = useState({
+    total: 0,
+    new: 0,
+    returning: 0,
+    retention: 0,
+    averageSpend: 0
+  });
+  const [totalRevenue, setTotalRevenue] = useState(0);
 
-  // Dados mockados para demonstração
-  const revenueData = [
-    { period: 'Jan', revenue: 15000, appointments: 120 },
-    { period: 'Fev', revenue: 18000, appointments: 145 },
-    { period: 'Mar', revenue: 22000, appointments: 180 },
-    { period: 'Abr', revenue: 19000, appointments: 155 },
-    { period: 'Mai', revenue: 25000, appointments: 200 },
-    { period: 'Jun', revenue: 28000, appointments: 220 }
-  ];
+  useEffect(() => {
+    fetchReportsData();
+  }, [selectedPeriod]);
 
-  const topServices = [
-    { name: 'Corte Feminino', revenue: 8500, appointments: 85, growth: '+12%' },
-    { name: 'Coloração', revenue: 6200, appointments: 31, growth: '+8%' },
-    { name: 'Escova', revenue: 4800, appointments: 96, growth: '+15%' },
-    { name: 'Manicure', revenue: 3200, appointments: 64, growth: '+5%' },
-    { name: 'Pedicure', revenue: 2800, appointments: 56, growth: '+3%' }
-  ];
-
-  const topEmployees = [
-    { name: 'Maria Silva', revenue: 12000, appointments: 95, rating: 4.9 },
-    { name: 'Ana Costa', revenue: 10500, appointments: 88, rating: 4.8 },
-    { name: 'Carla Santos', revenue: 9800, appointments: 82, rating: 4.7 },
-    { name: 'Julia Oliveira', revenue: 8900, appointments: 75, rating: 4.6 }
-  ];
-
-  const appointmentStats = {
-    total: 1247,
-    completed: 1180,
-    cancelled: 45,
-    noShow: 22,
-    completionRate: 94.6,
-    averageDuration: 65
+  const fetchReportsData = async () => {
+    setLoading(true);
+    try {
+      await Promise.all([
+        fetchRevenueData(),
+        fetchAppointmentStats(),
+        fetchCustomerStats(),
+        fetchTopServices(),
+        fetchTopEmployees()
+      ]);
+    } catch (error) {
+      console.error('Error fetching reports data:', error);
+      toast({
+        title: "Erro",
+        description: "Erro ao carregar dados dos relatórios",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const customerStats = {
-    total: 856,
-    new: 124,
-    returning: 732,
-    retention: 85.5,
-    averageSpend: 125
+  const getDateRange = () => {
+    const today = new Date();
+    const days = parseInt(selectedPeriod);
+    const startDate = new Date(today);
+    startDate.setDate(today.getDate() - days);
+    return {
+      start: startDate.toISOString().split('T')[0],
+      end: today.toISOString().split('T')[0]
+    };
+  };
+
+  const fetchRevenueData = async () => {
+    try {
+      const { start, end } = getDateRange();
+      
+      const { data, error } = await supabase
+        .from('appointments')
+        .select(`
+          appointment_date,
+          appointment_services(
+            services(price)
+          )
+        `)
+        .gte('appointment_date', start)
+        .lte('appointment_date', end)
+        .eq('status', 'concluido');
+
+      if (error) throw error;
+
+      // Agrupar por mês
+      const monthlyData: { [key: string]: { revenue: number; appointments: number } } = {};
+      let total = 0;
+
+      data?.forEach(appointment => {
+        const date = new Date(appointment.appointment_date);
+        const monthKey = date.toLocaleDateString('pt-BR', { month: 'short' });
+        
+        if (!monthlyData[monthKey]) {
+          monthlyData[monthKey] = { revenue: 0, appointments: 0 };
+        }
+        
+        monthlyData[monthKey].appointments += 1;
+        
+        appointment.appointment_services?.forEach(appointmentService => {
+          const price = appointmentService.services?.price || 0;
+          monthlyData[monthKey].revenue += price;
+          total += price;
+        });
+      });
+
+      const revenueArray = Object.entries(monthlyData).map(([period, data]) => ({
+        period,
+        revenue: data.revenue,
+        appointments: data.appointments
+      }));
+
+      setRevenueData(revenueArray);
+      setTotalRevenue(total);
+    } catch (error) {
+      console.error('Error fetching revenue data:', error);
+    }
+  };
+
+  const fetchAppointmentStats = async () => {
+    try {
+      const { start, end } = getDateRange();
+      
+      const { data, error } = await supabase
+        .from('appointments')
+        .select('status, start_time, end_time, appointment_date')
+        .gte('appointment_date', start)
+        .lte('appointment_date', end);
+
+      if (error) throw error;
+
+      const total = data?.length || 0;
+      const completed = data?.filter(a => a.status === 'concluido').length || 0;
+      const cancelled = data?.filter(a => a.status === 'cancelado').length || 0;
+      const noShow = data?.filter(a => a.status === 'nao_compareceu').length || 0;
+      const completionRate = total > 0 ? (completed / total) * 100 : 0;
+      
+      // Calcular duração média
+      const completedAppointments = data?.filter(a => a.status === 'concluido' && a.start_time && a.end_time) || [];
+      let totalDuration = 0;
+      
+      completedAppointments.forEach(appointment => {
+        const start = new Date(`2000-01-01T${appointment.start_time}`);
+        const end = new Date(`2000-01-01T${appointment.end_time}`);
+        const duration = (end.getTime() - start.getTime()) / (1000 * 60); // em minutos
+        totalDuration += duration;
+      });
+      
+      const averageDuration = completedAppointments.length > 0 ? totalDuration / completedAppointments.length : 0;
+
+      setAppointmentStats({
+        total,
+        completed,
+        cancelled,
+        noShow,
+        completionRate: Math.round(completionRate * 10) / 10,
+        averageDuration: Math.round(averageDuration)
+      });
+    } catch (error) {
+      console.error('Error fetching appointment stats:', error);
+    }
+  };
+
+  const fetchCustomerStats = async () => {
+    try {
+      const { start, end } = getDateRange();
+      
+      // Total de clientes
+      const { data: allCustomers, error: customersError } = await supabase
+        .from('customers')
+        .select('id, created_at');
+
+      if (customersError) throw customersError;
+
+      const total = allCustomers?.length || 0;
+      const newCustomers = allCustomers?.filter(customer => {
+        const createdDate = new Date(customer.created_at).toISOString().split('T')[0];
+        return createdDate >= start && createdDate <= end;
+      }).length || 0;
+      
+      const returning = total - newCustomers;
+      const retention = total > 0 ? (returning / total) * 100 : 0;
+
+      // Gasto médio por cliente
+      const { data: revenueData, error: revenueError } = await supabase
+        .from('appointments')
+        .select(`
+          customer_id,
+          appointment_services(
+            services(price)
+          )
+        `)
+        .gte('appointment_date', start)
+        .lte('appointment_date', end)
+        .eq('status', 'concluido');
+
+      if (revenueError) throw revenueError;
+
+      const customerSpending: { [key: string]: number } = {};
+      
+      revenueData?.forEach(appointment => {
+        if (!customerSpending[appointment.customer_id]) {
+          customerSpending[appointment.customer_id] = 0;
+        }
+        
+        appointment.appointment_services?.forEach(appointmentService => {
+          customerSpending[appointment.customer_id] += appointmentService.services?.price || 0;
+        });
+      });
+
+      const totalSpending = Object.values(customerSpending).reduce((sum, spending) => sum + spending, 0);
+      const activeCustomers = Object.keys(customerSpending).length;
+      const averageSpend = activeCustomers > 0 ? totalSpending / activeCustomers : 0;
+
+      setCustomerStats({
+        total,
+        new: newCustomers,
+        returning,
+        retention: Math.round(retention * 10) / 10,
+        averageSpend: Math.round(averageSpend)
+      });
+    } catch (error) {
+      console.error('Error fetching customer stats:', error);
+    }
+  };
+
+  const fetchTopServices = async () => {
+    try {
+      const { start, end } = getDateRange();
+      
+      const { data, error } = await supabase
+        .from('appointments')
+        .select(`
+          appointment_services(
+            services(name, price)
+          )
+        `)
+        .gte('appointment_date', start)
+        .lte('appointment_date', end)
+        .eq('status', 'concluido');
+
+      if (error) throw error;
+
+      const serviceStats: { [key: string]: { revenue: number; appointments: number } } = {};
+      
+      data?.forEach(appointment => {
+        appointment.appointment_services?.forEach(appointmentService => {
+          const serviceName = appointmentService.services?.name || 'Serviço não especificado';
+          const price = appointmentService.services?.price || 0;
+          
+          if (!serviceStats[serviceName]) {
+            serviceStats[serviceName] = { revenue: 0, appointments: 0 };
+          }
+          
+          serviceStats[serviceName].revenue += price;
+          serviceStats[serviceName].appointments += 1;
+        });
+      });
+
+      const topServicesArray = Object.entries(serviceStats)
+        .map(([name, stats]) => ({
+          name,
+          revenue: stats.revenue,
+          appointments: stats.appointments,
+          growth: '+0%' // Placeholder para crescimento
+        }))
+        .sort((a, b) => b.revenue - a.revenue)
+        .slice(0, 5);
+
+      setTopServices(topServicesArray);
+    } catch (error) {
+      console.error('Error fetching top services:', error);
+    }
+  };
+
+  const fetchTopEmployees = async () => {
+    try {
+      const { start, end } = getDateRange();
+      
+      const { data, error } = await supabase
+        .from('appointments')
+        .select(`
+          employee_id,
+          employees(name),
+          appointment_services(
+            services(price)
+          )
+        `)
+        .gte('appointment_date', start)
+        .lte('appointment_date', end)
+        .eq('status', 'concluido');
+
+      if (error) throw error;
+
+      const employeeStats: { [key: string]: { name: string; revenue: number; appointments: number } } = {};
+      
+      data?.forEach(appointment => {
+        const employeeName = appointment.employees?.name || 'Funcionário não especificado';
+        const employeeId = appointment.employee_id;
+        
+        if (!employeeStats[employeeId]) {
+          employeeStats[employeeId] = { name: employeeName, revenue: 0, appointments: 0 };
+        }
+        
+        employeeStats[employeeId].appointments += 1;
+        
+        appointment.appointment_services?.forEach(appointmentService => {
+          employeeStats[employeeId].revenue += appointmentService.services?.price || 0;
+        });
+      });
+
+      const topEmployeesArray = Object.values(employeeStats)
+        .map(stats => ({
+          name: stats.name,
+          revenue: stats.revenue,
+          appointments: stats.appointments,
+          rating: 4.5 // Placeholder para avaliação
+        }))
+        .sort((a, b) => b.revenue - a.revenue)
+        .slice(0, 4);
+
+      setTopEmployees(topEmployeesArray);
+    } catch (error) {
+      console.error('Error fetching top employees:', error);
+    }
   };
 
   const handleExportReport = () => {
-    // Implementar exportação de relatório
-    console.log('Exportando relatório...');
+    // Criar conteúdo HTML para o PDF
+    const reportContent = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="UTF-8">
+        <title>Relatório de Desempenho - ${new Date().toLocaleDateString('pt-BR')}</title>
+        <style>
+          body { font-family: Arial, sans-serif; margin: 20px; color: #333; }
+          .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #8B5CF6; padding-bottom: 20px; }
+          .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-bottom: 30px; }
+          .stat-card { border: 1px solid #ddd; padding: 15px; border-radius: 8px; }
+          .stat-title { font-size: 14px; color: #666; margin-bottom: 5px; }
+          .stat-value { font-size: 24px; font-weight: bold; color: #8B5CF6; }
+          .stat-desc { font-size: 12px; color: #888; margin-top: 5px; }
+          .section { margin-bottom: 30px; }
+          .section-title { font-size: 18px; font-weight: bold; margin-bottom: 15px; color: #8B5CF6; border-bottom: 1px solid #eee; padding-bottom: 5px; }
+          .table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+          .table th, .table td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+          .table th { background-color: #f8f9fa; font-weight: bold; }
+          .revenue-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee; }
+          @media print { body { margin: 0; } }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h1>Relatório de Desempenho</h1>
+          <p>Período: Últimos ${selectedPeriod} dias | Gerado em: ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}</p>
+        </div>
+        
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-title">Receita Total</div>
+            <div class="stat-value">R$ ${totalRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
+            <div class="stat-desc">Últimos ${selectedPeriod} dias</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-title">Agendamentos</div>
+            <div class="stat-value">${appointmentStats.total}</div>
+            <div class="stat-desc">${appointmentStats.completed} concluídos, ${appointmentStats.cancelled} cancelados</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-title">Novos Clientes</div>
+            <div class="stat-value">${customerStats.new}</div>
+            <div class="stat-desc">${customerStats.returning} clientes recorrentes</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-title">Taxa de Conclusão</div>
+            <div class="stat-value">${appointmentStats.completionRate}%</div>
+            <div class="stat-desc">Duração média: ${appointmentStats.averageDuration} min</div>
+          </div>
+        </div>
+        
+        <div class="section">
+          <div class="section-title">Estatísticas de Agendamentos</div>
+          <table class="table">
+            <tr>
+              <th>Métrica</th>
+              <th>Valor</th>
+            </tr>
+            <tr>
+              <td>Total de Agendamentos</td>
+              <td>${appointmentStats.total}</td>
+            </tr>
+            <tr>
+              <td>Agendamentos Concluídos</td>
+              <td>${appointmentStats.completed}</td>
+            </tr>
+            <tr>
+              <td>Agendamentos Cancelados</td>
+              <td>${appointmentStats.cancelled}</td>
+            </tr>
+            <tr>
+              <td>Não Compareceram</td>
+              <td>${appointmentStats.noShow}</td>
+            </tr>
+            <tr>
+              <td>Taxa de Conclusão</td>
+              <td>${appointmentStats.completionRate}%</td>
+            </tr>
+            <tr>
+              <td>Duração Média</td>
+              <td>${appointmentStats.averageDuration} minutos</td>
+            </tr>
+          </table>
+        </div>
+        
+        <div class="section">
+          <div class="section-title">Estatísticas de Clientes</div>
+          <table class="table">
+            <tr>
+              <th>Métrica</th>
+              <th>Valor</th>
+            </tr>
+            <tr>
+              <td>Total de Clientes</td>
+              <td>${customerStats.total}</td>
+            </tr>
+            <tr>
+              <td>Novos Clientes</td>
+              <td>${customerStats.new}</td>
+            </tr>
+            <tr>
+              <td>Clientes Recorrentes</td>
+              <td>${customerStats.returning}</td>
+            </tr>
+            <tr>
+              <td>Taxa de Retenção</td>
+              <td>${customerStats.retention}%</td>
+            </tr>
+            <tr>
+              <td>Gasto Médio por Cliente</td>
+              <td>R$ ${customerStats.averageSpend.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
+            </tr>
+          </table>
+        </div>
+        
+        ${topServices.length > 0 ? `
+        <div class="section">
+          <div class="section-title">Serviços Mais Populares</div>
+          <table class="table">
+            <tr>
+              <th>Serviço</th>
+              <th>Receita</th>
+              <th>Agendamentos</th>
+            </tr>
+            ${topServices.map(service => `
+            <tr>
+              <td>${service.name}</td>
+              <td>R$ ${service.revenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
+              <td>${service.appointments}</td>
+            </tr>
+            `).join('')}
+          </table>
+        </div>
+        ` : ''}
+        
+        ${topEmployees.length > 0 ? `
+        <div class="section">
+          <div class="section-title">Desempenho dos Funcionários</div>
+          <table class="table">
+            <tr>
+              <th>Funcionário</th>
+              <th>Receita</th>
+              <th>Agendamentos</th>
+            </tr>
+            ${topEmployees.map(employee => `
+            <tr>
+              <td>${employee.name}</td>
+              <td>R$ ${employee.revenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
+              <td>${employee.appointments}</td>
+            </tr>
+            `).join('')}
+          </table>
+        </div>
+        ` : ''}
+        
+        ${revenueData.length > 0 ? `
+        <div class="section">
+          <div class="section-title">Receita por Período</div>
+          ${revenueData.map(item => `
+          <div class="revenue-item">
+            <span>${item.period}</span>
+            <span>R$ ${item.revenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} (${item.appointments} agendamentos)</span>
+          </div>
+          `).join('')}
+        </div>
+        ` : ''}
+      </body>
+      </html>
+    `;
+    
+    // Criar e baixar o arquivo
+    const blob = new Blob([reportContent], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `relatorio-desempenho-${new Date().toISOString().split('T')[0]}.html`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    
+    toast({
+      title: "Relatório Exportado",
+      description: "O relatório foi exportado com sucesso. Você pode imprimir como PDF usando Ctrl+P.",
+    });
   };
 
   return (
@@ -114,9 +577,11 @@ const ReportsPage = () => {
                   <DollarSign className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-lg sm:text-2xl font-bold">R$ 28.450</div>
+                  <div className="text-lg sm:text-2xl font-bold">
+                    {loading ? 'Carregando...' : `R$ ${totalRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
+                  </div>
                   <p className="text-xs text-muted-foreground">
-                    <span className="text-green-600">+12.5%</span> em relação ao mês anterior
+                    Últimos {selectedPeriod} dias
                   </p>
                 </CardContent>
               </Card>
@@ -127,9 +592,11 @@ const ReportsPage = () => {
                   <Calendar className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-lg sm:text-2xl font-bold">{appointmentStats.total}</div>
+                  <div className="text-lg sm:text-2xl font-bold">
+                    {loading ? 'Carregando...' : appointmentStats.total}
+                  </div>
                   <p className="text-xs text-muted-foreground">
-                    <span className="text-green-600">+8.2%</span> em relação ao mês anterior
+                    {appointmentStats.completed} concluídos, {appointmentStats.cancelled} cancelados
                   </p>
                 </CardContent>
               </Card>
@@ -140,9 +607,11 @@ const ReportsPage = () => {
                   <Users className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-lg sm:text-2xl font-bold">{customerStats.new}</div>
+                  <div className="text-lg sm:text-2xl font-bold">
+                    {loading ? 'Carregando...' : customerStats.new}
+                  </div>
                   <p className="text-xs text-muted-foreground">
-                    <span className="text-green-600">+15.3%</span> em relação ao mês anterior
+                    {customerStats.returning} clientes recorrentes
                   </p>
                 </CardContent>
               </Card>
@@ -153,9 +622,11 @@ const ReportsPage = () => {
                   <TrendingUp className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-lg sm:text-2xl font-bold">{appointmentStats.completionRate}%</div>
+                  <div className="text-lg sm:text-2xl font-bold">
+                    {loading ? 'Carregando...' : `${appointmentStats.completionRate}%`}
+                  </div>
                   <p className="text-xs text-muted-foreground">
-                    <span className="text-green-600">+2.1%</span> em relação ao mês anterior
+                    Duração média: {appointmentStats.averageDuration} min
                   </p>
                 </CardContent>
               </Card>

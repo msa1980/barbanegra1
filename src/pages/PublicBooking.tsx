@@ -110,7 +110,7 @@ const PublicBooking = () => {
       const { data, error } = await supabase
         .from('employees')
         .select('id, name, specialties, working_hours')
-        .eq('active', true)
+        .eq('is_active', true)
         .order('name');
 
       if (error) throw error;

@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { Plus, Search, Edit, Trash } from 'lucide-react';
 import DashboardLayout from '@/components/DashboardLayout';
-import { formatDateOnlyBR } from '@/lib/dateUtils';
+import { formatDateOnlyBR, formatDateInputBR } from '@/lib/dateUtils';
 
 export default function Clients() {
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -318,7 +318,7 @@ export default function Clients() {
               <CardContent className="pt-0">
                 {customer.birth_date && (
                   <p className="text-sm text-muted-foreground mb-2">
-                    Nascimento: {formatDateOnlyBR(customer.birth_date)}
+                    Nascimento: {formatDateInputBR(customer.birth_date)}
                   </p>
                 )}
                 {customer.address && (

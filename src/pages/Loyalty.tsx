@@ -43,6 +43,8 @@ const LoyaltyPage = () => {
     benefits: [],
     discount_percentage: 0
   });
+  const [isRedeemRewardOpen, setIsRedeemRewardOpen] = useState(false);
+  const [selectedCustomerForRedeem, setSelectedCustomerForRedeem] = useState<any>(null);
 
   useEffect(() => {
     fetchLoyaltyCustomers();
@@ -350,11 +352,71 @@ const LoyaltyPage = () => {
       // Inserir recompensas
       const { data: existingRewards } = await supabase.from('rewards').select('id').limit(1);
       if (!existingRewards || existingRewards.length === 0) {
+        const currentYear = new Date().getFullYear();
         await supabase.from('rewards').insert([
-          { name: 'Desconto 10%', description: 'Desconto de 10% em qualquer serviço', points_required: 100, reward_type: 'desconto', reward_value: 10.00 },
-          { name: 'Desconto 20%', description: 'Desconto de 20% em qualquer serviço', points_required: 200, reward_type: 'desconto', reward_value: 20.00 },
-          { name: 'Manicure Grátis', description: 'Uma sessão de manicure gratuita', points_required: 150, reward_type: 'servico_gratis', reward_value: 25.00, max_redemptions: 50 },
-          { name: 'Hidratação Grátis', description: 'Uma sessão de hidratação capilar gratuita', points_required: 300, reward_type: 'servico_gratis', reward_value: 60.00, max_redemptions: 30 }
+          { 
+            name: 'Desconto 10%', 
+            description: 'Desconto de 10% em qualquer serviço', 
+            points_required: 100, 
+            reward_type: 'desconto', 
+            reward_value: 10.00,
+            valid_until: `${currentYear}-12-31`,
+            max_redemptions: 100
+          },
+          { 
+            name: 'Manicure Grátis', 
+            description: 'Uma sessão de manicure gratuita', 
+            points_required: 150, 
+            reward_type: 'servico_gratis', 
+            reward_value: 25.00, 
+            valid_until: `${currentYear}-12-31`,
+            max_redemptions: 50 
+          },
+          { 
+            name: 'Desconto 20%', 
+            description: 'Desconto de 20% em qualquer serviço', 
+            points_required: 200, 
+            reward_type: 'desconto', 
+            reward_value: 20.00,
+            valid_until: `${currentYear}-12-31`,
+            max_redemptions: 50
+          },
+          { 
+            name: 'Produto Grátis', 
+            description: 'Um produto de até R$ 50 grátis', 
+            points_required: 250, 
+            reward_type: 'produto_gratis', 
+            reward_value: 50.00,
+            valid_until: `${currentYear}-12-31`,
+            max_redemptions: 40
+          },
+          { 
+            name: 'Hidratação Grátis', 
+            description: 'Uma sessão de hidratação capilar gratuita', 
+            points_required: 300, 
+            reward_type: 'servico_gratis', 
+            reward_value: 60.00, 
+            valid_until: `${currentYear}-12-31`,
+            max_redemptions: 30 
+          },
+          { 
+            name: 'Cashback R$ 30', 
+            description: 'Crédito de R$ 30 para próxima visita', 
+            points_required: 350, 
+            reward_type: 'cashback', 
+            reward_value: 30.00,
+            valid_until: `${currentYear}-12-31`,
+            max_redemptions: 25
+          },
+          { 
+            name: 'Upgrade de Serviço', 
+            description: 'Upgrade gratuito para serviço premium', 
+            points_required: 400, 
+            reward_type: 'upgrade', 
+            reward_value: 80.00,
+            valid_until: `${currentYear}-12-31`,
+            max_redemptions: 20
+          }
         ]);
       }
       
@@ -397,29 +459,44 @@ const LoyaltyPage = () => {
       // Primeiro, tentar criar as tabelas se não existirem
       await ensureTablesExist();
       
-      const { data, error } = await supabase
+      // Buscar clientes de fidelidade
+      const { data: loyaltyData, error: loyaltyError } = await supabase
         .from('loyalty_customers')
-        .select(`
-          *,
-          customers(id, name, email, phone, created_at)
-        `)
+        .select('*')
         .order('total_points', { ascending: false });
 
-      if (error) throw error;
+      if (loyaltyError) throw loyaltyError;
 
-      const formattedCustomers = data?.map(customer => ({
-        id: customer.customer_id,
-        name: customer.customers?.name || 'Nome não encontrado',
-        email: customer.customers?.email || 'Email não encontrado',
-        phone: customer.customers?.phone || 'Telefone não encontrado',
-        points: customer.total_points || 0,
-        redeemedPoints: customer.redeemed_points || 0,
-        visits: customer.total_visits || 0,
-        tier: getTierByPoints(customer.total_points || 0),
-        joinDate: customer.customers?.created_at || new Date().toISOString(),
-        lastVisit: customer.updated_at || new Date().toISOString(),
-        totalSpent: 0 // Pode ser calculado posteriormente se necessário
-      })) || [];
+      // Buscar dados dos clientes
+      const { data: customersData, error: customersError } = await supabase
+        .from('customers')
+        .select('id, name, email, phone, created_at');
+
+      if (customersError) throw customersError;
+
+      // Criar um mapa de clientes para facilitar a busca
+      const customersMap = new Map(customersData?.map(customer => [customer.id, customer]) || []);
+
+      const formattedCustomers = loyaltyData?.filter(loyaltyCustomer => {
+        const customer = customersMap.get(loyaltyCustomer.customer_id);
+        return customer && customer.name;
+      }).map(loyaltyCustomer => {
+        const customer = customersMap.get(loyaltyCustomer.customer_id);
+        return {
+          id: loyaltyCustomer.customer_id,
+          name: customer.name,
+          email: customer.email || 'Email não informado',
+          phone: customer.phone || 'Telefone não informado',
+          points: loyaltyCustomer.total_points || 0,
+          total_points: loyaltyCustomer.total_points || 0,
+          redeemedPoints: loyaltyCustomer.redeemed_points || 0,
+          visits: loyaltyCustomer.total_visits || 0,
+          tier: getTierByPoints(loyaltyCustomer.total_points || 0),
+          joinDate: customer.created_at || new Date().toISOString(),
+          lastVisit: loyaltyCustomer.updated_at || new Date().toISOString(),
+          totalSpent: 0 // Pode ser calculado posteriormente se necessário
+        };
+      }) || [];
 
       setLoyaltyCustomers(formattedCustomers);
     } catch (error) {
@@ -469,11 +546,18 @@ const LoyaltyPage = () => {
       const { data, error } = await supabase
         .from('loyalty_tiers')
         .select('*')
-        .eq('active', true)
-        .order('sort_order');
+        .eq('is_active', true)
+        .order('min_points');
 
       if (error) throw error;
-      setLoyaltyTiers(data || []);
+      
+      // Adicionar slug baseado no nome para compatibilidade
+      const tiersWithSlug = (data || []).map(tier => ({
+        ...tier,
+        slug: tier.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      }));
+      
+      setLoyaltyTiers(tiersWithSlug);
     } catch (error) {
       console.error('Erro ao buscar níveis de fidelidade:', error);
       toast({
@@ -487,9 +571,9 @@ const LoyaltyPage = () => {
   const getTierByPoints = (points: number) => {
     if (loyaltyTiers.length === 0) {
       // Fallback para configuração estática se não houver dados
-      if (points >= 3000) return 'platinum';
-      if (points >= 2000) return 'gold';
-      if (points >= 1000) return 'silver';
+      if (points >= 2000) return 'platina';
+      if (points >= 1000) return 'ouro';
+      if (points >= 500) return 'prata';
       return 'bronze';
     }
 
@@ -514,6 +598,8 @@ const LoyaltyPage = () => {
       const { data, error } = await supabase
         .from('rewards')
         .select('*')
+        .eq('is_active', true)
+        .gte('valid_until', new Date().toISOString())
         .order('points_required');
 
       if (error) throw error;
@@ -551,12 +637,12 @@ const LoyaltyPage = () => {
       };
     }
     
-    // Fallback para configuração estática
+    // Fallback para configuração estática com cores hexadecimais
     const staticConfig = {
-      bronze: { name: 'Bronze', minPoints: 0, color: 'bg-amber-600', benefits: ['5% desconto', 'Pontos em dobro no aniversário'], icon: 'award' },
-      silver: { name: 'Prata', minPoints: 1000, color: 'bg-gray-400', benefits: ['10% desconto', 'Pontos em dobro no aniversário', 'Atendimento prioritário'], icon: 'star' },
-      gold: { name: 'Ouro', minPoints: 2000, color: 'bg-yellow-500', benefits: ['15% desconto', 'Pontos em dobro no aniversário', 'Atendimento prioritário', 'Brinde mensal'], icon: 'trophy' },
-      platinum: { name: 'Platina', minPoints: 3000, color: 'bg-purple-600', benefits: ['20% desconto', 'Pontos em dobro no aniversário', 'Atendimento prioritário', 'Brinde mensal', 'Serviços exclusivos'], icon: 'crown' }
+      bronze: { name: 'Bronze', minPoints: 0, color: '#CD7F32', benefits: ['5% desconto', 'Pontos em dobro no aniversário'], icon: 'award' },
+      prata: { name: 'Prata', minPoints: 500, color: '#C0C0C0', benefits: ['10% desconto', 'Pontos em dobro no aniversário', 'Atendimento prioritário'], icon: 'star' },
+      ouro: { name: 'Ouro', minPoints: 1000, color: '#FFD700', benefits: ['15% desconto', 'Pontos em dobro no aniversário', 'Atendimento prioritário', 'Brinde mensal'], icon: 'trophy' },
+      platina: { name: 'Platina', minPoints: 2000, color: '#E5E4E2', benefits: ['20% desconto', 'Pontos em dobro no aniversário', 'Atendimento prioritário', 'Brinde mensal', 'Serviços exclusivos'], icon: 'crown' }
     };
     
     return staticConfig[tierSlug as keyof typeof staticConfig] || staticConfig.bronze;
@@ -605,19 +691,6 @@ const LoyaltyPage = () => {
         .eq('customer_id', selectedCustomer.id);
 
       if (updateError) throw updateError;
-
-      // Adicionar registro no histórico de pontos
-      const { error: historyError } = await supabase
-        .from('points_history')
-        .insert([
-          {
-            customer_id: selectedCustomer.id,
-            points: pointsValue,
-            description: 'Pontos adicionados manualmente'
-          }
-        ]);
-
-      if (historyError) throw historyError;
 
       toast({
         title: "Pontos adicionados",
@@ -696,6 +769,7 @@ const LoyaltyPage = () => {
     }
 
     try {
+      const currentYear = new Date().getFullYear();
       const { error } = await supabase
         .from('rewards')
         .insert([
@@ -703,8 +777,12 @@ const LoyaltyPage = () => {
             name: newReward.name,
             description: newReward.description || null,
             points_required: parseInt(newReward.points_required),
-            value: newReward.value ? parseFloat(newReward.value) : null,
-            active: true
+            reward_value: newReward.value ? parseFloat(newReward.value) : null,
+            reward_type: 'desconto',
+            is_active: true,
+            valid_until: `${currentYear}-12-31`,
+            max_redemptions: 100,
+            current_redemptions: 0
           }
         ]);
 
@@ -738,7 +816,7 @@ const LoyaltyPage = () => {
     try {
       const { error } = await supabase
         .from('rewards')
-        .update({ active: !currentStatus })
+        .update({ is_active: !currentStatus })
         .eq('id', rewardId);
 
       if (error) throw error;
@@ -830,15 +908,35 @@ const LoyaltyPage = () => {
 
       if (fetchError) throw fetchError;
 
+      // Buscar a recompensa para verificar os pontos necessários
+      const { data: rewardData, error: rewardError } = await supabase
+        .from('rewards')
+        .select('points_required, name')
+        .eq('id', rewardId)
+        .single();
+
+      if (rewardError) throw rewardError;
+
       const currentPoints = customerData.total_points || 0;
       const currentRedeemedPoints = customerData.redeemed_points || 0;
+      const requiredPoints = rewardData.points_required || 0;
 
-      // Atualizar pontos: zerar total_points e somar aos redeemed_points
+      // Verificar se o cliente tem pontos suficientes
+      if (currentPoints < requiredPoints) {
+        toast({
+          title: "Pontos insuficientes",
+          description: `Você precisa de ${requiredPoints} pontos, mas tem apenas ${currentPoints}.`,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Atualizar pontos: subtrair pontos necessários e somar aos redeemed_points
       const { error: updateError } = await supabase
         .from('loyalty_customers')
         .update({ 
-          total_points: 0,
-          redeemed_points: currentRedeemedPoints + currentPoints
+          total_points: currentPoints - requiredPoints,
+          redeemed_points: currentRedeemedPoints + requiredPoints
         })
         .eq('customer_id', customerId);
 
@@ -846,7 +944,7 @@ const LoyaltyPage = () => {
 
       toast({
         title: "Recompensa resgatada",
-        description: `${currentPoints} pontos foram resgatados com sucesso.`,
+        description: `${rewardData.name} foi resgatada por ${requiredPoints} pontos.`,
       });
 
       // Recarregar a lista de clientes
@@ -955,7 +1053,7 @@ const LoyaltyPage = () => {
                             </SelectTrigger>
                             <SelectContent>
                               {availableCustomers.length === 0 ? (
-                                <SelectItem value="" disabled>
+                                <SelectItem value="no-customers" disabled>
                                   Todos os clientes já estão no programa
                                 </SelectItem>
                               ) : (
@@ -1032,7 +1130,8 @@ const LoyaltyPage = () => {
                             <div className="flex items-center gap-2 mt-1">
                               <Badge 
                                 variant="secondary" 
-                                className={`${getTierConfig(customer.tier).color} text-white`}
+                                className="text-white font-semibold shadow-md border-0"
+                                style={{ backgroundColor: getTierConfig(customer.tier).color }}
                               >
                                 {getTierIcon(customer.tier)}
                                 <span className="ml-1">{getTierConfig(customer.tier).name}</span>
@@ -1066,7 +1165,10 @@ const LoyaltyPage = () => {
                             </Button>
                             <Button 
                               size="sm"
-                              onClick={() => handleRedeemReward(customer.id, 1)}
+                              onClick={() => {
+                                setSelectedCustomerForRedeem(customer);
+                                setIsRedeemRewardOpen(true);
+                              }}
                             >
                               Resgatar
                             </Button>
@@ -1172,12 +1274,12 @@ const LoyaltyPage = () => {
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {rewards.map((reward) => (
-                      <Card key={reward.id} className={`${!reward.active ? 'opacity-60' : ''}`}>
+                      <Card key={reward.id} className={`${!reward.is_active ? 'opacity-60' : ''}`}>
                         <CardHeader>
                           <div className="flex items-center justify-between">
                             <CardTitle className="text-lg">{reward.name}</CardTitle>
-                            <Badge variant={reward.active ? 'default' : 'secondary'}>
-                              {reward.active ? 'Ativo' : 'Inativo'}
+                            <Badge variant={reward.is_active ? 'default' : 'secondary'}>
+                              {reward.is_active ? 'Ativo' : 'Inativo'}
                             </Badge>
                           </div>
                           <CardDescription>{reward.description}</CardDescription>
@@ -1188,10 +1290,10 @@ const LoyaltyPage = () => {
                               <span className="text-sm text-muted-foreground">Custo em pontos</span>
                               <span className="font-semibold text-purple-600">{reward.points_required} pts</span>
                             </div>
-                            {reward.value && (
+                            {reward.reward_value && (
                               <div className="flex items-center justify-between">
                                 <span className="text-sm text-muted-foreground">Valor</span>
-                                <span className="font-semibold">R$ {reward.value.toFixed(2)}</span>
+                                <span className="font-semibold">R$ {reward.reward_value.toFixed(2)}</span>
                               </div>
                             )}
                             <div className="flex gap-2">
@@ -1199,12 +1301,12 @@ const LoyaltyPage = () => {
                                 Editar
                               </Button>
                               <Button 
-                                variant={reward.active ? 'destructive' : 'default'} 
+                                variant={reward.is_active ? 'destructive' : 'default'} 
                                 size="sm" 
                                 className="flex-1"
-                                onClick={() => handleToggleReward(reward.id, reward.active)}
+                                onClick={() => handleToggleReward(reward.id, reward.is_active)}
                               >
-                                {reward.active ? 'Desativar' : 'Ativar'}
+                                {reward.is_active ? 'Desativar' : 'Ativar'}
                               </Button>
                             </div>
                           </div>
@@ -1241,7 +1343,10 @@ const LoyaltyPage = () => {
                     {loyaltyTiers.map((tier) => (
                       <Card key={tier.id} className="border-2 hover:shadow-lg transition-shadow">
                         <CardHeader className="text-center">
-                          <div className={`w-16 h-16 ${tier.color} rounded-full flex items-center justify-center text-white mx-auto mb-2`}>
+                          <div 
+                            className="w-16 h-16 rounded-full flex items-center justify-center text-white mx-auto mb-2 shadow-lg"
+                            style={{ backgroundColor: tier.color }}
+                          >
                             {getTierIcon(tier.slug, 'h-8 w-8')}
                           </div>
                           <CardTitle className="text-xl">{tier.name}</CardTitle>
@@ -1455,7 +1560,10 @@ const LoyaltyPage = () => {
                       
                       return (
                         <div key={tier.id} className="flex items-center gap-4">
-                          <div className={`w-8 h-8 ${tier.color} rounded-full flex items-center justify-center text-white`}>
+                          <div 
+                            className="w-8 h-8 rounded-full flex items-center justify-center text-white shadow-md"
+                            style={{ backgroundColor: tier.color }}
+                          >
                             {getTierIcon(tier.slug)}
                           </div>
                           <div className="flex-1">
@@ -1465,8 +1573,11 @@ const LoyaltyPage = () => {
                             </div>
                             <div className="w-full bg-gray-200 rounded-full h-2">
                               <div 
-                                className={`h-2 rounded-full ${tier.color}`}
-                                style={{ width: `${percentage}%` }}
+                                className="h-2 rounded-full"
+                                style={{ 
+                                  width: `${percentage}%`,
+                                  backgroundColor: tier.color
+                                }}
                               />
                             </div>
                           </div>
@@ -1593,6 +1704,56 @@ const LoyaltyPage = () => {
                   Salvar Alterações
                 </Button>
               </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal de Seleção de Recompensas */}
+        <Dialog open={isRedeemRewardOpen} onOpenChange={setIsRedeemRewardOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Resgatar Recompensa</DialogTitle>
+              <DialogDescription>
+                Selecione uma recompensa para {selectedCustomerForRedeem?.name}
+                <br />
+                Pontos disponíveis: {selectedCustomerForRedeem?.total_points || 0}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="grid gap-3">
+                {rewards.filter(reward => reward.is_active).map((reward) => {
+                  const canRedeem = (selectedCustomerForRedeem?.total_points || 0) >= reward.points_required;
+                  return (
+                    <div key={reward.id} className={`p-4 border rounded-lg ${
+                      canRedeem ? 'border-green-200 bg-green-50' : 'border-gray-200 bg-gray-50'
+                    }`}>
+                      <div className="flex justify-between items-start mb-2">
+                        <h4 className="font-medium">{reward.name}</h4>
+                        <Badge variant={canRedeem ? 'default' : 'secondary'}>
+                          {reward.points_required} pts
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground mb-3">{reward.description}</p>
+                      <Button 
+                        size="sm" 
+                        className="w-full"
+                        disabled={!canRedeem}
+                        onClick={() => {
+                          handleRedeemReward(selectedCustomerForRedeem.id, reward.id);
+                          setIsRedeemRewardOpen(false);
+                        }}
+                      >
+                        {canRedeem ? 'Resgatar' : 'Pontos Insuficientes'}
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+              {rewards.filter(reward => reward.is_active).length === 0 && (
+                <div className="text-center py-4 text-muted-foreground">
+                  Nenhuma recompensa ativa disponível
+                </div>
+              )}
             </div>
           </DialogContent>
         </Dialog>
