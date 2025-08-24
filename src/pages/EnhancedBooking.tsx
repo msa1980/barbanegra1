@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Calendar, Eye, User, Phone, Mail, MapPin, Star, Clock, LogOut } from 'lucide-react';
+import { Sparkles, Calendar, Eye, User, Phone, Mail, MapPin, Star, Clock, LogOut, Search } from 'lucide-react';
 import ServiceSelector from '@/components/ServiceSelector';
 import InteractiveCalendar from '@/components/InteractiveCalendar';
 import AppointmentViewer from '@/components/AppointmentViewer';
@@ -58,6 +58,14 @@ interface Appointment {
   total_duration: number;
 }
 
+interface Customer {
+  id: string;
+  name: string;
+  phone?: string;
+  email?: string;
+  created_at?: string;
+}
+
 interface SalonConfig {
   name: string;
   address: string;
@@ -73,7 +81,7 @@ interface SalonConfig {
 const EnhancedBooking = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
-  const { signOut } = useAuth();
+  const { signOut, user } = useAuth();
   const [activeTab, setActiveTab] = useState('book');
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -84,6 +92,12 @@ const EnhancedBooking = () => {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  
+  // Estados para busca de clientes
+  const [searchTerm, setSearchTerm] = useState('');
+  const [searchResults, setSearchResults] = useState<Customer[]>([]);
+  const [showSearchResults, setShowSearchResults] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [salonConfig, setSalonConfig] = useState<SalonConfig>({
     name: 'Beauty Salon',
     address: 'Rua das Flores, 123 - Centro',
@@ -287,6 +301,88 @@ const EnhancedBooking = () => {
       return total + (service?.duration_minutes || 0);
     }, 0);
   };
+
+  // Função para buscar dados do cliente autenticado
+  const searchCustomers = async (term: string) => {
+    if (!term || term.length < 2 || !user?.email) {
+      setSearchResults([]);
+      setShowSearchResults(false);
+      return;
+    }
+
+    try {
+      const { data, error } = await supabase
+        .from('customers')
+        .select('id, name, phone, email, created_at')
+        .eq('email', user.email)
+        .single();
+
+      if (error) {
+        if (error.code === 'PGRST116') {
+          // Nenhum cliente encontrado com este email
+          setSearchResults([]);
+          setShowSearchResults(false);
+        } else {
+          throw error;
+        }
+      } else if (data) {
+        // Verificar se os dados do cliente contêm o termo de busca
+        const matchesTerm = 
+          data.name?.toLowerCase().includes(term.toLowerCase()) ||
+          data.phone?.includes(term) ||
+          data.email?.toLowerCase().includes(term.toLowerCase());
+        
+        if (matchesTerm) {
+          setSearchResults([data]);
+          setShowSearchResults(true);
+        } else {
+          setSearchResults([]);
+          setShowSearchResults(false);
+        }
+      }
+    } catch (error) {
+      console.error('Erro ao buscar clientes:', error);
+      setSearchResults([]);
+      setShowSearchResults(false);
+    }
+  };
+
+  // Função para selecionar um cliente da busca
+  const selectCustomer = (customer: Customer) => {
+    setSelectedCustomer(customer);
+    setFormData(prev => ({
+      ...prev,
+      client_name: customer.name,
+      client_phone: customer.phone || '',
+      client_email: customer.email || ''
+    }));
+    setSearchTerm(customer.name);
+    setShowSearchResults(false);
+  };
+
+  // Função para limpar seleção de cliente
+  const clearCustomerSelection = () => {
+    setSelectedCustomer(null);
+    setSearchTerm('');
+    setFormData(prev => ({
+      ...prev,
+      client_name: '',
+      client_phone: '',
+      client_email: ''
+    }));
+    setShowSearchResults(false);
+  };
+
+  // Efeito para buscar clientes quando o termo de busca muda
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      if (searchTerm && !selectedCustomer) {
+        searchCustomers(searchTerm);
+      }
+    }, 300);
+
+    return () => clearTimeout(timeoutId);
+  }, [searchTerm, selectedCustomer]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -578,18 +674,97 @@ const EnhancedBooking = () => {
                 
                 <Card>
                   <CardHeader>
-                    <CardTitle>Dados do Cliente</CardTitle>
+                    <CardTitle className="flex items-center gap-2">
+                      <User className="h-5 w-5" />
+                      Dados do Cliente
+                    </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-4">
+                    {/* Campo de busca de cliente */}
+                    <div className="relative">
+                      <Label htmlFor="search_client">Buscar Meus Dados</Label>
+                      <div className="relative">
+                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                        <Input
+                          id="search_client"
+                          type="text"
+                          value={searchTerm}
+                          onChange={(e) => {
+                            setSearchTerm(e.target.value);
+                            if (selectedCustomer) {
+                              setSelectedCustomer(null);
+                            }
+                          }}
+                          placeholder="Digite seu nome, telefone ou email para preencher automaticamente..."
+                          className="pl-10"
+                        />
+                        {selectedCustomer && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="absolute right-2 top-1/2 transform -translate-y-1/2 h-6 w-6 p-0"
+                            onClick={clearCustomerSelection}
+                          >
+                            ×
+                          </Button>
+                        )}
+                      </div>
+                      
+                      {/* Resultados da busca */}
+                      {showSearchResults && searchResults.length > 0 && (
+                        <div className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-y-auto">
+                          {searchResults.map((customer) => (
+                            <div
+                              key={customer.id}
+                              className="p-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100 last:border-b-0"
+                              onClick={() => selectCustomer(customer)}
+                            >
+                              <div className="font-medium text-gray-900">{customer.name}</div>
+                              <div className="text-sm text-gray-600">
+                                {customer.phone && <span>{customer.phone}</span>}
+                                {customer.phone && customer.email && <span> • </span>}
+                                {customer.email && <span>{customer.email}</span>}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      
+                      {showSearchResults && searchResults.length === 0 && searchTerm.length >= 2 && (
+                        <div className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg p-3">
+                          <div className="text-sm text-gray-500">Nenhum dado encontrado para sua conta</div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Indicador de dados preenchidos */}
+                    {selectedCustomer && (
+                      <div className="bg-green-50 border border-green-200 rounded-md p-3">
+                        <div className="flex items-center gap-2 text-green-800">
+                          <User className="h-4 w-4" />
+                          <span className="font-medium">Dados preenchidos automaticamente:</span>
+                          <span>{selectedCustomer.name}</span>
+                        </div>
+                      </div>
+                    )}
+
                     <div>
                       <Label htmlFor="client_name">Nome *</Label>
                       <Input
                         id="client_name"
                         type="text"
                         value={formData.client_name}
-                        onChange={(e) => setFormData(prev => ({ ...prev, client_name: e.target.value }))}
+                        onChange={(e) => {
+                          setFormData(prev => ({ ...prev, client_name: e.target.value }));
+                          if (selectedCustomer) {
+                            setSelectedCustomer(null);
+                            setSearchTerm('');
+                          }
+                        }}
                         placeholder="Nome do cliente"
                         required
+                        className={selectedCustomer ? 'bg-green-50 border-green-200' : ''}
                       />
                     </div>
                     <div>
@@ -598,9 +773,16 @@ const EnhancedBooking = () => {
                         id="client_phone"
                         type="tel"
                         value={formData.client_phone}
-                        onChange={(e) => setFormData(prev => ({ ...prev, client_phone: e.target.value }))}
+                        onChange={(e) => {
+                          setFormData(prev => ({ ...prev, client_phone: e.target.value }));
+                          if (selectedCustomer) {
+                            setSelectedCustomer(null);
+                            setSearchTerm('');
+                          }
+                        }}
                         placeholder="(11) 99999-9999"
                         required
+                        className={selectedCustomer ? 'bg-green-50 border-green-200' : ''}
                       />
                     </div>
                     <div>
@@ -609,8 +791,15 @@ const EnhancedBooking = () => {
                         id="client_email"
                         type="email"
                         value={formData.client_email}
-                        onChange={(e) => setFormData(prev => ({ ...prev, client_email: e.target.value }))}
+                        onChange={(e) => {
+                          setFormData(prev => ({ ...prev, client_email: e.target.value }));
+                          if (selectedCustomer) {
+                            setSelectedCustomer(null);
+                            setSearchTerm('');
+                          }
+                        }}
                         placeholder="email@exemplo.com"
+                        className={selectedCustomer ? 'bg-green-50 border-green-200' : ''}
                       />
                     </div>
                     <div>
