@@ -30,152 +30,206 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [userType, setUserType] = useState<'admin' | 'customer' | null>(null);
 
   useEffect(() => {
-    // Set up auth state listener
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        console.log('Auth state changed:', event, session?.user?.email);
-        
-        if (event === 'SIGNED_OUT') {
-          setSession(null);
-          setUser(null);
-          setUserType(null);
-        } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
-          setSession(session);
-          setUser(session?.user ?? null);
-          // Verificar tipo de usuário quando fizer login
-          if (session?.user) {
-            console.log('AuthContext: Verificando tipo de usuário após login');
-            checkUserType(session.user).then((type) => {
-              console.log('AuthContext: Definindo userType como:', type);
-              setUserType(type);
-            });
-          }
-        } else {
-          setSession(session);
-          setUser(session?.user ?? null);
-          if (session?.user) {
-            checkUserType(session.user).then(setUserType);
-          }
-        }
-        
-        setLoading(false);
-      }
-    );
-
-    // Get initial session with error handling
+    // Inicializar estado sem Supabase Auth
     const initializeAuth = async () => {
       try {
-        const { data: { session }, error } = await supabase.auth.getSession();
-        
-        if (error) {
-          console.error('Error getting session:', error);
-          // If there's an error getting session, clear any stored auth data
-          await supabase.auth.signOut();
-          setSession(null);
-          setUser(null);
-        } else {
-          setSession(session);
-          setUser(session?.user ?? null);
-          // Verificar tipo de usuário na inicialização
-          if (session?.user) {
-            console.log('AuthContext: Verificando tipo de usuário na inicialização');
-            checkUserType(session.user).then((type) => {
-              console.log('AuthContext: Definindo userType na inicialização como:', type);
-              setUserType(type);
-            });
-          }
-        }
+        // Não há sessão persistente sem Supabase Auth
+        // Usuário precisa fazer login a cada sessão
+        setSession(null);
+        setUser(null);
+        setUserType(null);
       } catch (error) {
         console.error('Failed to initialize auth:', error);
         setSession(null);
         setUser(null);
+        setUserType(null);
       } finally {
         setLoading(false);
       }
     };
 
     initializeAuth();
-
-    return () => subscription.unsubscribe();
   }, []);
 
   const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    return { error };
+    // Remover autenticação do Supabase Auth - usar apenas tabela customers
+    // const { error } = await supabase.auth.signInWithPassword({
+    //   email,
+    //   password,
+    // });
+    // return { error };
+
+    try {
+      // Primeiro, verificar se é um funcionário (admin)
+      const { data: employee, error: employeeError } = await supabase
+        .from('employees')
+        .select('id, name, email')
+        .eq('email', email)
+        .single();
+
+      if (employee && !employeeError) {
+        // É um funcionário/admin
+        const mockUser = {
+          id: employee.id,
+          email: employee.email,
+          user_metadata: { name: employee.name }
+        };
+
+        const mockSession = {
+          user: mockUser,
+          access_token: 'mock_token',
+          expires_at: Date.now() + 3600000 // 1 hora
+        };
+
+        // Definir estado como admin
+        setUser(mockUser as any);
+        setSession(mockSession as any);
+        setUserType('admin');
+
+        return { error: null };
+      }
+
+      // Se não é funcionário, verificar se é cliente
+      const { data: customer, error: customerError } = await supabase
+        .from('customers')
+        .select('id, name, email')
+        .eq('email', email)
+        .single();
+
+      if (customer && !customerError) {
+        // É um cliente
+        const mockUser = {
+          id: customer.id,
+          email: customer.email,
+          user_metadata: { name: customer.name }
+        };
+
+        const mockSession = {
+          user: mockUser,
+          access_token: 'mock_token',
+          expires_at: Date.now() + 3600000 // 1 hora
+        };
+
+        // Definir estado como customer
+        setUser(mockUser as any);
+        setSession(mockSession as any);
+        setUserType('customer');
+
+        return { error: null };
+      }
+
+      // Se não encontrou nem funcionário nem cliente
+      return { error: { message: 'Email não encontrado.' } };
+      
+    } catch (error) {
+      console.error('Erro no login:', error);
+      return { error: { message: 'Erro ao fazer login. Tente novamente.' } };
+    }
   };
 
   const signUp = async (email: string, password: string, fullName?: string, phone?: string) => {
-    const redirectUrl = `${window.location.origin}/`;
-    
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: redirectUrl
+    // Remover criação no Firebase/Supabase Auth - usar apenas tabela customers
+    // const redirectUrl = `${window.location.origin}/`;
+    // 
+    // const { data, error } = await supabase.auth.signUp({
+    //   email,
+    //   password,
+    //   options: {
+    //     emailRedirectTo: redirectUrl
+    //   }
+    // });
+
+    // Criar registro apenas na tabela customers
+    try {
+      // Verificar se já existe um registro para este email
+      const { data: existingCustomer } = await supabase
+        .from('customers')
+        .select('id')
+        .eq('email', email)
+        .single();
+
+      // Se já existe, retornar erro
+      if (existingCustomer) {
+        return { error: { message: 'Já existe uma conta com este email.' } };
       }
-    });
 
-    // Se o cadastro foi bem-sucedido, criar registro na tabela customers
-    if (!error && data.user) {
-      try {
-        // Verificar se já existe um registro para este email
-        const { data: existingCustomer } = await supabase
-          .from('customers')
-          .select('id')
-          .eq('email', email)
-          .single();
-
-        // Se não existe, criar novo registro
-        if (!existingCustomer) {
-          const { error: customerError } = await supabase
-            .from('customers')
-            .insert([
-              {
-                name: fullName || 'Cliente',
-                email: email,
-                phone: phone || '',
-                created_at: new Date().toISOString()
-              }
-            ]);
-          
-          if (customerError) {
-            console.error('Erro ao criar registro do cliente:', customerError);
-            // Retornar erro se não conseguir criar o registro do cliente
-            return { error: { message: 'Erro ao criar conta do cliente. Tente novamente.' } };
+      // Criar novo registro na tabela customers
+      const { data: newCustomer, error: customerError } = await supabase
+        .from('customers')
+        .insert([
+          {
+            name: fullName || 'Cliente',
+            email: email,
+            phone: phone || '',
+            created_at: new Date().toISOString()
           }
-        }
-      } catch (customerError) {
+        ])
+        .select()
+        .single();
+      
+      if (customerError) {
         console.error('Erro ao criar registro do cliente:', customerError);
         return { error: { message: 'Erro ao criar conta do cliente. Tente novamente.' } };
       }
-    }
 
-    return { error };
+      // Simular usuário logado após cadastro bem-sucedido
+      const mockUser = {
+        id: newCustomer.id,
+        email: newCustomer.email,
+        user_metadata: { full_name: newCustomer.name },
+        app_metadata: {},
+        aud: 'authenticated',
+        created_at: newCustomer.created_at
+      } as User;
+
+      const mockSession = {
+        access_token: 'mock-token',
+        refresh_token: 'mock-refresh-token',
+        expires_in: 3600,
+        token_type: 'bearer',
+        user: mockUser
+      } as Session;
+
+      // Definir estado do usuário
+      setUser(mockUser);
+      setSession(mockSession);
+      setUserType('customer');
+
+      // Retornar sucesso
+      return { error: null };
+      
+    } catch (customerError) {
+      console.error('Erro ao criar registro do cliente:', customerError);
+      return { error: { message: 'Erro ao criar conta do cliente. Tente novamente.' } };
+    }
   };
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    // Remover logout do Supabase Auth - limpar estado manualmente
+    // await supabase.auth.signOut();
+    
+    // Limpar estado manualmente
+    setUser(null);
+    setSession(null);
+    setUserType(null);
   };
 
-  const checkUserType = async (sessionUser?: User | null): Promise<'admin' | 'customer' | null> => {
-    const currentUser = sessionUser || user;
+  const checkUserType = async (currentUser?: User): Promise<'admin' | 'customer' | null> => {
+    const userToCheck = currentUser || user;
     
-    if (!currentUser?.email) {
+    if (!userToCheck || !userToCheck.email) {
       console.log('checkUserType: Nenhum usuário logado');
       return null;
     }
 
-    console.log('checkUserType: Verificando tipo para email:', currentUser.email);
+    console.log('checkUserType: Verificando tipo para email:', userToCheck.email);
 
     try {
       // Primeiro verifica se o usuário existe na tabela customers
       const { data: customer, error: customerError } = await supabase
         .from('customers')
         .select('id')
-        .eq('email', currentUser.email)
+        .eq('email', userToCheck.email)
         .single();
 
       console.log('checkUserType: Resultado da consulta customers - customer:', customer, 'error:', customerError);
@@ -189,7 +243,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const { data: employee, error: employeeError } = await supabase
         .from('employees')
         .select('id')
-        .eq('email', currentUser.email)
+        .eq('email', userToCheck.email)
         .single();
 
       console.log('checkUserType: Resultado da consulta employees - employee:', employee, 'error:', employeeError);
