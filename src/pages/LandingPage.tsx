@@ -115,20 +115,7 @@ export default function LandingPage() {
               </div>
             </div>
             
-            <div className="flex items-center space-x-3">
-              <Link to="/public-login">
-                <Button variant="outline" size="sm" className="border-rose-200 text-rose-600 hover:bg-rose-50">
-                  <Users className="h-4 w-4 mr-2" />
-                  Área do Cliente
-                </Button>
-              </Link>
-              <Link to="/admin-login">
-                <Button variant="outline" size="sm" className="border-blue-200 text-blue-600 hover:bg-blue-50">
-                  <Shield className="h-4 w-4 mr-2" />
-                  Área Administrativa
-                </Button>
-              </Link>
-            </div>
+
           </div>
         </div>
       </header>
