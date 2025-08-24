@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate, Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -19,18 +19,16 @@ export default function PublicLogin() {
   const { toast } = useToast();
   const navigate = useNavigate();
 
-  // Redirecionar clientes para página de agendamento
+  // Redirecionar apenas usuários já logados (não após registro)
   useEffect(() => {
-    // Aguarda o userType ser definido (não null) antes de redirecionar
-    if (user && userType !== null) {
+    if (user && userType !== null && !isSignUp) {
       if (userType === 'customer') {
         navigate('/enhanced-booking', { replace: true });
-      } else if (userType === 'admin') {
-        // Se um admin tentar acessar área pública, redirecionar para dashboard
+      } else if (userType === 'admin' || userType === 'superadmin') {
         navigate('/dashboard', { replace: true });
       }
     }
-  }, [user, userType, navigate]);
+  }, [user, userType, isSignUp, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,6 +50,10 @@ export default function PublicLogin() {
           title: "Sucesso",
           description: "Conta criada com sucesso! Redirecionando para agendamento...",
         });
+        // Redirecionar imediatamente após registro bem-sucedido
+        setTimeout(() => {
+          navigate('/enhanced-booking', { replace: true });
+        }, 1000);
       } else {
         toast({
           title: "Sucesso",

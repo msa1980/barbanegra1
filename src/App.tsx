@@ -44,16 +44,13 @@ function App() {
                   <Route path="/admin-login" element={<AdminLogin />} />
                   <Route path="/booking" element={<PublicBooking />} />
                   
+                  {/* Rota pública para clientes logados */}
+                  <Route path="/enhanced-booking" element={<EnhancedBooking />} />
+                  
                   {/* Rotas protegidas para funcionários (admin e superadmin) */}
                   <Route path="/dashboard" element={
                     <ProtectedRoute requiredPermission="canViewAppointments">
                       <Index />
-                    </ProtectedRoute>
-                  } />
-                  
-                  <Route path="/enhanced-booking" element={
-                    <ProtectedRoute requiredPermission="canManageAppointments">
-                      <EnhancedBooking />
                     </ProtectedRoute>
                   } />
                   
