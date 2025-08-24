@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { uploadImage, validateImageFile, createPreviewUrl, revokePreviewUrl } from '@/lib/imageUpload';
 import DashboardLayout from "@/components/DashboardLayout";
 import { formatDateOnlyBR } from "@/lib/dateUtils";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface Product {
   id: string;
@@ -162,7 +163,15 @@ const Settings = () => {
   });
   const [employeesLoading, setEmployeesLoading] = useState(false);
 
+  // Estado para alteração de senha
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: ''
+  });
+
   const { toast } = useToast();
+  const { user } = useAuth();
 
   useEffect(() => {
     fetchProducts();
@@ -175,6 +184,84 @@ const Settings = () => {
       title: "Configurações gerais salvas",
       description: "As configurações gerais foram atualizadas com sucesso.",
     });
+  };
+
+  const handlePasswordChange = async () => {
+    try {
+      // Validações
+      if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+        toast({
+          title: "Erro",
+          description: "A nova senha e a confirmação não coincidem.",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      if (passwordForm.newPassword.length < 6) {
+        toast({
+          title: "Erro",
+          description: "A nova senha deve ter pelo menos 6 caracteres.",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      if (!user?.email) {
+        toast({
+          title: "Erro",
+          description: "Usuário não encontrado.",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      // Verificar senha atual
+      const { data: currentEmployee, error: fetchError } = await supabase
+        .from('employees')
+        .select('*')
+        .eq('email', user.email)
+        .eq('password', passwordForm.currentPassword)
+        .single();
+
+      if (fetchError || !currentEmployee) {
+        toast({
+          title: "Erro",
+          description: "Senha atual incorreta.",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      // Atualizar senha
+      const { error: updateError } = await supabase
+        .from('employees')
+        .update({ password: passwordForm.newPassword })
+        .eq('email', user.email);
+
+      if (updateError) {
+        throw updateError;
+      }
+
+      // Limpar formulário
+      setPasswordForm({
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: ''
+      });
+
+      toast({
+        title: "Senha alterada",
+        description: "Sua senha foi alterada com sucesso.",
+      });
+    } catch (error) {
+      console.error('Erro ao alterar senha:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível alterar a senha. Tente novamente.",
+        variant: "destructive"
+      });
+    }
   };
 
   const handleBookingHourChange = (day: string, field: 'open' | 'close' | 'closed', value: string | boolean) => {
@@ -1015,6 +1102,62 @@ const Settings = () => {
                       </div>
                     </div>
                   </div>
+                </div>
+                
+                {/* Seção de Segurança */}
+                <div className="space-y-4 pt-4 border-t border-gray-200">
+                  <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                    <User className="h-5 w-5" />
+                    Segurança
+                  </h3>
+                  
+                  <Card className="bg-gray-50">
+                    <CardHeader>
+                      <CardTitle className="text-base">Alterar Senha do Administrador</CardTitle>
+                      <CardDescription>Altere a senha de acesso ao painel administrativo</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="current-password">Senha Atual</Label>
+                          <Input
+                            id="current-password"
+                            type="password"
+                            value={passwordForm.currentPassword}
+                            onChange={(e) => setPasswordForm(prev => ({ ...prev, currentPassword: e.target.value }))}
+                            placeholder="Digite sua senha atual"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="new-password">Nova Senha</Label>
+                          <Input
+                            id="new-password"
+                            type="password"
+                            value={passwordForm.newPassword}
+                            onChange={(e) => setPasswordForm(prev => ({ ...prev, newPassword: e.target.value }))}
+                            placeholder="Digite a nova senha"
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="confirm-password">Confirmar Nova Senha</Label>
+                        <Input
+                          id="confirm-password"
+                          type="password"
+                          value={passwordForm.confirmPassword}
+                          onChange={(e) => setPasswordForm(prev => ({ ...prev, confirmPassword: e.target.value }))}
+                          placeholder="Confirme a nova senha"
+                        />
+                      </div>
+                      <Button 
+                        onClick={handlePasswordChange} 
+                        disabled={!passwordForm.currentPassword || !passwordForm.newPassword || !passwordForm.confirmPassword}
+                        className="w-full sm:w-auto"
+                      >
+                        Alterar Senha
+                      </Button>
+                    </CardContent>
+                  </Card>
                 </div>
                 
                 <Button onClick={handleGeneralSettingsSave} className="w-full sm:w-auto">
