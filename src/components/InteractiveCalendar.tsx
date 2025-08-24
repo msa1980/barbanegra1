@@ -399,15 +399,15 @@ const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
                     <div className="space-y-2">
                       <label className="text-sm font-medium text-gray-700">Profissional:</label>
                       <div className="flex flex-wrap gap-2">
-                        <Button
+                        {/* <Button
                           variant={!selectedEmployee ? "default" : "outline"}
                           size="sm"
                           onClick={() => onEmployeeSelect('')}
                           className="text-xs"
                         >
                           Qualquer um
-                        </Button>
-                        {employees.map(employee => (
+                        </Button> */}
+                        {employees.filter(employee => employee.name !== 'Administrador').map(employee => (
                           <Button
                             key={employee.id}
                             variant={selectedEmployee === employee.id ? "default" : "outline"}

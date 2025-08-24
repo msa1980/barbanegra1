@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Calendar, Clock, User, Phone, Mail, Search, Filter, Eye, EyeOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { formatDateBR } from '@/lib/dateUtils';
+import { formatDateBR, formatDateOnlyBR, formatTimeOnlyBR } from '@/lib/dateUtils';
 
 interface Appointment {
   id: string;
@@ -306,11 +306,11 @@ const AppointmentViewer: React.FC<AppointmentViewerProps> = ({
                         <div className="flex items-center gap-4 text-sm text-gray-600">
                           <div className="flex items-center gap-1">
                             <Calendar className="w-4 h-4" />
-                            <span className="font-medium">{formatDateBR(appointment.appointment_date)}</span>
+                            <span className="font-medium">{formatDateOnlyBR(appointment.appointment_date)}</span>
                           </div>
                           <div className="flex items-center gap-1">
                             <Clock className="w-4 h-4" />
-                            <span className="font-medium">{appointment.appointment_time}</span>
+                            <span className="font-medium">{formatTimeOnlyBR(`2000-01-01T${appointment.appointment_time}`)}</span>
                           </div>
                           {appointment.employee_name && (
                             <div className="flex items-center gap-1">

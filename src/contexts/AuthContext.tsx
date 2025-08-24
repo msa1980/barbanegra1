@@ -118,25 +118,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     });
 
-    // Se o cadastro foi bem-sucedido e temos dados do usuário, criar registro na tabela customers
-    if (!error && data.user && fullName && phone) {
+    // Se o cadastro foi bem-sucedido, criar registro na tabela customers
+    if (!error && data.user) {
       try {
-        const { error: customerError } = await supabase
+        // Verificar se já existe um registro para este email
+        const { data: existingCustomer } = await supabase
           .from('customers')
-          .insert([
-            {
-              name: fullName,
-              email: email,
-              phone: phone,
-              created_at: new Date().toISOString()
-            }
-          ]);
-        
-        if (customerError) {
-          console.error('Erro ao criar registro do cliente:', customerError);
+          .select('id')
+          .eq('email', email)
+          .single();
+
+        // Se não existe, criar novo registro
+        if (!existingCustomer) {
+          const { error: customerError } = await supabase
+            .from('customers')
+            .insert([
+              {
+                name: fullName || 'Cliente',
+                email: email,
+                phone: phone || '',
+                created_at: new Date().toISOString()
+              }
+            ]);
+          
+          if (customerError) {
+            console.error('Erro ao criar registro do cliente:', customerError);
+            // Retornar erro se não conseguir criar o registro do cliente
+            return { error: { message: 'Erro ao criar conta do cliente. Tente novamente.' } };
+          }
         }
       } catch (customerError) {
         console.error('Erro ao criar registro do cliente:', customerError);
+        return { error: { message: 'Erro ao criar conta do cliente. Tente novamente.' } };
       }
     }
 
@@ -158,25 +171,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     console.log('checkUserType: Verificando tipo para email:', currentUser.email);
 
     try {
-      // Verifica se o usuário existe na tabela customers
-      const { data: customer, error } = await supabase
+      // Primeiro verifica se o usuário existe na tabela customers
+      const { data: customer, error: customerError } = await supabase
         .from('customers')
         .select('id')
         .eq('email', currentUser.email)
         .single();
 
-      console.log('checkUserType: Resultado da consulta - customer:', customer, 'error:', error);
+      console.log('checkUserType: Resultado da consulta customers - customer:', customer, 'error:', customerError);
 
-      if (!error && customer) {
+      if (!customerError && customer) {
         console.log('checkUserType: Usuário é CUSTOMER');
         return 'customer';
-      } else {
+      }
+
+      // Se não é customer, verifica se existe na tabela employees (admins)
+      const { data: employee, error: employeeError } = await supabase
+        .from('employees')
+        .select('id')
+        .eq('email', currentUser.email)
+        .single();
+
+      console.log('checkUserType: Resultado da consulta employees - employee:', employee, 'error:', employeeError);
+
+      if (!employeeError && employee) {
         console.log('checkUserType: Usuário é ADMIN');
         return 'admin';
       }
+
+      // Se não está em nenhuma tabela, retorna null
+      console.log('checkUserType: Usuário não encontrado em nenhuma tabela');
+      return null;
     } catch (error) {
       console.error('Erro ao verificar tipo de usuário:', error);
-      return 'admin'; // Default para admin em caso de erro
+      return null; // Retorna null em caso de erro
     }
   };
 

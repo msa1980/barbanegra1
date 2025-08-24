@@ -12,7 +12,7 @@ import { Sparkles, Calendar, Eye, User, Phone, Mail, MapPin, Star, Clock, LogOut
 import ServiceSelector from '@/components/ServiceSelector';
 import InteractiveCalendar from '@/components/InteractiveCalendar';
 import AppointmentViewer from '@/components/AppointmentViewer';
-import { formatDateBR, formatDateOnlyBR } from '@/lib/dateUtils';
+import { formatDateBR, formatDateOnlyBR, datetimeLocalToISOBR, getNowDatetimeLocalBR } from '@/lib/dateUtils';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -78,6 +78,7 @@ const EnhancedBooking = () => {
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [showClientInfo, setShowClientInfo] = useState(false);
+
   
   // Estados para dados
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -119,6 +120,8 @@ const EnhancedBooking = () => {
     fetchSalonConfig();
   }, []);
 
+
+
   const fetchSalonConfig = async () => {
     try {
       const { data, error } = await supabase
@@ -134,6 +137,12 @@ const EnhancedBooking = () => {
       }
 
       if (data) {
+        // Priorizar horários de agendamento se configurados, senão usar horários gerais
+        const openingHours = data.opening_hours || {};
+        const hoursToUse = (openingHours.booking_hours_configured && openingHours.booking_hours) 
+          ? openingHours.booking_hours 
+          : openingHours;
+        
         setSalonConfig({
           name: data.name || 'Beauty Salon',
           address: data.address || 'Rua das Flores, 123 - Centro',
@@ -141,14 +150,14 @@ const EnhancedBooking = () => {
           email: data.email || 'contato@salao.com',
           logoUrl: data.logo_url || '',
           welcomeImageUrl: data.welcome_image_url || '',
-          opening_hours: data.opening_hours ? {
-            segunda: data.opening_hours.monday || { open: '08:00', close: '18:00', closed: false },
-            terca: data.opening_hours.tuesday || { open: '08:00', close: '18:00', closed: false },
-            quarta: data.opening_hours.wednesday || { open: '08:00', close: '18:00', closed: false },
-            quinta: data.opening_hours.thursday || { open: '08:00', close: '18:00', closed: false },
-            sexta: data.opening_hours.friday || { open: '08:00', close: '18:00', closed: false },
-            sabado: data.opening_hours.saturday || { open: '08:00', close: '16:00', closed: false },
-            domingo: data.opening_hours.sunday || { open: '08:00', close: '16:00', closed: true }
+          opening_hours: hoursToUse ? {
+            segunda: hoursToUse.segunda || { open: '08:00', close: '18:00', closed: false },
+            terca: hoursToUse.terca || { open: '08:00', close: '18:00', closed: false },
+            quarta: hoursToUse.quarta || { open: '08:00', close: '18:00', closed: false },
+            quinta: hoursToUse.quinta || { open: '08:00', close: '18:00', closed: false },
+            sexta: hoursToUse.sexta || { open: '08:00', close: '18:00', closed: false },
+            sabado: hoursToUse.sabado || { open: '08:00', close: '16:00', closed: false },
+            domingo: hoursToUse.domingo || { open: '08:00', close: '16:00', closed: true }
           } : {
             segunda: { open: '08:00', close: '18:00', closed: false },
             terca: { open: '08:00', close: '18:00', closed: false },
@@ -434,6 +443,8 @@ const EnhancedBooking = () => {
     }).format(price);
   };
 
+
+
   const handleLogout = async () => {
     try {
       // Fazer logout através do Supabase
@@ -547,96 +558,73 @@ const EnhancedBooking = () => {
 
             <TabsContent value="book" className="space-y-8">
               <form onSubmit={handleSubmit} className="space-y-8">
-                {/* Seleção de Serviços */}
                 <ServiceSelector
                   services={services}
                   selectedServices={formData.service_ids}
                   onServiceToggle={handleServiceToggle}
-                  loading={loading}
                 />
-
-                {/* Calendário e Horários */}
-                {formData.service_ids.length > 0 && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5 }}
-                  >
-                    <InteractiveCalendar
-                      selectedDate={formData.appointment_date}
-                      selectedTime={formData.appointment_time}
-                      onDateSelect={handleDateSelect}
-                      onTimeSelect={handleTimeSelect}
-                      employees={employees}
-                      selectedEmployee={formData.employee_id}
-                      onEmployeeSelect={handleEmployeeSelect}
-                      serviceDuration={calculateTotalDuration()}
-                      loading={loading}
-                    />
-                  </motion.div>
-                )}
-
-                {/* Dados do Cliente */}
-                {formData.appointment_date && formData.appointment_time && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5 }}
-                  >
-                    <Card>
-                      <CardHeader>
-                        <CardTitle className="text-xl flex items-center gap-2">
-                          <User className="w-5 h-5" />
-                          Seus Dados
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent className="space-y-4">
-                        <div className="grid md:grid-cols-2 gap-4">
-                          <div className="space-y-2">
-                            <Label htmlFor="client_name">Nome Completo *</Label>
-                            <Input
-                              id="client_name"
-                              value={formData.client_name}
-                              onChange={(e) => setFormData(prev => ({ ...prev, client_name: e.target.value }))}
-                              required
-                              placeholder="Seu nome completo"
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label htmlFor="client_phone">Telefone *</Label>
-                            <Input
-                              id="client_phone"
-                              value={formData.client_phone}
-                              onChange={(e) => setFormData(prev => ({ ...prev, client_phone: e.target.value }))}
-                              required
-                              placeholder="(11) 99999-9999"
-                            />
-                          </div>
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="client_email">E-mail</Label>
-                          <Input
-                            id="client_email"
-                            type="email"
-                            value={formData.client_email}
-                            onChange={(e) => setFormData(prev => ({ ...prev, client_email: e.target.value }))}
-                            placeholder="seu@email.com"
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="notes">Observações</Label>
-                          <Textarea
-                            id="notes"
-                            value={formData.notes}
-                            onChange={(e) => setFormData(prev => ({ ...prev, notes: e.target.value }))}
-                            placeholder="Alguma observação especial..."
-                            rows={3}
-                          />
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </motion.div>
-                )}
+                
+                <InteractiveCalendar
+                  selectedDate={formData.appointment_date}
+                  selectedTime={formData.appointment_time}
+                  selectedEmployee={formData.employee_id}
+                  onDateSelect={handleDateSelect}
+                  onTimeSelect={handleTimeSelect}
+                  onEmployeeSelect={handleEmployeeSelect}
+                  employees={employees}
+                  services={services}
+                  selectedServices={formData.service_ids}
+                />
+                
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Dados do Cliente</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <Label htmlFor="client_name">Nome *</Label>
+                      <Input
+                        id="client_name"
+                        type="text"
+                        value={formData.client_name}
+                        onChange={(e) => setFormData(prev => ({ ...prev, client_name: e.target.value }))}
+                        placeholder="Nome do cliente"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="client_phone">Telefone *</Label>
+                      <Input
+                        id="client_phone"
+                        type="tel"
+                        value={formData.client_phone}
+                        onChange={(e) => setFormData(prev => ({ ...prev, client_phone: e.target.value }))}
+                        placeholder="(11) 99999-9999"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="client_email">E-mail</Label>
+                      <Input
+                        id="client_email"
+                        type="email"
+                        value={formData.client_email}
+                        onChange={(e) => setFormData(prev => ({ ...prev, client_email: e.target.value }))}
+                        placeholder="email@exemplo.com"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="notes">Observações</Label>
+                      <Textarea
+                        id="notes"
+                        value={formData.notes}
+                        onChange={(e) => setFormData(prev => ({ ...prev, notes: e.target.value }))}
+                        placeholder="Observações adicionais"
+                        rows={3}
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
 
                 {/* Resumo e Confirmação */}
                 {formData.service_ids.length > 0 && formData.appointment_date && formData.appointment_time && formData.client_name && formData.client_phone && (

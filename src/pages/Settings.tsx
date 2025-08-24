@@ -108,6 +108,16 @@ const Settings = () => {
   const [isProductDialogOpen, setIsProductDialogOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [productsLoading, setProductsLoading] = useState(false);
+  const [isBookingHoursDialogOpen, setIsBookingHoursDialogOpen] = useState(false);
+  const [bookingHours, setBookingHours] = useState({
+    segunda: { open: '09:00', close: '18:00', closed: false },
+    terca: { open: '09:00', close: '18:00', closed: false },
+    quarta: { open: '09:00', close: '18:00', closed: false },
+    quinta: { open: '09:00', close: '18:00', closed: false },
+    sexta: { open: '09:00', close: '18:00', closed: false },
+    sabado: { open: '09:00', close: '16:00', closed: false },
+    domingo: { open: '09:00', close: '16:00', closed: true }
+  });
   const [productFormData, setProductFormData] = useState({
     name: '',
     description: '',
@@ -189,6 +199,16 @@ const Settings = () => {
     }
   };
 
+  const handleBookingHourChange = (day: string, field: 'open' | 'close' | 'closed', value: string | boolean) => {
+    setBookingHours(prev => ({
+      ...prev,
+      [day]: {
+        ...prev[day],
+        [field]: value
+      }
+    }));
+  };
+
   const handleOpeningHoursSave = async () => {
     try {
       const { error } = await supabase
@@ -208,6 +228,50 @@ const Settings = () => {
       toast({
         title: "Erro",
         description: "Não foi possível salvar os horários.",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const handleConfigureBookingHours = () => {
+    // Inicializar com os horários atuais do salão
+    setBookingHours(salonConfig.openingHours);
+    setIsBookingHoursDialogOpen(true);
+  };
+
+  const handleSaveBookingHours = async () => {
+    try {
+      const updatedOpeningHours = {
+        ...salonConfig.openingHours,
+        booking_hours: bookingHours,
+        booking_hours_last_updated: new Date().toISOString(),
+        booking_hours_configured: true
+      };
+
+      const { error } = await supabase
+        .from('salon_config')
+        .upsert({
+          opening_hours: updatedOpeningHours
+        });
+
+      if (error) throw error;
+
+      setSalonConfig(prev => ({
+        ...prev,
+        openingHours: updatedOpeningHours
+      }));
+
+      setIsBookingHoursDialogOpen(false);
+      
+      toast({
+        title: "Horários de agendamento configurados",
+        description: "Os horários específicos para agendamento foram configurados com sucesso.",
+      });
+    } catch (error) {
+      console.error('Erro ao configurar horários de agendamento:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível configurar os horários de agendamento.",
         variant: "destructive"
       });
     }
@@ -1395,9 +1459,18 @@ const Settings = () => {
                         </div>
                       );
                     })}
-                  <Button onClick={handleOpeningHoursSave} className="w-full sm:w-auto">
-                    Salvar Horários do Salão
-                  </Button>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <Button onClick={handleOpeningHoursSave} className="w-full sm:w-auto">
+                      Salvar Horários do Salão
+                    </Button>
+                    <Button 
+                      onClick={handleConfigureBookingHours} 
+                      variant="outline" 
+                      className="w-full sm:w-auto"
+                    >
+                      Configurar Horários de Agendamento
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             </div>
@@ -1738,6 +1811,80 @@ const Settings = () => {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Modal de Configuração de Horários de Agendamento */}
+      <Dialog open={isBookingHoursDialogOpen} onOpenChange={setIsBookingHoursDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Configurar Horários de Agendamento</DialogTitle>
+            <DialogDescription>
+              Configure os horários específicos para agendamentos online. Estes horários podem ser diferentes dos horários de funcionamento do salão.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 max-h-96 overflow-y-auto">
+            {Object.entries(bookingHours).map(([day, hours]) => {
+              const dayNames: { [key: string]: string } = {
+                segunda: 'Segunda-feira',
+                terca: 'Terça-feira',
+                quarta: 'Quarta-feira',
+                quinta: 'Quinta-feira',
+                sexta: 'Sexta-feira',
+                sabado: 'Sábado',
+                domingo: 'Domingo'
+              };
+              
+              return (
+                <div key={day} className="flex items-center space-x-4 p-3 border rounded-lg">
+                  <div className="w-32">
+                    <Label className="font-medium">{dayNames[day]}</Label>
+                  </div>
+                  
+                  <div className="flex items-center space-x-2">
+                    <Switch
+                      checked={!hours.closed}
+                      onCheckedChange={(checked) => handleBookingHourChange(day, 'closed', !checked)}
+                    />
+                    <Label className="text-sm">{hours.closed ? 'Fechado' : 'Aberto'}</Label>
+                  </div>
+                  
+                  {!hours.closed && (
+                    <div className="flex items-center space-x-2">
+                      <div>
+                        <Label className="text-xs text-gray-500">Abertura</Label>
+                        <Input
+                          type="time"
+                          value={hours.open}
+                          onChange={(e) => handleBookingHourChange(day, 'open', e.target.value)}
+                          className="w-24"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs text-gray-500">Fechamento</Label>
+                        <Input
+                          type="time"
+                          value={hours.close}
+                          onChange={(e) => handleBookingHourChange(day, 'close', e.target.value)}
+                          className="w-24"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsBookingHoursDialogOpen(false)}>
+              Cancelar
+            </Button>
+            <Button onClick={handleSaveBookingHours}>
+              Salvar Horários
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };
