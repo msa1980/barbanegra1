@@ -14,7 +14,7 @@ interface Employee {
   id: string;
   name: string;
   specialties?: string[];
-  working_hours?: {
+  schedule?: {
     [key: string]: { open: string; close: string; closed: boolean };
   };
 }
@@ -109,7 +109,7 @@ const PublicBooking = () => {
     try {
       const { data, error } = await supabase
         .from('employees')
-        .select('id, name, specialties, working_hours')
+        .select('id, name, specialties, schedule')
         .eq('is_active', true)
         .order('name');
 
@@ -169,7 +169,7 @@ const PublicBooking = () => {
       const { data, error } = await supabase
         .from('services')
         .select('*')
-        .eq('active', true)
+        .eq('is_active', true)
         .order('name');
 
       if (error) throw error;
@@ -212,10 +212,10 @@ const PublicBooking = () => {
     if (!employeeId || !date) return [];
 
     const employee = employees.find(emp => emp.id === employeeId);
-    if (!employee || !employee.working_hours) return [];
+    if (!employee || !employee.schedule) return [];
 
     const dayOfWeek = getDayOfWeek(date);
-    const workingHours = employee.working_hours[dayOfWeek];
+    const workingHours = employee.schedule[dayOfWeek];
     
     if (!workingHours || workingHours.closed) return [];
 
@@ -630,7 +630,7 @@ const PublicBooking = () => {
                             (() => {
                               const employee = employees.find(emp => emp.id === formData.employee_id);
                               const dayOfWeek = getDayOfWeek(formData.appointment_date);
-                              const workingHours = employee?.working_hours?.[dayOfWeek];
+                              const workingHours = employee?.schedule?.[dayOfWeek];
                               
                               if (workingHours?.closed) {
                                 return `Profissional não trabalha neste dia`;

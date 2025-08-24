@@ -8,17 +8,19 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Calendar, Eye, User, Phone, Mail, MapPin, Star, Clock } from 'lucide-react';
+import { Sparkles, Calendar, Eye, User, Phone, Mail, MapPin, Star, Clock, LogOut } from 'lucide-react';
 import ServiceSelector from '@/components/ServiceSelector';
 import InteractiveCalendar from '@/components/InteractiveCalendar';
 import AppointmentViewer from '@/components/AppointmentViewer';
 import { formatDateBR, formatDateOnlyBR } from '@/lib/dateUtils';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface Employee {
   id: string;
   name: string;
   specialties?: string[];
-  working_hours?: {
+  schedule?: {
     [key: string]: {
       open: string;
       close: string;
@@ -50,14 +52,28 @@ interface Appointment {
     duration_minutes: number;
   }>;
   employee_name?: string;
-  status: 'confirmed' | 'pending' | 'cancelled' | 'completed';
+  status: 'agendado' | 'confirmado' | 'em_andamento' | 'concluido' | 'cancelado' | 'nao_compareceu';
   notes?: string;
   total_price: number;
   total_duration: number;
 }
 
+interface SalonConfig {
+  name: string;
+  address: string;
+  phone: string;
+  email: string;
+  logoUrl?: string;
+  welcomeImageUrl?: string;
+  opening_hours: {
+    [key: string]: { open: string; close: string; closed: boolean };
+  };
+}
+
 const EnhancedBooking = () => {
   const { toast } = useToast();
+  const navigate = useNavigate();
+  const { signOut } = useAuth();
   const [activeTab, setActiveTab] = useState('book');
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -67,6 +83,23 @@ const EnhancedBooking = () => {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [salonConfig, setSalonConfig] = useState<SalonConfig>({
+    name: 'Beauty Salon',
+    address: 'Rua das Flores, 123 - Centro',
+    phone: '(11) 99999-9999',
+    email: 'contato@salao.com',
+    logoUrl: '',
+    welcomeImageUrl: '',
+    opening_hours: {
+      segunda: { open: '08:00', close: '18:00', closed: false },
+      terca: { open: '08:00', close: '18:00', closed: false },
+      quarta: { open: '08:00', close: '18:00', closed: false },
+      quinta: { open: '08:00', close: '18:00', closed: false },
+      sexta: { open: '08:00', close: '18:00', closed: false },
+      sabado: { open: '08:00', close: '16:00', closed: false },
+      domingo: { open: '08:00', close: '16:00', closed: true }
+    }
+  });
   
   // Estados do formulário
   const [formData, setFormData] = useState({
@@ -83,7 +116,54 @@ const EnhancedBooking = () => {
   // Carregar dados iniciais
   useEffect(() => {
     loadInitialData();
+    fetchSalonConfig();
   }, []);
+
+  const fetchSalonConfig = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('salon_config')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (error && error.code !== 'PGRST116') {
+        console.error('Erro ao carregar configurações do salão:', error);
+        return;
+      }
+
+      if (data) {
+        setSalonConfig({
+          name: data.name || 'Beauty Salon',
+          address: data.address || 'Rua das Flores, 123 - Centro',
+          phone: data.phone || '(11) 99999-9999',
+          email: data.email || 'contato@salao.com',
+          logoUrl: data.logo_url || '',
+          welcomeImageUrl: data.welcome_image_url || '',
+          opening_hours: data.opening_hours ? {
+            segunda: data.opening_hours.monday || { open: '08:00', close: '18:00', closed: false },
+            terca: data.opening_hours.tuesday || { open: '08:00', close: '18:00', closed: false },
+            quarta: data.opening_hours.wednesday || { open: '08:00', close: '18:00', closed: false },
+            quinta: data.opening_hours.thursday || { open: '08:00', close: '18:00', closed: false },
+            sexta: data.opening_hours.friday || { open: '08:00', close: '18:00', closed: false },
+            sabado: data.opening_hours.saturday || { open: '08:00', close: '16:00', closed: false },
+            domingo: data.opening_hours.sunday || { open: '08:00', close: '16:00', closed: true }
+          } : {
+            segunda: { open: '08:00', close: '18:00', closed: false },
+            terca: { open: '08:00', close: '18:00', closed: false },
+            quarta: { open: '08:00', close: '18:00', closed: false },
+            quinta: { open: '08:00', close: '18:00', closed: false },
+            sexta: { open: '08:00', close: '18:00', closed: false },
+            sabado: { open: '08:00', close: '16:00', closed: false },
+            domingo: { open: '08:00', close: '16:00', closed: true }
+          }
+        });
+      }
+    } catch (error) {
+      console.error('Erro ao buscar configurações do salão:', error);
+    }
+  };
 
   const loadInitialData = async () => {
     setLoading(true);
@@ -91,8 +171,8 @@ const EnhancedBooking = () => {
       // Carregar funcionários
       const { data: employeesData } = await supabase
         .from('employees')
-        .select('id, name, specialties, working_hours')
-        .eq('active', true);
+        .select('id, name, specialties, schedule')
+        .eq('is_active', true);
       
       if (employeesData) {
         setEmployees(employeesData);
@@ -102,7 +182,7 @@ const EnhancedBooking = () => {
       const { data: servicesData } = await supabase
         .from('services')
         .select('*')
-        .eq('active', true);
+        .eq('is_active', true);
       
       if (servicesData) {
         setServices(servicesData);
@@ -118,7 +198,9 @@ const EnhancedBooking = () => {
           *,
           customers(name, phone, email),
           employees(name),
-          services(id, name, price, duration_minutes)
+          appointment_services(
+            services(id, name, price, duration_minutes)
+          )
         `)
         .gte('appointment_date', thirtyDaysAgo.toISOString())
         .order('appointment_date', { ascending: false });
@@ -126,7 +208,12 @@ const EnhancedBooking = () => {
       if (appointmentsData) {
         const formattedAppointments: Appointment[] = appointmentsData.map(apt => {
           const appointmentDate = new Date(apt.appointment_date);
-          const timeString = appointmentDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+          const timeString = apt.start_time;
+          
+          // Extrair serviços da tabela de relacionamento
+          const services = apt.appointment_services?.map((as: any) => as.services).filter(Boolean) || [];
+          const totalPrice = services.reduce((sum: number, service: any) => sum + (service.price || 0), 0);
+          const totalDuration = services.reduce((sum: number, service: any) => sum + (service.duration_minutes || 0), 0);
           
           return {
             id: apt.id,
@@ -135,12 +222,12 @@ const EnhancedBooking = () => {
             client_email: apt.customers?.email,
             appointment_date: apt.appointment_date.split('T')[0],
             appointment_time: timeString,
-            services: apt.services ? [apt.services] : [],
+            services: services,
             employee_name: apt.employees?.name,
-            status: apt.status === 'agendado' ? 'pending' : apt.status === 'confirmado' ? 'confirmed' : apt.status === 'concluido' ? 'completed' : 'cancelled',
+            status: apt.status,
             notes: apt.notes,
-            total_price: apt.services?.price || 0,
-            total_duration: apt.services?.duration_minutes || 0
+            total_price: totalPrice,
+            total_duration: totalDuration
           };
         });
         setAppointments(formattedAppointments);
@@ -260,23 +347,50 @@ const EnhancedBooking = () => {
         customerId = newCustomer.id;
       }
 
-      // Criar agendamentos (um para cada serviço)
-      const appointmentDateTime = `${formData.appointment_date}T${formData.appointment_time}:00`;
+      // Calcular preço total e duração
+      const selectedServices = services.filter(service => formData.service_ids.includes(service.id));
+      const totalPrice = selectedServices.reduce((sum, service) => sum + service.price, 0);
+      const totalDuration = selectedServices.reduce((sum, service) => sum + service.duration_minutes, 0);
       
-      for (const serviceId of formData.service_ids) {
-        const { error: appointmentError } = await supabase
-          .from('appointments')
-          .insert({
-            customer_id: customerId,
-            employee_id: formData.employee_id,
-            service_id: serviceId,
-            appointment_date: appointmentDateTime,
-            status: 'agendado',
-            notes: formData.notes || null
-          });
+      // Calcular horário de término
+      const [hours, minutes] = formData.appointment_time.split(':').map(Number);
+      const startTime = new Date();
+      startTime.setHours(hours, minutes, 0, 0);
+      const endTime = new Date(startTime.getTime() + totalDuration * 60000);
+      
+      // Criar agendamento principal
+      const { data: newAppointment, error: appointmentError } = await supabase
+        .from('appointments')
+        .insert({
+          customer_id: customerId,
+          employee_id: formData.employee_id,
+          appointment_date: formData.appointment_date,
+          start_time: formData.appointment_time,
+          end_time: `${endTime.getHours().toString().padStart(2, '0')}:${endTime.getMinutes().toString().padStart(2, '0')}`,
+          status: 'confirmado',
+          total_price: totalPrice,
+          final_price: totalPrice,
+          payment_status: 'pendente',
+          notes: formData.notes || null
+        })
+        .select('id')
+        .single();
 
-        if (appointmentError) throw appointmentError;
-      }
+      if (appointmentError) throw appointmentError;
+
+      // Inserir serviços do agendamento
+      const appointmentServices = selectedServices.map(service => ({
+        appointment_id: newAppointment.id,
+        service_id: service.id,
+        price: service.price,
+        duration_minutes: service.duration_minutes
+      }));
+
+      const { error: servicesError } = await supabase
+        .from('appointment_services')
+        .insert(appointmentServices);
+
+      if (servicesError) throw servicesError;
 
       toast({
         title: "Sucesso!",
@@ -320,6 +434,32 @@ const EnhancedBooking = () => {
     }).format(price);
   };
 
+  const handleLogout = async () => {
+    try {
+      // Fazer logout através do Supabase
+      await signOut();
+      
+      // Limpar dados de sessão locais
+      localStorage.removeItem('salon_session');
+      sessionStorage.clear();
+      
+      // Redirecionar para a página principal
+      navigate('/');
+      
+      toast({
+        title: "Logout realizado",
+        description: "Você foi desconectado com sucesso.",
+      });
+    } catch (error) {
+      console.error('Erro ao fazer logout:', error);
+      toast({
+        title: "Erro no logout",
+        description: "Ocorreu um erro ao tentar desconectar. Tente novamente.",
+        variant: "destructive",
+      });
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-blue-50">
       {/* Header com animação de entrada */}
@@ -330,31 +470,59 @@ const EnhancedBooking = () => {
         className="bg-white shadow-lg border-b"
       >
         <div className="container mx-auto px-4 py-6">
-          <div className="text-center">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-4">
+              <motion.div
+                initial={{ scale: 0 }}
+                animate={{ scale: 1 }}
+                transition={{ duration: 0.5, delay: 0.2 }}
+                className="flex items-center justify-center"
+              >
+                {salonConfig.logoUrl ? (
+                  <img
+                    src={salonConfig.logoUrl}
+                    alt={`Logo ${salonConfig.name}`}
+                    className="w-16 h-16 object-contain rounded-full"
+                  />
+                ) : (
+                  <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-r from-purple-600 to-pink-600 rounded-full">
+                    <Sparkles className="w-8 h-8 text-white" />
+                  </div>
+                )}
+              </motion.div>
+              <div className="text-left">
+                <motion.h1
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.5, delay: 0.4 }}
+                  className="text-4xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent mb-2"
+                >
+                  {salonConfig.name}
+                </motion.h1>
+                <motion.p
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.5, delay: 0.6 }}
+                  className="text-gray-600 text-lg"
+                >
+                  Agende seus serviços de beleza com facilidade
+                </motion.p>
+              </div>
+            </div>
             <motion.div
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              transition={{ duration: 0.5, delay: 0.2 }}
-              className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-r from-purple-600 to-pink-600 rounded-full mb-4"
+              initial={{ opacity: 0, x: 50 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.5, delay: 0.8 }}
             >
-              <Sparkles className="w-8 h-8 text-white" />
+              <Button
+                onClick={handleLogout}
+                variant="outline"
+                className="flex items-center gap-2 hover:bg-red-50 hover:border-red-300 hover:text-red-600"
+              >
+                <LogOut className="w-4 h-4" />
+                Sair
+              </Button>
             </motion.div>
-            <motion.h1
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.5, delay: 0.4 }}
-              className="text-4xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent mb-2"
-            >
-              Beauty Salon
-            </motion.h1>
-            <motion.p
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.5, delay: 0.6 }}
-              className="text-gray-600 text-lg"
-            >
-              Agende seus serviços de beleza com facilidade
-            </motion.p>
           </div>
         </div>
       </motion.div>
@@ -550,22 +718,26 @@ const EnhancedBooking = () => {
                 <MapPin className="w-4 h-4" />
                 Localização
               </h3>
-              <p className="text-gray-600 text-sm">Rua das Flores, 123 - Centro</p>
+              <p className="text-gray-600 text-sm">{salonConfig.address || 'Rua das Flores, 123 - Centro'}</p>
             </div>
             <div className="text-center">
               <h3 className="font-semibold text-gray-900 mb-2 flex items-center justify-center gap-2">
                 <Phone className="w-4 h-4" />
                 Contato
               </h3>
-              <p className="text-gray-600 text-sm">(11) 99999-9999</p>
+              <p className="text-gray-600 text-sm">{salonConfig.phone || '(11) 99999-9999'}</p>
             </div>
             <div className="text-center md:text-right">
               <h3 className="font-semibold text-gray-900 mb-2 flex items-center justify-center md:justify-end gap-2">
                 <Clock className="w-4 h-4" />
                 Funcionamento
               </h3>
-              <p className="text-gray-600 text-sm">Seg-Sex: 08:00-18:00</p>
-              <p className="text-gray-600 text-sm">Sáb: 08:00-16:00</p>
+              <p className="text-gray-600 text-sm">
+                Seg-Sex: {salonConfig.opening_hours.segunda?.open || '08:00'} às {salonConfig.opening_hours.segunda?.close || '18:00'}
+              </p>
+              <p className="text-gray-600 text-sm">
+                Sáb: {salonConfig.opening_hours.sabado?.open || '08:00'} às {salonConfig.opening_hours.sabado?.close || '16:00'}
+              </p>
             </div>
           </div>
           <div className="text-center mt-8 pt-8 border-t">
@@ -575,7 +747,7 @@ const EnhancedBooking = () => {
               ))}
               <span className="text-sm text-gray-600 ml-2">4.9/5 (127 avaliações)</span>
             </div>
-            <p className="text-gray-500 text-sm">© 2024 Beauty Salon. Todos os direitos reservados.</p>
+            <p className="text-gray-500 text-sm">© 2024 {salonConfig.name || 'Beauty Salon'}. Todos os direitos reservados.</p>
           </div>
         </div>
       </motion.footer>

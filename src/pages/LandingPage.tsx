@@ -59,7 +59,7 @@ export default function LandingPage() {
           phone: data.phone || '(11) 99999-9999',
           email: data.email || 'contato@salao.com',
           logoUrl: data.logo_url || '',
-          welcomeImageUrl: '',
+          welcomeImageUrl: data.welcome_image_url || '',
           opening_hours: data.opening_hours ? {
             segunda: data.opening_hours.monday || { open: '08:00', close: '18:00', closed: false },
             terca: data.opening_hours.tuesday || { open: '08:00', close: '18:00', closed: false },

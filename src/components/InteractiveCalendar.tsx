@@ -21,7 +21,7 @@ interface DaySchedule {
 interface Employee {
   id: string;
   name: string;
-  working_hours?: {
+  schedule?: {
     [key: string]: {
       open: string;
       close: string;
@@ -74,9 +74,9 @@ const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
     // Se um funcionário específico foi selecionado
     if (employeeId) {
       const employee = employees.find(emp => emp.id === employeeId);
-      if (!employee || !employee.working_hours) return [];
+      if (!employee || !employee.schedule) return [];
 
-      const workingHours = employee.working_hours[dayOfWeek];
+      const workingHours = employee.schedule[dayOfWeek];
       if (!workingHours || workingHours.closed) return [];
 
       // Buscar agendamentos existentes para o funcionário na data selecionada
@@ -121,9 +121,9 @@ const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
       const employeeSlots = new Map<string, { available: boolean; employees: string[] }>();
 
       for (const employee of employees) {
-        if (!employee.working_hours) continue;
+        if (!employee.schedule) continue;
 
-        const workingHours = employee.working_hours[dayOfWeek];
+        const workingHours = employee.schedule[dayOfWeek];
         if (!workingHours || workingHours.closed) continue;
 
         // Buscar agendamentos existentes para o funcionário

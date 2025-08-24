@@ -65,7 +65,7 @@ interface Employee {
   position?: string;
   specialties: string[];
   hire_date?: string;
-  working_hours: {
+  schedule: {
     [key: string]: { open: string; close: string; closed: boolean };
   };
   is_active: boolean;
@@ -140,7 +140,7 @@ const Settings = () => {
     position: "",
     specialties: "",
     hire_date: "",
-    working_hours: {
+    schedule: {
       segunda: { open: '09:00', close: '18:00', closed: false },
       terca: { open: '09:00', close: '18:00', closed: false },
       quarta: { open: '09:00', close: '18:00', closed: false },
@@ -168,7 +168,9 @@ const Settings = () => {
           name: salonConfig.name,
           address: salonConfig.address,
           phone: salonConfig.phone,
-          email: salonConfig.email
+          email: salonConfig.email,
+          logo_url: salonConfig.logoUrl,
+          welcome_image_url: salonConfig.welcomeImageUrl
         });
 
       if (error) throw error;
@@ -565,7 +567,7 @@ const Settings = () => {
     try {
       const { error } = await supabase
         .from('products')
-        .update({ active: false })
+        .update({ is_active: false })
         .eq('id', id);
 
       if (error) {
@@ -644,7 +646,7 @@ const Settings = () => {
         position: employeeFormData.position || null,
         specialties: employeeFormData.specialties ? employeeFormData.specialties.split(',').map(s => s.trim()) : [],
         hire_date: employeeFormData.hire_date || null,
-        working_hours: employeeFormData.working_hours,
+        schedule: employeeFormData.schedule,
         is_active: true
       };
 
@@ -688,25 +690,36 @@ const Settings = () => {
   };
 
   const handleEmployeeEdit = (employee: Employee) => {
-    setEditingEmployee(employee);
-    setEmployeeFormData({
-      name: employee.name,
-      email: employee.email || "",
-      phone: employee.phone || "",
-      position: employee.position || "",
-      specialties: employee.specialties.join(', '),
-      hire_date: employee.hire_date || "",
-      working_hours: employee.working_hours || {
-        segunda: { open: '09:00', close: '18:00', closed: false },
-        terca: { open: '09:00', close: '18:00', closed: false },
-        quarta: { open: '09:00', close: '18:00', closed: false },
-        quinta: { open: '09:00', close: '18:00', closed: false },
-        sexta: { open: '09:00', close: '18:00', closed: false },
-        sabado: { open: '09:00', close: '16:00', closed: false },
-        domingo: { open: '09:00', close: '16:00', closed: true }
-      }
-    });
-    setIsEmployeeDialogOpen(true);
+    console.log('handleEmployeeEdit called with:', employee);
+    try {
+      setEditingEmployee(employee);
+      setEmployeeFormData({
+        name: employee.name || "",
+        email: employee.email || "",
+        phone: employee.phone || "",
+        position: employee.position || "",
+        specialties: Array.isArray(employee.specialties) ? employee.specialties.join(', ') : "",
+        hire_date: employee.hire_date || "",
+        schedule: employee.schedule || {
+          segunda: { open: '09:00', close: '18:00', closed: false },
+          terca: { open: '09:00', close: '18:00', closed: false },
+          quarta: { open: '09:00', close: '18:00', closed: false },
+          quinta: { open: '09:00', close: '18:00', closed: false },
+          sexta: { open: '09:00', close: '18:00', closed: false },
+          sabado: { open: '09:00', close: '16:00', closed: false },
+          domingo: { open: '09:00', close: '16:00', closed: true }
+        }
+      });
+      console.log('Setting isEmployeeDialogOpen to true');
+      setIsEmployeeDialogOpen(true);
+    } catch (error) {
+      console.error('Error in handleEmployeeEdit:', error);
+      toast({
+        title: "Erro",
+        description: "Erro ao editar funcionário. Verifique os dados.",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleEmployeeDelete = async (id: string) => {
@@ -715,7 +728,7 @@ const Settings = () => {
     try {
       const { error } = await supabase
         .from('employees')
-        .update({ active: false })
+        .update({ is_active: false })
         .eq('id', id);
       
       if (error) throw error;
@@ -744,7 +757,7 @@ const Settings = () => {
       position: "",
       specialties: "",
       hire_date: "",
-      working_hours: {
+      schedule: {
         segunda: { open: '09:00', close: '18:00', closed: false },
         terca: { open: '09:00', close: '18:00', closed: false },
         quarta: { open: '09:00', close: '18:00', closed: false },
@@ -1116,7 +1129,7 @@ const Settings = () => {
                             <div className="space-y-3">
                               <Label className="text-base font-medium">Horários de Trabalho</Label>
                               {['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'].map(day => {
-                                const hours = employeeFormData.working_hours[day];
+                                const hours = employeeFormData.schedule[day];
                                 return (
                                   <div key={day} className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 border rounded-lg">
                                     <div className="flex items-center space-x-2 min-w-[100px]">
@@ -1125,10 +1138,10 @@ const Settings = () => {
                                         onCheckedChange={(checked) =>
                                           setEmployeeFormData(prev => ({
                                             ...prev,
-                                            working_hours: {
-                                              ...prev.working_hours,
-                                              [day]: { ...prev.working_hours[day], closed: !checked }
-                                            }
+                                            schedule: {
+                              ...prev.schedule,
+                              [day]: { ...prev.schedule[day], closed: !checked }
+                            }
                                           }))
                                         }
                                       />
@@ -1149,10 +1162,10 @@ const Settings = () => {
                                           onChange={(e) =>
                                             setEmployeeFormData(prev => ({
                                               ...prev,
-                                              working_hours: {
-                                                ...prev.working_hours,
-                                                [day]: { ...prev.working_hours[day], open: e.target.value }
-                                              }
+                                              schedule: {
+                                ...prev.schedule,
+                                [day]: { ...prev.schedule[day], open: e.target.value }
+                              }
                                             }))
                                           }
                                           className="w-auto text-sm"
@@ -1164,10 +1177,10 @@ const Settings = () => {
                                           onChange={(e) =>
                                             setEmployeeFormData(prev => ({
                                               ...prev,
-                                              working_hours: {
-                                                ...prev.working_hours,
-                                                [day]: { ...prev.working_hours[day], close: e.target.value }
-                                              }
+                                              schedule: {
+                                ...prev.schedule,
+                                [day]: { ...prev.schedule[day], close: e.target.value }
+                              }
                                             }))
                                           }
                                           className="w-auto text-sm"
@@ -1269,7 +1282,7 @@ const Settings = () => {
                               <div className="mt-3 pt-2 border-t">
                                 <div className="text-xs text-gray-500 mb-1">Horários:</div>
                                 <div className="text-xs space-y-1">
-                                  {Object.entries(employee.working_hours || {}).map(([day, hours]) => {
+                                  {Object.entries(employee.schedule || {}).map(([day, hours]) => {
                                     const dayName = day === 'segunda' ? 'Seg' :
                                                    day === 'terca' ? 'Ter' :
                                                    day === 'quarta' ? 'Qua' :
