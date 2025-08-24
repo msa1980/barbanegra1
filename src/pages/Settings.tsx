@@ -181,10 +181,33 @@ const Settings = () => {
   }, []);
 
   const handleGeneralSettingsSave = async () => {
-    toast({
-      title: "Configurações gerais salvas",
-      description: "As configurações gerais foram atualizadas com sucesso.",
-    });
+    try {
+      const { error } = await supabase
+        .from('salon_config')
+        .upsert({
+          name: salonConfig.name,
+          address: salonConfig.address,
+          phone: salonConfig.phone,
+          email: salonConfig.email,
+          logo_url: salonConfig.logoUrl,
+          welcome_image_url: salonConfig.welcomeImageUrl,
+          opening_hours: salonConfig.openingHours
+        });
+
+      if (error) throw error;
+
+      toast({
+        title: "Configurações gerais salvas",
+        description: "As configurações gerais foram atualizadas com sucesso.",
+      });
+    } catch (error) {
+      console.error('Erro ao salvar configurações gerais:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível salvar as configurações gerais.",
+        variant: "destructive"
+      });
+    }
   };
 
   const handlePasswordChange = async () => {
@@ -356,30 +379,72 @@ const Settings = () => {
 
   // Função para carregar configurações do salão
   const fetchSalonConfig = async () => {
-    // Using default configuration for now to avoid TypeScript issues
-    setSalonConfig({
-      name: 'Salão Beleza & Estilo',
-      address: 'Rua das Flores, 123 - Centro',
-      phone: '(11) 99999-9999',
-      email: 'contato@salao.com',
-      logoUrl: '',
-      welcomeImageUrl: '',
-      openingHours: {
-        segunda: { open: '09:00', close: '18:00', closed: false },
-        terca: { open: '09:00', close: '18:00', closed: false },
-        quarta: { open: '09:00', close: '18:00', closed: false },
-        quinta: { open: '09:00', close: '18:00', closed: false },
-        sexta: { open: '09:00', close: '18:00', closed: false },
-        sabado: { open: '09:00', close: '16:00', closed: false },
-        domingo: { open: '09:00', close: '16:00', closed: true }
-      },
-      allowOnlineBooking: true,
-      requireConfirmation: false,
-      cancelationPolicy: 'Cancelamentos até 2 horas antes do agendamento.',
-      loyaltyPointsPerReal: 1,
-      lowStockAlert: true,
-      lowStockThreshold: 10
-    });
+    try {
+      const { data, error } = await supabase
+        .from('salon_config')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (error && error.code !== 'PGRST116') {
+        console.error('Erro ao carregar configurações do salão:', error);
+        return;
+      }
+
+      if (data) {
+        setSalonConfig({
+          name: data.name || 'Salão Beleza & Estilo',
+          address: data.address || 'Rua das Flores, 123 - Centro',
+          phone: data.phone || '(11) 99999-9999',
+          email: data.email || 'contato@salao.com',
+          logoUrl: data.logo_url || '',
+          welcomeImageUrl: data.welcome_image_url || '',
+          openingHours: data.opening_hours || {
+            segunda: { open: '09:00', close: '18:00', closed: false },
+            terca: { open: '09:00', close: '18:00', closed: false },
+            quarta: { open: '09:00', close: '18:00', closed: false },
+            quinta: { open: '09:00', close: '18:00', closed: false },
+            sexta: { open: '09:00', close: '18:00', closed: false },
+            sabado: { open: '09:00', close: '16:00', closed: false },
+            domingo: { open: '09:00', close: '16:00', closed: true }
+          },
+          allowOnlineBooking: data.allow_online_booking ?? true,
+          requireConfirmation: data.require_confirmation ?? false,
+          cancelationPolicy: data.cancelation_policy || 'Cancelamentos até 2 horas antes do agendamento.',
+          loyaltyPointsPerReal: data.loyalty_points_rate || 1,
+          lowStockAlert: data.low_stock_alert ?? true,
+          lowStockThreshold: data.low_stock_threshold || 10
+        });
+      } else {
+        // Configuração padrão se não houver dados
+        setSalonConfig({
+          name: 'Salão Beleza & Estilo',
+          address: 'Rua das Flores, 123 - Centro',
+          phone: '(11) 99999-9999',
+          email: 'contato@salao.com',
+          logoUrl: '',
+          welcomeImageUrl: '',
+          openingHours: {
+            segunda: { open: '09:00', close: '18:00', closed: false },
+            terca: { open: '09:00', close: '18:00', closed: false },
+            quarta: { open: '09:00', close: '18:00', closed: false },
+            quinta: { open: '09:00', close: '18:00', closed: false },
+            sexta: { open: '09:00', close: '18:00', closed: false },
+            sabado: { open: '09:00', close: '16:00', closed: false },
+            domingo: { open: '09:00', close: '16:00', closed: true }
+          },
+          allowOnlineBooking: true,
+          requireConfirmation: false,
+          cancelationPolicy: 'Cancelamentos até 2 horas antes do agendamento.',
+          loyaltyPointsPerReal: 1,
+          lowStockAlert: true,
+          lowStockThreshold: 10
+        });
+      }
+    } catch (error) {
+      console.error('Erro ao carregar configurações do salão:', error);
+    }
   };
 
   // Funções para upload de imagens
@@ -1105,6 +1170,108 @@ const Settings = () => {
                   </div>
                 </div>
                 
+                {/* Seção de Horários de Funcionamento */}
+                <div className="space-y-4 pt-4 border-t border-gray-200">
+                  <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                    <Clock className="h-5 w-5" />
+                    Horários de Funcionamento
+                  </h3>
+                  
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {Object.entries(salonConfig.openingHours).map(([day, hours]) => {
+                      const dayNames: { [key: string]: string } = {
+                        segunda: 'Segunda-feira',
+                        terca: 'Terça-feira',
+                        quarta: 'Quarta-feira',
+                        quinta: 'Quinta-feira',
+                        sexta: 'Sexta-feira',
+                        sabado: 'Sábado',
+                        domingo: 'Domingo'
+                      };
+                      
+                      return (
+                        <div key={day} className="space-y-2 p-3 border rounded-lg">
+                          <div className="flex items-center justify-between">
+                            <Label className="font-medium">{dayNames[day]}</Label>
+                            <div className="flex items-center space-x-2">
+                              <input
+                                type="checkbox"
+                                id={`${day}-closed`}
+                                checked={hours.closed}
+                                onChange={(e) => {
+                                  setSalonConfig(prev => ({
+                                    ...prev,
+                                    openingHours: {
+                                      ...prev.openingHours,
+                                      [day]: {
+                                        ...prev.openingHours[day],
+                                        closed: e.target.checked
+                                      }
+                                    }
+                                  }));
+                                }}
+                                className="rounded"
+                              />
+                              <Label htmlFor={`${day}-closed`} className="text-sm text-gray-600">Fechado</Label>
+                            </div>
+                          </div>
+                          
+                          {!hours.closed && (
+                            <div className="flex gap-2 items-center">
+                              <div className="flex-1">
+                                <Label className="text-xs text-gray-500">Abertura</Label>
+                                <Input
+                                  type="time"
+                                  value={hours.open}
+                                  onChange={(e) => {
+                                    setSalonConfig(prev => ({
+                                      ...prev,
+                                      openingHours: {
+                                        ...prev.openingHours,
+                                        [day]: {
+                                          ...prev.openingHours[day],
+                                          open: e.target.value
+                                        }
+                                      }
+                                    }));
+                                  }}
+                                  className="w-full"
+                                />
+                              </div>
+                              <div className="flex-1">
+                                <Label className="text-xs text-gray-500">Fechamento</Label>
+                                <Input
+                                  type="time"
+                                  value={hours.close}
+                                  onChange={(e) => {
+                                    setSalonConfig(prev => ({
+                                      ...prev,
+                                      openingHours: {
+                                        ...prev.openingHours,
+                                        [day]: {
+                                          ...prev.openingHours[day],
+                                          close: e.target.value
+                                        }
+                                      }
+                                    }));
+                                  }}
+                                  className="w-full"
+                                />
+                              </div>
+                            </div>
+                          )}
+                          
+                          {hours.closed && (
+                            <div className="text-center py-2">
+                              <span className="text-red-500 text-sm">Fechado</span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* Seção de Segurança */}
                 <div className="space-y-4 pt-4 border-t border-gray-200">
                   <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">

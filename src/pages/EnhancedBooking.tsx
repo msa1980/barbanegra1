@@ -78,6 +78,15 @@ interface SalonConfig {
   };
 }
 
+interface Rating {
+  id: string;
+  rating: number;
+  comment?: string;
+  customerName: string;
+  customerEmail: string;
+  createdAt: string;
+}
+
 const EnhancedBooking = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -128,11 +137,98 @@ const EnhancedBooking = () => {
     notes: ''
   });
 
+  // Estados para sistema de avaliações
+  const [ratings, setRatings] = useState<Rating[]>([]);
+  const [userRating, setUserRating] = useState(0);
+  const [userComment, setUserComment] = useState('');
+  const [showRatingForm, setShowRatingForm] = useState(false);
+  const [hasUserRated, setHasUserRated] = useState(false);
+  const [averageRating, setAverageRating] = useState(4.9);
+  const [totalRatings, setTotalRatings] = useState(127);
+
   // Carregar dados iniciais
   useEffect(() => {
     loadInitialData();
     fetchSalonConfig();
+    loadRatings();
   }, []);
+
+  // Verificar se usuário já avaliou
+  useEffect(() => {
+    checkUserRating();
+  }, [user]);
+
+  // Carregar avaliações do localStorage
+  const loadRatings = () => {
+    try {
+      const savedRatings = localStorage.getItem('salon_ratings');
+      if (savedRatings) {
+        const ratingsData = JSON.parse(savedRatings);
+        setRatings(ratingsData);
+        calculateAverageRating(ratingsData);
+      }
+    } catch (error) {
+      console.error('Erro ao carregar avaliações:', error);
+    }
+  };
+
+  // Verificar se usuário já avaliou
+  const checkUserRating = () => {
+    if (!user?.email) return;
+    
+    const savedRatings = localStorage.getItem('salon_ratings');
+    if (savedRatings) {
+      const ratingsData = JSON.parse(savedRatings);
+      const userHasRated = ratingsData.some((rating: Rating) => rating.customerEmail === user.email);
+      setHasUserRated(userHasRated);
+    }
+  };
+
+  // Calcular média das avaliações
+  const calculateAverageRating = (ratingsData: Rating[]) => {
+    if (ratingsData.length === 0) return;
+    
+    const sum = ratingsData.reduce((acc, rating) => acc + rating.rating, 0);
+    const average = sum / ratingsData.length;
+    setAverageRating(Number(average.toFixed(1)));
+    setTotalRatings(ratingsData.length);
+  };
+
+  // Submeter nova avaliação
+  const submitRating = () => {
+    if (!user?.email || !userRating || hasUserRated) {
+      toast({
+        title: "Erro",
+        description: "Você precisa estar logado e não pode avaliar mais de uma vez.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    const newRating: Rating = {
+      id: Date.now().toString(),
+      rating: userRating,
+      comment: userComment.trim() || undefined,
+      customerName: user.user_metadata?.full_name || user.email?.split('@')[0] || 'Usuário',
+      customerEmail: user.email,
+      createdAt: new Date().toISOString()
+    };
+
+    const updatedRatings = [...ratings, newRating];
+    setRatings(updatedRatings);
+    localStorage.setItem('salon_ratings', JSON.stringify(updatedRatings));
+    
+    calculateAverageRating(updatedRatings);
+    setHasUserRated(true);
+    setShowRatingForm(false);
+    setUserRating(0);
+    setUserComment('');
+
+    toast({
+      title: "Avaliação enviada!",
+      description: "Obrigado pelo seu feedback."
+    });
+  };
 
 
 
@@ -904,25 +1000,93 @@ const EnhancedBooking = () => {
               </h3>
               <p className="text-gray-600 text-sm">{salonConfig.phone || '(11) 99999-9999'}</p>
             </div>
-            <div className="text-center md:text-right">
-              <h3 className="font-semibold text-gray-900 mb-2 flex items-center justify-center md:justify-end gap-2">
-                <Clock className="w-4 h-4" />
-                Funcionamento
-              </h3>
-              <p className="text-gray-600 text-sm">
-                Seg-Sex: {salonConfig.opening_hours.segunda?.open || '08:00'} às {salonConfig.opening_hours.segunda?.close || '18:00'}
-              </p>
-              <p className="text-gray-600 text-sm">
-                Sáb: {salonConfig.opening_hours.sabado?.open || '08:00'} às {salonConfig.opening_hours.sabado?.close || '16:00'}
-              </p>
-            </div>
+
           </div>
           <div className="text-center mt-8 pt-8 border-t">
-            <div className="flex items-center justify-center gap-2 mb-2">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <Star key={star} className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-              ))}
-              <span className="text-sm text-gray-600 ml-2">4.9/5 (127 avaliações)</span>
+            <div className="mb-4">
+              <h3 className="font-semibold text-gray-900 mb-3">Avalie nosso atendimento</h3>
+              <div className="flex items-center justify-center gap-2 mb-2">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <Star key={star} className="w-5 h-5 fill-yellow-400 text-yellow-400" />
+                ))}
+                <span className="text-sm text-gray-600 ml-2">{averageRating}/5 ({totalRatings} avaliações)</span>
+              </div>
+              
+              {user && !hasUserRated && (
+                <div className="mt-4">
+                  {!showRatingForm ? (
+                    <Button 
+                      onClick={() => setShowRatingForm(true)}
+                      className="bg-pink-600 hover:bg-pink-700 text-white"
+                    >
+                      Avaliar Salão
+                    </Button>
+                  ) : (
+                    <div className="bg-gray-50 p-4 rounded-lg max-w-md mx-auto">
+                      <div className="mb-3">
+                        <Label className="text-sm font-medium">Sua avaliação:</Label>
+                        <div className="flex items-center justify-center gap-1 mt-2">
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <button
+                              key={star}
+                              onClick={() => setUserRating(star)}
+                              className="transition-colors"
+                            >
+                              <Star 
+                                className={`w-6 h-6 ${
+                                  star <= userRating 
+                                    ? 'fill-yellow-400 text-yellow-400' 
+                                    : 'text-gray-300 hover:text-yellow-400'
+                                }`} 
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      
+                      <div className="mb-3">
+                        <Label className="text-sm font-medium">Comentário (opcional):</Label>
+                        <Textarea
+                          value={userComment}
+                          onChange={(e) => setUserComment(e.target.value)}
+                          placeholder="Conte-nos sobre sua experiência..."
+                          className="mt-1 text-sm"
+                          rows={3}
+                        />
+                      </div>
+                      
+                      <div className="flex gap-2 justify-center">
+                        <Button
+                          onClick={submitRating}
+                          disabled={!userRating}
+                          className="bg-pink-600 hover:bg-pink-700 text-white text-sm"
+                        >
+                          Enviar Avaliação
+                        </Button>
+                        <Button
+                          onClick={() => {
+                            setShowRatingForm(false);
+                            setUserRating(0);
+                            setUserComment('');
+                          }}
+                          variant="outline"
+                          className="text-sm"
+                        >
+                          Cancelar
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+              
+              {user && hasUserRated && (
+                <p className="text-sm text-gray-600 mt-2">Obrigado por sua avaliação!</p>
+              )}
+              
+              {!user && (
+                <p className="text-sm text-gray-600 mt-2">Faça login para avaliar nosso atendimento</p>
+              )}
             </div>
             <p className="text-gray-500 text-sm">© 2024 {salonConfig.name || 'Beauty Salon'}. Todos os direitos reservados.</p>
           </div>

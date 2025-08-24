@@ -313,8 +313,13 @@ export default function LandingPage() {
                 </div>
                 <h3 className="font-semibold text-gray-900 mb-2">Horário</h3>
                 <p className="text-gray-600 text-sm">
-                  Seg-Sex: {salonConfig.opening_hours.segunda?.open || '09:00'} às {salonConfig.opening_hours.segunda?.close || '19:00'}<br />
-                  Sáb: {salonConfig.opening_hours.sabado?.open || '08:00'} às {salonConfig.opening_hours.sabado?.close || '17:00'}
+                  Seg-Sex: {salonConfig.opening_hours.segunda?.open || '08:00'} às {salonConfig.opening_hours.segunda?.close || '18:00'}
+                </p>
+                <p className="text-gray-600 text-sm">
+                  Sáb: {salonConfig.opening_hours.sabado?.open || '08:00'} às {salonConfig.opening_hours.sabado?.close || '16:00'}
+                </p>
+                <p className="text-gray-600 text-sm">
+                  Dom: {salonConfig.opening_hours.domingo?.closed ? 'Fechado' : `${salonConfig.opening_hours.domingo?.open || '09:00'} às ${salonConfig.opening_hours.domingo?.close || '15:00'}`}
                 </p>
               </CardContent>
             </Card>
