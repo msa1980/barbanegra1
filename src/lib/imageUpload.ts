@@ -66,7 +66,7 @@ export const uploadImage = async (
       // Verificar se é erro de bucket não encontrado
       if (error.message?.includes('The resource was not found') || 
           error.message?.includes('bucket') ||
-          error.statusCode === '404') {
+          error.message?.includes('404')) {
         return {
           success: false,
           error: 'Bucket de storage não configurado. Execute "npx supabase db push" para criar o bucket necessário.'
