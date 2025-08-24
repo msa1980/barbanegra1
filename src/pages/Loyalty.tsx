@@ -12,6 +12,7 @@ import { Gift, Star, Users, Trophy, Plus, Search, Crown, Award, Trash2 } from 'l
 import DashboardLayout from '@/components/DashboardLayout';
 import { formatDateOnlyBR } from '@/lib/dateUtils';
 import { supabase } from '@/integrations/supabase/client';
+import ProtectedButton from '@/components/ProtectedButton';
 
 const LoyaltyPage = () => {
   const { toast } = useToast();
@@ -1172,14 +1173,16 @@ const LoyaltyPage = () => {
                             >
                               Resgatar
                             </Button>
-                            <Button 
+                            <ProtectedButton 
+                              requiredPermission="canDeleteData"
                               size="sm"
                               variant="destructive"
                               onClick={() => handleDeleteCustomer(customer.id, customer.name)}
+                              tooltipMessage="Apenas o administrador principal pode deletar clientes"
                             >
                               <Trash2 className="h-4 w-4 mr-1" />
                               Deletar
-                            </Button>
+                            </ProtectedButton>
                           </div>
                         </div>
                       </div>

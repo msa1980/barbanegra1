@@ -16,6 +16,7 @@ import { uploadImage, validateImageFile, createPreviewUrl, revokePreviewUrl } fr
 import DashboardLayout from "@/components/DashboardLayout";
 import { formatDateOnlyBR } from "@/lib/dateUtils";
 import { useAuth } from "@/contexts/AuthContext";
+import ProtectedButton from "@/components/ProtectedButton";
 
 interface Product {
   id: string;
@@ -1361,22 +1362,26 @@ const Settings = () => {
                                 )}
                               </div>
                               <div className="flex gap-1">
-                                <Button
+                                <ProtectedButton
+                                  requiredPermission="canManageEmployees"
                                   variant="ghost"
                                   size="sm"
                                   onClick={() => handleEmployeeEdit(employee)}
                                   className="h-8 w-8 p-0"
+                                  tooltipMessage="Apenas o administrador principal pode editar funcionários"
                                 >
                                   <Edit className="h-3 w-3" />
-                                </Button>
-                                <Button
+                                </ProtectedButton>
+                                <ProtectedButton
+                                  requiredPermission="canDeleteData"
                                   variant="ghost"
                                   size="sm"
                                   onClick={() => handleEmployeeDelete(employee.id)}
                                   className="h-8 w-8 p-0 text-red-600 hover:text-red-700"
+                                  tooltipMessage="Apenas o administrador principal pode deletar funcionários"
                                 >
                                   <Trash2 className="h-3 w-3" />
-                                </Button>
+                                </ProtectedButton>
                               </div>
                             </div>
                           </CardHeader>

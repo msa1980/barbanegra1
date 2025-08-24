@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import AuthErrorHandler from "@/components/AuthErrorHandler";
 import AuthRedirect from "@/components/AuthRedirect";
+import ProtectedRoute from "@/components/ProtectedRoute";
 import { initializeSalonConfig } from "@/lib/initDatabase";
 import Index from "./pages/Index";
 import PublicLogin from "./pages/PublicLogin";
@@ -38,20 +39,72 @@ function App() {
             <BrowserRouter>
               <AuthRedirect>
                 <Routes>
-              <Route path="/" element={<LandingPage />} />
-              <Route path="/dashboard" element={<Index />} />
-              <Route path="/public-login" element={<PublicLogin />} />
-              <Route path="/admin-login" element={<AdminLogin />} />
+                  <Route path="/" element={<LandingPage />} />
+                  <Route path="/public-login" element={<PublicLogin />} />
+                  <Route path="/admin-login" element={<AdminLogin />} />
                   <Route path="/booking" element={<PublicBooking />} />
-                  <Route path="/enhanced-booking" element={<EnhancedBooking />} />
-                  <Route path="/clients" element={<Clients />} />
-                  <Route path="/services" element={<Services />} />
-                  <Route path="/employees" element={<Employees />} />
-                  <Route path="/appointments" element={<Appointments />} />
-                  <Route path="/settings" element={<Settings />} />
-                  <Route path="/reports" element={<Reports />} />
-                  <Route path="/loyalty" element={<Loyalty />} />
-                  <Route path="/financial" element={<Financial />} />
+                  
+                  {/* Rotas protegidas para funcionários (admin e superadmin) */}
+                  <Route path="/dashboard" element={
+                    <ProtectedRoute requiredPermission="canViewAppointments">
+                      <Index />
+                    </ProtectedRoute>
+                  } />
+                  
+                  <Route path="/enhanced-booking" element={
+                    <ProtectedRoute requiredPermission="canManageAppointments">
+                      <EnhancedBooking />
+                    </ProtectedRoute>
+                  } />
+                  
+                  <Route path="/appointments" element={
+                    <ProtectedRoute requiredPermission="canManageAppointments">
+                      <Appointments />
+                    </ProtectedRoute>
+                  } />
+                  
+                  {/* Rotas exclusivas para superadmin */}
+                  <Route path="/clients" element={
+                    <ProtectedRoute requiredPermission="canManageCustomers">
+                      <Clients />
+                    </ProtectedRoute>
+                  } />
+                  
+                  <Route path="/services" element={
+                    <ProtectedRoute requiredPermission="canManageServices">
+                      <Services />
+                    </ProtectedRoute>
+                  } />
+                  
+                  <Route path="/employees" element={
+                    <ProtectedRoute requiredPermission="canManageEmployees">
+                      <Employees />
+                    </ProtectedRoute>
+                  } />
+                  
+                  <Route path="/settings" element={
+                    <ProtectedRoute requiredPermission="canManageSettings">
+                      <Settings />
+                    </ProtectedRoute>
+                  } />
+                  
+                  <Route path="/reports" element={
+                    <ProtectedRoute requiredPermission="canViewReports">
+                      <Reports />
+                    </ProtectedRoute>
+                  } />
+                  
+                  <Route path="/loyalty" element={
+                    <ProtectedRoute requiredPermission="canManageLoyalty">
+                      <Loyalty />
+                    </ProtectedRoute>
+                  } />
+                  
+                  <Route path="/financial" element={
+                    <ProtectedRoute requiredPermission="canManageFinances">
+                      <Financial />
+                    </ProtectedRoute>
+                  } />
                 </Routes>
               </AuthRedirect>
             </BrowserRouter>

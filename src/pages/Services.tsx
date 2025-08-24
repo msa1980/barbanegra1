@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/DashboardLayout";
+import ProtectedButton from "@/components/ProtectedButton";
 
 interface Service {
   id: string;
@@ -335,22 +336,26 @@ const Services = () => {
                       )}
                     </div>
                     <div className="flex space-x-1 flex-shrink-0">
-                      <Button
+                      <ProtectedButton
+                        requiredPermission="canManageServices"
                         variant="ghost"
                         size="sm"
                         onClick={() => handleEdit(service)}
                         className="h-8 w-8 p-0"
+                        tooltipMessage="Apenas o administrador principal pode editar serviços"
                       >
                         <Edit className="h-3 w-3 sm:h-4 sm:w-4" />
-                      </Button>
-                      <Button
+                      </ProtectedButton>
+                      <ProtectedButton
+                        requiredPermission="canDeleteData"
                         variant="ghost"
                         size="sm"
                         onClick={() => handleDelete(service.id)}
                         className="h-8 w-8 p-0"
+                        tooltipMessage="Apenas o administrador principal pode deletar serviços"
                       >
                         <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
-                      </Button>
+                      </ProtectedButton>
                     </div>
                   </div>
                 </CardHeader>

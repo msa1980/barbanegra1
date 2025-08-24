@@ -6,11 +6,11 @@ interface AuthContextType {
   user: User | null;
   session: Session | null;
   loading: boolean;
-  userType: 'admin' | 'customer' | null;
+  userType: 'superadmin' | 'admin' | 'customer' | null;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   signUp: (email: string, password: string, fullName?: string, phone?: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
-  checkUserType: () => Promise<'admin' | 'customer' | null>;
+  checkUserType: () => Promise<'superadmin' | 'admin' | 'customer' | null>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -27,7 +27,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
-  const [userType, setUserType] = useState<'admin' | 'customer' | null>(null);
+  const [userType, setUserType] = useState<'superadmin' | 'admin' | 'customer' | null>(null);
 
   useEffect(() => {
     // Inicializar estado sem Supabase Auth
@@ -81,10 +81,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           expires_at: Date.now() + 3600000 // 1 hora
         };
 
-        // Definir estado como admin
+        // Definir estado baseado no nome do usuário
+        const userTypeToSet = employee.name === 'Administrador' ? 'superadmin' : 'admin';
         setUser(mockUser as any);
         setSession(mockSession as any);
-        setUserType('admin');
+        setUserType(userTypeToSet);
 
         return { error: null };
       }
@@ -214,7 +215,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUserType(null);
   };
 
-  const checkUserType = async (currentUser?: User): Promise<'admin' | 'customer' | null> => {
+  const checkUserType = async (currentUser?: User): Promise<'superadmin' | 'admin' | 'customer' | null> => {
     const userToCheck = currentUser || user;
     
     if (!userToCheck || !userToCheck.email) {
@@ -242,15 +243,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // Se não é customer, verifica se existe na tabela employees (admins)
       const { data: employee, error: employeeError } = await supabase
         .from('employees')
-        .select('id')
+        .select('id, name')
         .eq('email', userToCheck.email)
         .single();
 
       console.log('checkUserType: Resultado da consulta employees - employee:', employee, 'error:', employeeError);
 
       if (!employeeError && employee) {
-        console.log('checkUserType: Usuário é ADMIN');
-        return 'admin';
+        const userTypeToReturn = employee.name === 'Administrador' ? 'superadmin' : 'admin';
+        console.log('checkUserType: Usuário é', userTypeToReturn.toUpperCase());
+        return userTypeToReturn;
       }
 
       // Se não está em nenhuma tabela, retorna null

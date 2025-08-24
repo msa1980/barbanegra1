@@ -22,7 +22,7 @@ export default function AdminLogin() {
     // Aguarda o userType ser definido (não null) antes de redirecionar
     if (user && userType !== null) {
       console.log('Redirecionando usuário:', userType);
-      if (userType === 'admin') {
+      if (userType === 'admin' || userType === 'superadmin') {
         navigate('/dashboard', { replace: true });
       } else if (userType === 'customer') {
         // Se um cliente tentar acessar área admin, redirecionar para área pública

@@ -15,6 +15,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { usePermissions } from '@/hooks/usePermissions';
 
 interface SidebarProps {
   className?: string;
@@ -24,18 +25,24 @@ interface SidebarProps {
 const Sidebar: React.FC<SidebarProps> = ({ className = '', onItemClick }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, signOut } = useAuth();
+  const { user, signOut, userType } = useAuth();
+  const permissions = usePermissions();
 
-  const menuItems = [
-    { icon: Home, label: 'Dashboard', path: '/dashboard' },
-    { icon: Calendar, label: 'Agendamentos', path: '/appointments' },
-    { icon: Users, label: 'Clientes', path: '/clients' },
-    { icon: Scissors, label: 'Serviços', path: '/services' },
-    { icon: CreditCard, label: 'Financeiro', path: '/financial' },
-    { icon: Gift, label: 'Fidelidade', path: '/loyalty' },
-    { icon: BarChart3, label: 'Relatórios', path: '/reports' },
-    { icon: Settings, label: 'Configurações', path: '/settings' },
+  const allMenuItems = [
+    { icon: Home, label: 'Dashboard', path: '/dashboard', permission: 'canViewAppointments' },
+    { icon: Calendar, label: 'Agendamentos', path: '/appointments', permission: 'canManageAppointments' },
+    { icon: Users, label: 'Clientes', path: '/clients', permission: 'canManageCustomers' },
+    { icon: Scissors, label: 'Serviços', path: '/services', permission: 'canManageServices' },
+    { icon: CreditCard, label: 'Financeiro', path: '/financial', permission: 'canManageFinances' },
+    { icon: Gift, label: 'Fidelidade', path: '/loyalty', permission: 'canManageLoyalty' },
+    { icon: BarChart3, label: 'Relatórios', path: '/reports', permission: 'canViewReports' },
+    { icon: Settings, label: 'Configurações', path: '/settings', permission: 'canManageSettings' },
   ];
+
+  // Filtrar itens de menu baseado nas permissões do usuário
+  const menuItems = allMenuItems.filter(item => {
+    return permissions[item.permission as keyof typeof permissions];
+  });
 
   const handleNavigation = (path: string) => {
     navigate(path);
@@ -86,6 +93,18 @@ const Sidebar: React.FC<SidebarProps> = ({ className = '', onItemClick }) => {
             </Button>
           );
         })}
+        
+        {/* Indicador de tipo de usuário */}
+        {userType && (
+          <div className="mt-4 pt-4 border-t border-gray-200">
+            <div className="px-3 py-2 text-xs text-gray-500 bg-gray-50 rounded-md">
+              <span className="font-medium">
+                {userType === 'superadmin' ? 'Super Administrador' : 
+                 userType === 'admin' ? 'Funcionário' : 'Cliente'}
+              </span>
+            </div>
+          </div>
+        )}
       </nav>
 
       {/* User Profile & Logout */}
@@ -103,6 +122,12 @@ const Sidebar: React.FC<SidebarProps> = ({ className = '', onItemClick }) => {
             <p className="text-xs text-gray-500 truncate">
               {user?.email || 'admin@salao.com'}
             </p>
+            {userType && (
+              <p className="text-xs text-purple-600 font-medium">
+                {userType === 'superadmin' ? 'Super Admin' : 
+                 userType === 'admin' ? 'Funcionário' : 'Cliente'}
+              </p>
+            )}
           </div>
         </div>
         

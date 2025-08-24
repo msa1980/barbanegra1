@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/DashboardLayout";
 import { formatDateOnlyBR } from "@/lib/dateUtils";
+import ProtectedButton from "@/components/ProtectedButton";
 
 interface Employee {
   id: string;
@@ -321,22 +322,26 @@ const Employees = () => {
                       )}
                     </div>
                     <div className="flex space-x-1 justify-end sm:justify-start">
-                      <Button
+                      <ProtectedButton
+                        requiredPermission="canManageEmployees"
                         variant="ghost"
                         size="sm"
                         onClick={() => handleEdit(employee)}
                         className="h-9 w-9 sm:h-8 sm:w-8 p-0"
+                        tooltipMessage="Apenas o administrador principal pode editar funcionários"
                       >
                         <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button
+                      </ProtectedButton>
+                      <ProtectedButton
+                        requiredPermission="canDeleteData"
                         variant="ghost"
                         size="sm"
                         onClick={() => handleDelete(employee.id)}
                         className="h-9 w-9 sm:h-8 sm:w-8 p-0"
+                        tooltipMessage="Apenas o administrador principal pode deletar funcionários"
                       >
                         <Trash2 className="h-4 w-4" />
-                      </Button>
+                      </ProtectedButton>
                     </div>
                   </div>
                 </CardHeader>
