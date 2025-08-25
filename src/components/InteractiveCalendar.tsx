@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Calendar, Clock, ChevronLeft, ChevronRight, User } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatDateBR, formatDateOnlyBR } from '@/lib/dateUtils';
+import { formatDate } from '@/utils/formatDate';
 import { supabase } from '@/integrations/supabase/client';
 
 interface TimeSlot {
@@ -381,7 +382,7 @@ const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
                 Horários Disponíveis
                 {selectedDate && (
                   <Badge variant="secondary">
-                    {formatDateOnlyBR(selectedDate)}
+                    {formatDate(selectedDate)}
                   </Badge>
                 )}
               </CardTitle>
@@ -487,7 +488,7 @@ const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
             <div className="flex items-center gap-4 text-sm">
               <span className="flex items-center gap-1">
                 <Calendar className="w-4 h-4 text-green-600" />
-                <strong>{formatDateOnlyBR(selectedDate)}</strong>
+                <strong>{selectedDate ? formatDate(selectedDate) : ''}</strong>
               </span>
               <span className="flex items-center gap-1">
                 <Clock className="w-4 h-4 text-blue-600" />
