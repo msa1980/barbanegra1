@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { uploadImage, validateImageFile, createPreviewUrl, revokePreviewUrl } from '@/lib/imageUpload';
 import DashboardLayout from "@/components/DashboardLayout";
 import { formatDateOnlyBR } from "@/lib/dateUtils";
+import { translateDay } from "@/lib/dayTranslation";
 import { useAuth } from "@/contexts/AuthContext";
 import ProtectedButton from "@/components/ProtectedButton";
 
@@ -1179,20 +1180,12 @@ const Settings = () => {
                   
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {Object.entries(salonConfig.openingHours).map(([day, hours]) => {
-                      const dayNames: { [key: string]: string } = {
-                        segunda: 'Segunda-feira',
-                        terca: 'Terça-feira',
-                        quarta: 'Quarta-feira',
-                        quinta: 'Quinta-feira',
-                        sexta: 'Sexta-feira',
-                        sabado: 'Sábado',
-                        domingo: 'Domingo'
-                      };
-                      
                       return (
                         <div key={day} className="space-y-2 p-3 border rounded-lg">
                           <div className="flex items-center justify-between">
-                            <Label className="font-medium">{dayNames[day]}</Label>
+                            <div className="flex items-center">
+                                <Label className="font-medium text-blue-600">📅 {translateDay(day)}</Label>
+                              </div>
                             <div className="flex items-center space-x-2">
                               <input
                                 type="checkbox"
@@ -2078,7 +2071,7 @@ const Settings = () => {
               return (
                 <div key={day} className="flex items-center space-x-4 p-3 border rounded-lg">
                   <div className="w-32">
-                    <Label className="font-medium">{dayNames[day]}</Label>
+                    <Label className="font-medium text-blue-600">📅 {dayNames[day]}</Label>
                   </div>
                   
                   <div className="flex items-center space-x-2">
