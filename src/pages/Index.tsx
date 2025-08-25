@@ -14,6 +14,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import DashboardLayout from "@/components/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -50,6 +51,7 @@ const Index = () => {
   const [totalClientsLoading, setTotalClientsLoading] = useState(true);
   const [servicesDistribution, setServicesDistribution] = useState<{name: string, value: number, color: string}[]>([]);
   const [servicesLoading, setServicesLoading] = useState(true);
+  const [showAllAppointments, setShowAllAppointments] = useState(false);
   const { toast } = useToast();
 
   const fetchTodayAppointments = async () => {
@@ -479,9 +481,42 @@ const Index = () => {
                     </div>
                   ))}
                   {todayAppointments.length > 5 && (
-                    <p className="text-sm text-muted-foreground text-center">
-                      +{todayAppointments.length - 5} agendamentos
-                    </p>
+                    <Dialog open={showAllAppointments} onOpenChange={setShowAllAppointments}>
+                      <DialogTrigger asChild>
+                        <p className="text-sm text-muted-foreground text-center cursor-pointer hover:text-primary transition-colors">
+                          +{todayAppointments.length - 5} agendamentos
+                        </p>
+                      </DialogTrigger>
+                      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+                        <DialogHeader>
+                          <DialogTitle>Todos os Agendamentos de Hoje ({todayAppointments.length})</DialogTitle>
+                        </DialogHeader>
+                        <div className="space-y-3 mt-4">
+                          {todayAppointments.map((appointment) => (
+                            <div key={appointment.id} className="flex items-center justify-between p-3 rounded-lg border">
+                              <div>
+                                <p className="font-medium">{appointment.client_name}</p>
+                                <p className="text-sm text-muted-foreground">{appointment.service_name}</p>
+                                {appointment.employee_name && (
+                                  <p className="text-xs text-muted-foreground">com {appointment.employee_name}</p>
+                                )}
+                              </div>
+                              <div className="text-right">
+                                <p className="text-sm font-medium">
+                                  {appointment.start_time.slice(0, 5)}
+                                </p>
+                                <Badge 
+                                  variant={appointment.status === 'confirmado' ? 'default' : 
+                                         appointment.status === 'concluido' ? 'secondary' : 'outline'}
+                                >
+                                  {appointment.status}
+                                </Badge>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </DialogContent>
+                    </Dialog>
                   )}
                 </div>
               )}
