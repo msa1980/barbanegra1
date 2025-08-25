@@ -13,6 +13,7 @@ import ServiceSelector from '@/components/ServiceSelector';
 import InteractiveCalendar from '@/components/InteractiveCalendar';
 import AppointmentViewer from '@/components/AppointmentViewer';
 import { formatDateBR, formatDateOnlyBR, datetimeLocalToISOBR, getNowDatetimeLocalBR } from '@/lib/dateUtils';
+import { formatDate } from '@/utils/formatDate';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -929,7 +930,7 @@ const EnhancedBooking = () => {
                         </div>
                         <div>
                           <h4 className="font-medium text-gray-700">Data e Horário:</h4>
-                          <p className="text-gray-900">{formatDateOnlyBR(formData.appointment_date)}, {formData.appointment_time}</p>
+                          <p className="text-gray-900">{formatDate(formData.appointment_date)}, {formData.appointment_time}</p>
                         </div>
                       </div>
                       <div className="space-y-3">

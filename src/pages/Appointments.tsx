@@ -15,6 +15,7 @@ import DashboardLayout from '@/components/DashboardLayout';
 import CalendarView from '@/components/CalendarView';
 import { PaymentMethodSelector } from '@/components/PaymentMethodSelector';
 import { formatDateBR, formatDateOnlyBR, isoToDatetimeLocalBR, datetimeLocalToISOBR, getNowDatetimeLocalBR } from '@/lib/dateUtils';
+import { formatDate } from '@/utils/formatDate';
 
 interface Appointment {
   id: string;
@@ -658,7 +659,7 @@ const Appointments = () => {
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
                           <div className="flex items-center gap-2">
                             <Calendar className="h-4 w-4 text-gray-500" />
-                            <span>{formatDateOnlyBR(appointment.appointment_date)}</span>
+                            <span>{formatDate(appointment.appointment_date)}</span>
                           </div>
                           <div className="flex items-center gap-2">
                             <Clock className="h-4 w-4 text-gray-500" />
