@@ -22,7 +22,7 @@ interface Appointment {
     duration_minutes: number;
   }>;
   employee_name?: string;
-  status: 'confirmed' | 'pending' | 'cancelled' | 'completed';
+  status: 'agendado' | 'confirmado' | 'em_andamento' | 'concluido' | 'cancelado' | 'nao_compareceu';
   notes?: string;
   total_price: number;
   total_duration: number;
@@ -108,14 +108,18 @@ const AppointmentViewer: React.FC<AppointmentViewerProps> = ({
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'confirmed':
+      case 'confirmado':
         return 'bg-green-100 text-green-800 border-green-200';
-      case 'pending':
+      case 'agendado':
         return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-      case 'cancelled':
+      case 'cancelado':
         return 'bg-red-100 text-red-800 border-red-200';
-      case 'completed':
+      case 'concluido':
         return 'bg-blue-100 text-blue-800 border-blue-200';
+      case 'em_andamento':
+        return 'bg-purple-100 text-purple-800 border-purple-200';
+      case 'nao_compareceu':
+        return 'bg-gray-100 text-gray-800 border-gray-200';
       default:
         return 'bg-gray-100 text-gray-800 border-gray-200';
     }
@@ -123,14 +127,18 @@ const AppointmentViewer: React.FC<AppointmentViewerProps> = ({
 
   const getStatusText = (status: string) => {
     switch (status) {
-      case 'confirmed':
+      case 'confirmado':
         return 'Confirmado';
-      case 'pending':
-        return 'Pendente';
-      case 'cancelled':
+      case 'agendado':
+        return 'Agendado';
+      case 'cancelado':
         return 'Cancelado';
-      case 'completed':
+      case 'concluido':
         return 'Concluído';
+      case 'em_andamento':
+        return 'Em Andamento';
+      case 'nao_compareceu':
+        return 'Não Compareceu';
       default:
         return status;
     }
@@ -230,8 +238,8 @@ const AppointmentViewer: React.FC<AppointmentViewerProps> = ({
       >
         {[
           { label: 'Total', count: filteredAppointments.length, color: 'bg-blue-50 text-blue-600' },
-          { label: 'Confirmados', count: filteredAppointments.filter(a => a.status === 'confirmed').length, color: 'bg-green-50 text-green-600' },
-          { label: 'Pendentes', count: filteredAppointments.filter(a => a.status === 'pending').length, color: 'bg-yellow-50 text-yellow-600' },
+          { label: 'Confirmados', count: filteredAppointments.filter(a => a.status === 'confirmado').length, color: 'bg-green-50 text-green-600' },
+          { label: 'Concluídos', count: filteredAppointments.filter(a => a.status === 'concluido').length, color: 'bg-blue-50 text-blue-600' },
           { label: 'Hoje', count: filteredAppointments.filter(a => a.appointment_date === new Date().toISOString().split('T')[0]).length, color: 'bg-purple-50 text-purple-600' }
         ].map((stat, index) => (
           <motion.div
