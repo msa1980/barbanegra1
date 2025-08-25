@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Calendar, Clock, User, Phone, Mail, Search, Filter, Eye, EyeOff } from 'lucide-react';
+import { Calendar, Clock, User, Phone, Mail, Search, Filter, Eye, EyeOff, Award } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatDateBR, formatDateOnlyBR, formatTimeOnlyBR } from '@/lib/dateUtils';
 import { formatDate } from '@/utils/formatDate';
@@ -106,6 +106,25 @@ const AppointmentViewer: React.FC<AppointmentViewerProps> = ({
     }).format(price);
   };
 
+  // Função para calcular o nível do cliente com base na quantidade de agendamentos
+  const calculateUserLevel = (appointmentsCount: number) => {
+    // Nível 1: 1-99 agendamentos
+    // Nível 2: 100-199 agendamentos
+    // E assim por diante até o nível 100
+    if (appointmentsCount <= 0) return 0;
+    return Math.min(Math.floor((appointmentsCount - 1) / 100) + 1, 100);
+  };
+
+  // Função para obter a cor do nível
+  const getLevelColor = (level: number) => {
+    if (level === 0) return 'bg-gray-100 text-gray-800 border-gray-200';
+    if (level === 1) return 'bg-blue-100 text-blue-800 border-blue-200';
+    if (level <= 3) return 'bg-green-100 text-green-800 border-green-200';
+    if (level <= 5) return 'bg-yellow-100 text-yellow-800 border-yellow-200';
+    if (level <= 10) return 'bg-orange-100 text-orange-800 border-orange-200';
+    return 'bg-purple-100 text-purple-800 border-purple-200';
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'confirmado':
@@ -144,6 +163,9 @@ const AppointmentViewer: React.FC<AppointmentViewerProps> = ({
     }
   };
 
+  // Calcular o nível do usuário com base no total de agendamentos
+  const userLevel = calculateUserLevel(appointments.length);
+
   if (loading) {
     return (
       <div className="space-y-4">
@@ -170,6 +192,19 @@ const AppointmentViewer: React.FC<AppointmentViewerProps> = ({
       >
         <h2 className="text-2xl font-bold text-gray-900 mb-2">Horários Agendados</h2>
         <p className="text-gray-600">Visualize todos os agendamentos</p>
+        
+        {/* Exibir nível do usuário */}
+        <div className="mt-4 flex justify-center items-center">
+          <div className={`inline-flex items-center px-3 py-1 rounded-full ${getLevelColor(userLevel)} gap-2`}>
+            <Award className="w-4 h-4" />
+            <span className="font-medium">
+              {userLevel === 0 ? 'Novo Cliente' : `Nível ${userLevel}`}
+            </span>
+          </div>
+          <div className="ml-2 text-sm text-gray-500">
+            {appointments.length} {appointments.length === 1 ? 'agendamento' : 'agendamentos'}
+          </div>
+        </div>
       </motion.div>
 
       {/* Filtros */}

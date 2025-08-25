@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DatePicker } from '@/components/DatePicker';
 import { useToast } from '@/hooks/use-toast';
-import { Plus, Search, Edit, Trash, Calendar, Clock, User, Scissors, List, DollarSign } from 'lucide-react';
+import { Plus, Search, Edit, Trash, Calendar, Clock, User, Scissors, List } from 'lucide-react';
 import DashboardLayout from '@/components/DashboardLayout';
 import CalendarView from '@/components/CalendarView';
 import { PaymentMethodSelector } from '@/components/PaymentMethodSelector';
@@ -61,6 +61,11 @@ interface Service {
 }
 
 const Appointments = () => {
+  // Função para formatar horário removendo segundos
+  const formatTime = (time: string) => {
+    if (!time) return '';
+    return time.substring(0, 5); // Remove os segundos (:00)
+  };
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -663,14 +668,13 @@ const Appointments = () => {
                           </div>
                           <div className="flex items-center gap-2">
                             <Clock className="h-4 w-4 text-gray-500" />
-                            <span>{appointment.start_time} - {appointment.end_time}</span>
+                            <span>{formatTime(appointment.start_time)} - {formatTime(appointment.end_time)}</span>
                           </div>
                           <div className="flex items-center gap-2">
                             <User className="h-4 w-4 text-gray-500" />
                             <span>{appointment.employees?.name}</span>
                           </div>
                           <div className="flex items-center gap-2">
-                            <DollarSign className="h-4 w-4 text-gray-500" />
                             <span>R$ {totalPrice.toFixed(2)}</span>
                           </div>
                         </div>

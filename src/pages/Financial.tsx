@@ -16,7 +16,6 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, PieCha
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { 
-  DollarSign, 
   TrendingUp, 
   TrendingDown, 
   CreditCard, 
@@ -80,7 +79,7 @@ const FinancialPage = () => {
     { value: 'dinheiro', label: 'Dinheiro', icon: Banknote },
     { value: 'cartao_credito', label: 'Cartão de Crédito', icon: CreditCard },
     { value: 'cartao_debito', label: 'Cartão de Débito', icon: CreditCard },
-    { value: 'pix', label: 'PIX', icon: DollarSign },
+    { value: 'pix', label: 'PIX', icon: CreditCard },
     { value: 'boleto', label: 'Boleto', icon: Receipt }
   ];
 
@@ -267,7 +266,7 @@ const FinancialPage = () => {
   const getPaymentMethodIcon = (method: string) => {
     switch (method) {
       case 'card': return <CreditCard className="h-4 w-4" />;
-      case 'pix': return <DollarSign className="h-4 w-4" />;
+      case 'pix': return <CreditCard className="h-4 w-4" />;
       case 'cash': return <Banknote className="h-4 w-4" />;
       default: return <Receipt className="h-4 w-4" />;
     }
@@ -769,7 +768,6 @@ const FinancialPage = () => {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-2 sm:gap-3">
-                <DollarSign className="h-6 w-6 sm:h-8 sm:w-8 text-purple-600" />
                 Financeiro
               </h1>
               <p className="text-sm sm:text-base text-muted-foreground mt-1 sm:mt-2">Controle completo das finanças do seu salão</p>
@@ -835,7 +833,6 @@ const FinancialPage = () => {
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-xs sm:text-sm font-medium">Lucro Líquido</CardTitle>
-                  <DollarSign className="h-4 w-4 text-purple-600" />
                 </CardHeader>
                 <CardContent>
                   <div className="text-lg sm:text-2xl font-bold text-purple-600">R$ {financialStats.netProfit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
@@ -1074,7 +1071,7 @@ const FinancialPage = () => {
 
                   <Card className="border-2 border-dashed border-gray-300 hover:border-purple-400 transition-colors cursor-pointer">
                     <CardContent className="flex flex-col items-center justify-center p-4 sm:p-6 text-center">
-                      <DollarSign className="h-8 w-8 sm:h-12 sm:w-12 text-gray-400 mb-3 sm:mb-4" />
+
                       <h3 className="text-sm sm:text-base font-semibold mb-2">Fluxo de Caixa</h3>
                       <p className="text-xs sm:text-sm text-muted-foreground mb-3 sm:mb-4">Entradas e saídas detalhadas</p>
                       <Button variant="outline" size="sm" className="text-xs sm:text-sm">Gerar Relatório</Button>
