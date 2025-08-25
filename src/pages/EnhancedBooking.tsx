@@ -152,7 +152,7 @@ const EnhancedBooking = () => {
     loadInitialData();
     fetchSalonConfig();
     loadRatings();
-  }, []);
+  }, [user]); // Recarregar quando o usuário mudar
 
   // Verificar se usuário já avaliou
   useEffect(() => {
@@ -308,22 +308,30 @@ const EnhancedBooking = () => {
         setServices(servicesData);
       }
 
-      // Carregar agendamentos recentes (últimos 30 dias)
+      // Carregar agendamentos do cliente logado (últimos 30 dias)
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
       
-      const { data: appointmentsData } = await supabase
-        .from('appointments')
-        .select(`
-          *,
-          customers(name, phone, email),
-          employees(name),
-          appointment_services(
-            services(id, name, price, duration_minutes)
-          )
-        `)
-        .gte('appointment_date', thirtyDaysAgo.toISOString())
-        .order('appointment_date', { ascending: false });
+      let appointmentsData = null;
+      
+      // Filtrar agendamentos apenas do cliente logado
+      if (user?.email) {
+        const { data } = await supabase
+          .from('appointments')
+          .select(`
+            *,
+            customers!inner(name, phone, email),
+            employees(name),
+            appointment_services(
+              services(id, name, price, duration_minutes)
+            )
+          `)
+          .eq('customers.email', user.email)
+          .gte('appointment_date', thirtyDaysAgo.toISOString())
+          .order('appointment_date', { ascending: false });
+        
+        appointmentsData = data;
+      }
 
       if (appointmentsData) {
         const formattedAppointments: Appointment[] = appointmentsData.map(apt => {
