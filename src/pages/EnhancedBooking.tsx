@@ -353,7 +353,7 @@ const EnhancedBooking = () => {
             const { data: appointmentsData, error: appointmentsError } = await supabase
               .from('appointments')
               .select(`
-                *,
+                id, appointment_date, start_time, status, notes, created_at,
                 customers(name, phone, email),
                 employees(name),
                 appointment_services(
@@ -362,7 +362,7 @@ const EnhancedBooking = () => {
               `)
               .eq('customer_id', customerData.id)
               .gte('appointment_date', thirtyDaysAgo.toISOString())
-              .order('appointment_date', { ascending: false });
+              .order('created_at', { ascending: false });
             
             if (!appointmentsError && appointmentsData) {
               const formattedAppointments: Appointment[] = appointmentsData.map(apt => {
@@ -385,6 +385,7 @@ const EnhancedBooking = () => {
                   total_duration: totalDuration
                 };
               });
+              console.log('Appointments ordenados por created_at:', formattedAppointments.map(apt => ({ id: apt.id, client_name: apt.client_name, appointment_date: apt.appointment_date })));
               setAppointments(formattedAppointments);
             } else {
               setAppointments([]);

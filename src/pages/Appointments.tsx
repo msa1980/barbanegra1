@@ -116,8 +116,7 @@ const Appointments = () => {
             services(name, price, duration_minutes)
           )
         `)
-        .order('appointment_date', { ascending: false })
-        .order('start_time', { ascending: false });
+        .order('created_at', { ascending: false });
 
       if (error) throw error;
       setAppointments(data || []);
