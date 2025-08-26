@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import { 
   Calendar, 
   Users, 
-  DollarSign, 
   TrendingUp, 
   Clock, 
   AlertTriangle,
@@ -320,7 +319,6 @@ const Index = () => {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Receita Hoje</CardTitle>
-              <DollarSign className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
@@ -491,7 +489,7 @@ const Index = () => {
                       </DialogTrigger>
                       <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
                         <DialogHeader>
-                          <DialogTitle>Todos os Agendamentos de Hoje</DialogTitle>
+                          <DialogTitle>Todos os Agendamentos de Hoje ({todayAppointments.length})</DialogTitle>
                         </DialogHeader>
                         <div className="space-y-3 mt-4">
                           {todayAppointments.map((appointment) => (
