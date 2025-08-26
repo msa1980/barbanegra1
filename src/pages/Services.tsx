@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, Edit, Trash2, Scissors, Clock, DollarSign } from "lucide-react";
+import { Plus, Edit, Trash2, Scissors, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -367,7 +367,6 @@ const Services = () => {
                   )}
                   <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 sm:gap-0">
                     <div className="flex items-center text-green-600">
-                      <DollarSign className="h-4 w-4 mr-1" />
                       <span className="font-semibold text-sm sm:text-base">{formatPrice(service.price)}</span>
                     </div>
                     <div className="flex items-center text-gray-500">

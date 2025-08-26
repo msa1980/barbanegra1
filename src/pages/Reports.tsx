@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell } from 'recharts';
-import { TrendingUp, TrendingDown, DollarSign, Users, Calendar, Download, FileText, BarChart3 } from 'lucide-react';
+import { TrendingUp, TrendingDown, Users, Calendar, Download, FileText, BarChart3, Award } from 'lucide-react';
 import DashboardLayout from '@/components/DashboardLayout';
 import { useToast } from '@/hooks/use-toast';
 import { formatDateOnlyBR, formatDateBR } from '@/lib/dateUtils';
@@ -22,6 +22,7 @@ const ReportsPage = () => {
   
   // Estados para dados reais
   const [revenueData, setRevenueData] = useState<any[]>([]);
+  const [weeklyRevenueData, setWeeklyRevenueData] = useState<any[]>([]);
   const [topServices, setTopServices] = useState<any[]>([]);
   const [topEmployees, setTopEmployees] = useState<any[]>([]);
   const [appointmentStats, setAppointmentStats] = useState({
@@ -50,6 +51,7 @@ const ReportsPage = () => {
     try {
       await Promise.all([
         fetchRevenueData(),
+        fetchWeeklyRevenueData(),
         fetchAppointmentStats(),
         fetchCustomerStats(),
         fetchTopServices(),
@@ -127,6 +129,67 @@ const ReportsPage = () => {
       setTotalRevenue(total);
     } catch (error) {
       console.error('Error fetching revenue data:', error);
+    }
+  };
+
+  const fetchWeeklyRevenueData = async () => {
+    try {
+      const today = new Date();
+      const startDate = new Date(today);
+      startDate.setDate(today.getDate() - 42); // Últimas 6 semanas
+      
+      const { data, error } = await supabase
+        .from('appointments')
+        .select(`
+          appointment_date,
+          appointment_services(
+            services(price)
+          )
+        `)
+        .gte('appointment_date', startDate.toISOString().split('T')[0])
+        .lte('appointment_date', today.toISOString().split('T')[0])
+        .eq('status', 'concluido');
+
+      if (error) throw error;
+
+      // Agrupar por semana
+      const weeklyData: { [key: string]: { revenue: number; appointments: number } } = {};
+      
+      data?.forEach(appointment => {
+        const date = new Date(appointment.appointment_date);
+        const weekStart = new Date(date);
+        weekStart.setDate(date.getDate() - date.getDay()); // Início da semana (domingo)
+        const weekKey = weekStart.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+        
+        if (!weeklyData[weekKey]) {
+          weeklyData[weekKey] = { revenue: 0, appointments: 0 };
+        }
+        
+        weeklyData[weekKey].appointments += 1;
+        
+        appointment.appointment_services?.forEach(appointmentService => {
+          const price = appointmentService.services?.price || 0;
+          weeklyData[weekKey].revenue += price;
+        });
+      });
+
+      const weeklyArray = Object.entries(weeklyData)
+        .map(([period, data]) => ({
+          period,
+          revenue: data.revenue,
+          appointments: data.appointments
+        }))
+        .sort((a, b) => {
+          const [dayA, monthA] = a.period.split('/');
+          const [dayB, monthB] = b.period.split('/');
+          const dateA = new Date(2024, parseInt(monthA) - 1, parseInt(dayA));
+          const dateB = new Date(2024, parseInt(monthB) - 1, parseInt(dayB));
+          return dateA.getTime() - dateB.getTime();
+        });
+
+      setWeeklyRevenueData(weeklyArray);
+    } catch (error) {
+      console.error('Error fetching weekly revenue data:', error);
     }
   };
 
@@ -241,7 +304,8 @@ const ReportsPage = () => {
     try {
       const { start, end } = getDateRange();
       
-      const { data, error } = await supabase
+      // Buscar dados do período atual
+      const { data: currentData, error: currentError } = await supabase
         .from('appointments')
         .select(`
           appointment_services(
@@ -252,31 +316,86 @@ const ReportsPage = () => {
         .lte('appointment_date', end)
         .eq('status', 'concluido');
 
-      if (error) throw error;
+      if (currentError) throw currentError;
 
-      const serviceStats: { [key: string]: { revenue: number; appointments: number } } = {};
+      // Calcular período anterior (mesmo número de dias)
+      const currentPeriodDays = Math.ceil((new Date(end).getTime() - new Date(start).getTime()) / (1000 * 60 * 60 * 24));
+      const previousStart = new Date(new Date(start).getTime() - currentPeriodDays * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      const previousEnd = new Date(new Date(start).getTime() - 24 * 60 * 60 * 1000).toISOString().split('T')[0];
       
-      data?.forEach(appointment => {
+      // Buscar dados do período anterior
+      const { data: previousData, error: previousError } = await supabase
+        .from('appointments')
+        .select(`
+          appointment_services(
+            services(name, price)
+          )
+        `)
+        .gte('appointment_date', previousStart)
+        .lte('appointment_date', previousEnd)
+        .eq('status', 'concluido');
+
+      if (previousError) throw previousError;
+
+      // Processar dados do período atual
+      const currentServiceStats: { [key: string]: { revenue: number; appointments: number } } = {};
+      currentData?.forEach(appointment => {
         appointment.appointment_services?.forEach(appointmentService => {
           const serviceName = appointmentService.services?.name || 'Serviço não especificado';
           const price = appointmentService.services?.price || 0;
           
-          if (!serviceStats[serviceName]) {
-            serviceStats[serviceName] = { revenue: 0, appointments: 0 };
+          if (!currentServiceStats[serviceName]) {
+            currentServiceStats[serviceName] = { revenue: 0, appointments: 0 };
           }
           
-          serviceStats[serviceName].revenue += price;
-          serviceStats[serviceName].appointments += 1;
+          currentServiceStats[serviceName].revenue += price;
+          currentServiceStats[serviceName].appointments += 1;
         });
       });
 
-      const topServicesArray = Object.entries(serviceStats)
-        .map(([name, stats]) => ({
-          name,
-          revenue: stats.revenue,
-          appointments: stats.appointments,
-          growth: '+0%' // Placeholder para crescimento
-        }))
+      // Processar dados do período anterior
+      const previousServiceStats: { [key: string]: { revenue: number; appointments: number } } = {};
+      previousData?.forEach(appointment => {
+        appointment.appointment_services?.forEach(appointmentService => {
+          const serviceName = appointmentService.services?.name || 'Serviço não especificado';
+          const price = appointmentService.services?.price || 0;
+          
+          if (!previousServiceStats[serviceName]) {
+            previousServiceStats[serviceName] = { revenue: 0, appointments: 0 };
+          }
+          
+          previousServiceStats[serviceName].revenue += price;
+          previousServiceStats[serviceName].appointments += 1;
+        });
+      });
+
+      // Calcular crescimento e criar array final
+      const topServicesArray = Object.entries(currentServiceStats)
+        .map(([name, currentStats]) => {
+          const previousStats = previousServiceStats[name];
+          let growth = 'Novo';
+          
+          if (previousStats) {
+            const currentRevenue = currentStats.revenue;
+            const previousRevenue = previousStats.revenue;
+            
+            if (previousRevenue === 0 && currentRevenue === 0) {
+              growth = '0.0%';
+            } else if (previousRevenue === 0 && currentRevenue > 0) {
+              growth = '+100.0%';
+            } else if (previousRevenue > 0) {
+              const growthPercent = ((currentRevenue - previousRevenue) / previousRevenue) * 100;
+              growth = `${growthPercent >= 0 ? '+' : ''}${growthPercent.toFixed(1)}%`;
+            }
+          }
+          
+          return {
+            name,
+            revenue: currentStats.revenue,
+            appointments: currentStats.appointments,
+            growth
+          };
+        })
         .sort((a, b) => b.revenue - a.revenue)
         .slice(0, 5);
 
@@ -284,6 +403,22 @@ const ReportsPage = () => {
     } catch (error) {
       console.error('Error fetching top services:', error);
     }
+  };
+
+  // Função para calcular o nível baseado no número de agendamentos
+  const calculateEmployeeLevel = (appointments: number): number => {
+    if (appointments === 0) return 0;
+    return Math.min(Math.ceil(appointments / 99), 100);
+  };
+
+  // Função para obter a cor do nível
+  const getLevelColor = (level: number): string => {
+    if (level === 0) return 'text-gray-500';
+    if (level <= 10) return 'text-blue-600';
+    if (level <= 25) return 'text-green-600';
+    if (level <= 50) return 'text-yellow-600';
+    if (level <= 75) return 'text-orange-600';
+    return 'text-red-600';
   };
 
   const fetchTopEmployees = async () => {
@@ -327,7 +462,7 @@ const ReportsPage = () => {
           name: stats.name,
           revenue: stats.revenue,
           appointments: stats.appointments,
-          rating: 4.5 // Placeholder para avaliação
+          level: calculateEmployeeLevel(stats.appointments)
         }))
         .sort((a, b) => b.revenue - a.revenue)
         .slice(0, 4);
@@ -574,7 +709,6 @@ const ReportsPage = () => {
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-xs sm:text-sm font-medium">Receita Total</CardTitle>
-                  <DollarSign className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
                   <div className="text-lg sm:text-2xl font-bold">
@@ -632,24 +766,40 @@ const ReportsPage = () => {
               </Card>
             </div>
 
-            {/* Gráfico de Receita Mensal */}
+            {/* Gráfico de Evolução Semanal */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-base sm:text-lg">Receita Mensal</CardTitle>
-                <CardDescription className="text-sm">Evolução da receita nos últimos 6 meses</CardDescription>
+                <CardTitle className="text-base sm:text-lg">Evolução Semanal</CardTitle>
+                <CardDescription className="text-sm">Receita das últimas 6 semanas</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="h-60 sm:h-80 flex items-end justify-between gap-2 sm:gap-4 p-2 sm:p-4">
-                  {revenueData.map((data, index) => (
-                    <div key={index} className="flex flex-col items-center gap-1 sm:gap-2 flex-1">
-                      <div className="text-xs font-medium">R$ {(data.revenue / 1000).toFixed(0)}k</div>
-                      <div 
-                        className="bg-purple-600 rounded-t-md w-full transition-all hover:bg-purple-700"
-                        style={{ height: `${(data.revenue / 30000) * (window.innerWidth < 640 ? 120 : 200)}px` }}
-                      />
-                      <div className="text-xs text-muted-foreground">{data.period}</div>
+                  {weeklyRevenueData.map((data, index) => {
+                    const maxRevenue = Math.max(...weeklyRevenueData.map(d => d.revenue));
+                    const height = maxRevenue > 0 ? (data.revenue / maxRevenue) * (window.innerWidth < 640 ? 120 : 200) : 0;
+                    
+                    return (
+                      <div key={index} className="flex flex-col items-center gap-1 sm:gap-2 flex-1">
+                        <div className="text-xs font-medium">
+                          R$ {data.revenue >= 1000 ? `${(data.revenue / 1000).toFixed(1)}k` : data.revenue.toFixed(0)}
+                        </div>
+                        <div 
+                          className="bg-gradient-to-t from-purple-600 to-purple-400 rounded-t-md w-full transition-all hover:from-purple-700 hover:to-purple-500 cursor-pointer"
+                          style={{ height: `${Math.max(height, 4)}px` }}
+                          title={`Semana ${data.period}: R$ ${data.revenue.toFixed(2)} - ${data.appointments} agendamentos`}
+                        />
+                        <div className="text-xs text-muted-foreground">{data.period}</div>
+                      </div>
+                    );
+                  })}
+                  {weeklyRevenueData.length === 0 && (
+                    <div className="flex items-center justify-center w-full h-full text-gray-500">
+                      <div className="text-center">
+                        <Calendar className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                        <p className="text-sm">Nenhum dado disponível</p>
+                      </div>
                     </div>
-                  ))}
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -727,14 +877,165 @@ const ReportsPage = () => {
                 <CardDescription className="text-sm">Receita por período e categoria</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="h-64 sm:h-96 flex items-center justify-center text-muted-foreground">
-                  <div className="text-center">
-                    <BarChart3 className="h-12 w-12 sm:h-16 sm:w-16 mx-auto mb-4 opacity-50" />
-                    <p className="text-sm sm:text-base">Gráfico de receita detalhado será implementado aqui</p>
-                  </div>
+                <div className="h-64 sm:h-96">
+                  {weeklyRevenueData.length > 0 ? (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={weeklyRevenueData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+                        <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+                        <XAxis 
+                          dataKey="week" 
+                          className="text-xs sm:text-sm"
+                          tick={{ fontSize: 12 }}
+                        />
+                        <YAxis 
+                          className="text-xs sm:text-sm"
+                          tick={{ fontSize: 12 }}
+                          tickFormatter={(value) => `R$ ${value.toLocaleString()}`}
+                        />
+                        <Tooltip 
+                          formatter={(value: any, name: string) => [
+                            `R$ ${value.toLocaleString()}`, 
+                            name === 'revenue' ? 'Receita' : 'Agendamentos'
+                          ]}
+                          labelFormatter={(label) => `Semana: ${label}`}
+                          contentStyle={{
+                            backgroundColor: 'hsl(var(--background))',
+                            border: '1px solid hsl(var(--border))',
+                            borderRadius: '6px'
+                          }}
+                        />
+                        <Bar 
+                          dataKey="revenue" 
+                          fill="url(#revenueGradient)" 
+                          radius={[4, 4, 0, 0]}
+                          name="revenue"
+                        />
+                        <defs>
+                          <linearGradient id="revenueGradient" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#8b5cf6" stopOpacity={0.8} />
+                            <stop offset="100%" stopColor="#8b5cf6" stopOpacity={0.3} />
+                          </linearGradient>
+                        </defs>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <div className="h-full flex items-center justify-center text-muted-foreground">
+                      <div className="text-center">
+                        <BarChart3 className="h-12 w-12 sm:h-16 sm:w-16 mx-auto mb-4 opacity-50" />
+                        <p className="text-sm sm:text-base">Nenhum dado de receita disponível para o período selecionado</p>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>
+            
+            {/* Card adicional com estatísticas de receita */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <Card>
+                <CardContent className="p-4 sm:p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs sm:text-sm font-medium text-muted-foreground">Receita Total</p>
+                      <p className="text-lg sm:text-2xl font-bold">R$ {totalRevenue.toLocaleString()}</p>
+                    </div>
+
+                  </div>
+                </CardContent>
+              </Card>
+              
+              <Card>
+                <CardContent className="p-4 sm:p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs sm:text-sm font-medium text-muted-foreground">Receita Média/Semana</p>
+                      <p className="text-lg sm:text-2xl font-bold">
+                        R$ {weeklyRevenueData.length > 0 
+                          ? Math.round(weeklyRevenueData.reduce((acc, week) => acc + week.revenue, 0) / weeklyRevenueData.length).toLocaleString()
+                          : '0'
+                        }
+                      </p>
+                    </div>
+                    <TrendingUp className="h-4 w-4 sm:h-5 sm:w-5 text-blue-600" />
+                  </div>
+                </CardContent>
+              </Card>
+              
+              <Card>
+                <CardContent className="p-4 sm:p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs sm:text-sm font-medium text-muted-foreground">Melhor Semana</p>
+                      <p className="text-lg sm:text-2xl font-bold">
+                        R$ {weeklyRevenueData.length > 0 
+                          ? Math.max(...weeklyRevenueData.map(w => w.revenue)).toLocaleString()
+                          : '0'
+                        }
+                      </p>
+                    </div>
+                    <Calendar className="h-4 w-4 sm:h-5 sm:w-5 text-purple-600" />
+                  </div>
+                </CardContent>
+              </Card>
+              
+              <Card>
+                <CardContent className="p-4 sm:p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs sm:text-sm font-medium text-muted-foreground">Taxa de Crescimento</p>
+                      <p className="text-lg sm:text-2xl font-bold">
+                        {weeklyRevenueData.length >= 2 ? (
+                          (() => {
+                            const lastWeek = weeklyRevenueData[weeklyRevenueData.length - 1]?.revenue || 0;
+                            const previousWeek = weeklyRevenueData[weeklyRevenueData.length - 2]?.revenue || 0;
+                            
+                            if (previousWeek === 0 && lastWeek === 0) {
+                              return <span className="text-muted-foreground">0.0%</span>;
+                            }
+                            
+                            if (previousWeek === 0 && lastWeek > 0) {
+                              return <span className="text-green-600">+100.0%</span>;
+                            }
+                            
+                            const growth = ((lastWeek - previousWeek) / previousWeek * 100);
+                            return (
+                              <span className={growth >= 0 ? 'text-green-600' : 'text-red-600'}>
+                                {growth >= 0 ? '+' : ''}{growth.toFixed(1)}%
+                              </span>
+                            );
+                          })()
+                        ) : weeklyRevenueData.length === 1 ? (
+                          <span className="text-blue-600">Primeira semana</span>
+                        ) : (
+                          <span className="text-muted-foreground">Sem dados</span>
+                        )}
+                      </p>
+                    </div>
+                    {weeklyRevenueData.length >= 2 ? (() => {
+                      const lastWeek = weeklyRevenueData[weeklyRevenueData.length - 1]?.revenue || 0;
+                      const previousWeek = weeklyRevenueData[weeklyRevenueData.length - 2]?.revenue || 0;
+                      
+                      if (previousWeek === 0 && lastWeek === 0) {
+                        return <Calendar className="h-4 w-4 sm:h-5 sm:w-5 text-muted-foreground" />;
+                      }
+                      
+                      if (previousWeek === 0 && lastWeek > 0) {
+                        return <TrendingUp className="h-4 w-4 sm:h-5 sm:w-5 text-green-600" />;
+                      }
+                      
+                      const growth = ((lastWeek - previousWeek) / previousWeek * 100);
+                      return growth >= 0 ? 
+                        <TrendingUp className="h-4 w-4 sm:h-5 sm:w-5 text-green-600" /> : 
+                        <TrendingDown className="h-4 w-4 sm:h-5 sm:w-5 text-red-600" />;
+                    })() : weeklyRevenueData.length === 1 ? (
+                      <Calendar className="h-4 w-4 sm:h-5 sm:w-5 text-blue-600" />
+                    ) : (
+                      <BarChart3 className="h-4 w-4 sm:h-5 sm:w-5 text-muted-foreground" />
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
 
           <TabsContent value="services" className="space-y-4 sm:space-y-6">
@@ -758,7 +1059,18 @@ const ReportsPage = () => {
                       </div>
                       <div className="text-right ml-2">
                         <p className="font-semibold text-sm sm:text-base">R$ {service.revenue.toLocaleString()}</p>
-                        <Badge variant="secondary" className="text-green-600 text-xs">
+                        <Badge 
+                          variant="secondary" 
+                          className={`text-xs ${
+                            service.growth === 'Novo' 
+                              ? 'text-blue-600' 
+                              : service.growth.startsWith('+') 
+                                ? 'text-green-600' 
+                                : service.growth.startsWith('-') 
+                                  ? 'text-red-600' 
+                                  : 'text-gray-600'
+                          }`}
+                        >
                           {service.growth}
                         </Badge>
                       </div>
@@ -791,8 +1103,10 @@ const ReportsPage = () => {
                       <div className="text-right ml-2">
                         <p className="font-semibold text-sm sm:text-base">R$ {employee.revenue.toLocaleString()}</p>
                         <div className="flex items-center gap-1">
-                          <span className="text-xs sm:text-sm text-muted-foreground">★</span>
-                          <span className="text-xs sm:text-sm font-medium">{employee.rating}</span>
+                          <Award className={`w-3 h-3 sm:w-4 sm:h-4 ${getLevelColor(employee.level)}`} />
+                          <span className={`text-xs sm:text-sm font-medium ${getLevelColor(employee.level)}`}>
+                            {employee.level === 0 ? 'Novo' : `Nível ${employee.level}`}
+                          </span>
                         </div>
                       </div>
                     </div>

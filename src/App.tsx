@@ -36,7 +36,12 @@ function App() {
         <AuthErrorHandler>
           <TooltipProvider>
             <Toaster />
-            <BrowserRouter>
+            <BrowserRouter
+              future={{
+                v7_startTransition: true,
+                v7_relativeSplatPath: true,
+              }}
+            >
               <AuthRedirect>
                 <Routes>
                   <Route path="/" element={<LandingPage />} />

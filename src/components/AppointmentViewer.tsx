@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Calendar, Clock, User, Phone, Mail, Search, Filter, Eye, EyeOff } from 'lucide-react';
+import { Calendar, Clock, User, Phone, Mail, Search, Filter, Eye, EyeOff, Award } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatDateBR, formatDateOnlyBR, formatTimeOnlyBR } from '@/lib/dateUtils';
 import { formatDate } from '@/utils/formatDate';
@@ -22,7 +22,7 @@ interface Appointment {
     duration_minutes: number;
   }>;
   employee_name?: string;
-  status: 'confirmed' | 'pending' | 'cancelled' | 'completed';
+  status: 'agendado' | 'confirmado' | 'em_andamento' | 'concluido' | 'cancelado' | 'nao_compareceu';
   notes?: string;
   total_price: number;
   total_duration: number;
@@ -33,13 +33,15 @@ interface AppointmentViewerProps {
   loading?: boolean;
   showClientInfo?: boolean;
   onToggleClientInfo?: () => void;
+  isUserLoggedIn?: boolean;
 }
 
 const AppointmentViewer: React.FC<AppointmentViewerProps> = ({
   appointments,
   loading = false,
   showClientInfo = false,
-  onToggleClientInfo
+  onToggleClientInfo,
+  isUserLoggedIn = true
 }) => {
   const [filteredAppointments, setFilteredAppointments] = useState<Appointment[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -106,16 +108,39 @@ const AppointmentViewer: React.FC<AppointmentViewerProps> = ({
     }).format(price);
   };
 
+  // Função para calcular o nível do cliente com base na quantidade de agendamentos
+  const calculateUserLevel = (appointmentsCount: number) => {
+    // Nível 1: 1-99 agendamentos
+    // Nível 2: 100-199 agendamentos
+    // E assim por diante até o nível 100
+    if (appointmentsCount <= 0) return 0;
+    return Math.min(Math.floor((appointmentsCount - 1) / 100) + 1, 100);
+  };
+
+  // Função para obter a cor do nível
+  const getLevelColor = (level: number) => {
+    if (level === 0) return 'bg-gray-100 text-gray-800 border-gray-200';
+    if (level === 1) return 'bg-blue-100 text-blue-800 border-blue-200';
+    if (level <= 3) return 'bg-green-100 text-green-800 border-green-200';
+    if (level <= 5) return 'bg-yellow-100 text-yellow-800 border-yellow-200';
+    if (level <= 10) return 'bg-orange-100 text-orange-800 border-orange-200';
+    return 'bg-purple-100 text-purple-800 border-purple-200';
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'confirmed':
+      case 'confirmado':
         return 'bg-green-100 text-green-800 border-green-200';
-      case 'pending':
+      case 'agendado':
         return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-      case 'cancelled':
+      case 'cancelado':
         return 'bg-red-100 text-red-800 border-red-200';
-      case 'completed':
+      case 'concluido':
         return 'bg-blue-100 text-blue-800 border-blue-200';
+      case 'em_andamento':
+        return 'bg-purple-100 text-purple-800 border-purple-200';
+      case 'nao_compareceu':
+        return 'bg-gray-100 text-gray-800 border-gray-200';
       default:
         return 'bg-gray-100 text-gray-800 border-gray-200';
     }
@@ -123,18 +148,25 @@ const AppointmentViewer: React.FC<AppointmentViewerProps> = ({
 
   const getStatusText = (status: string) => {
     switch (status) {
-      case 'confirmed':
+      case 'confirmado':
         return 'Confirmado';
-      case 'pending':
-        return 'Pendente';
-      case 'cancelled':
+      case 'agendado':
+        return 'Agendado';
+      case 'cancelado':
         return 'Cancelado';
-      case 'completed':
+      case 'concluido':
         return 'Concluído';
+      case 'em_andamento':
+        return 'Em Andamento';
+      case 'nao_compareceu':
+        return 'Não Compareceu';
       default:
         return status;
     }
   };
+
+  // Calcular o nível do usuário com base no total de agendamentos
+  const userLevel = calculateUserLevel(appointments.length);
 
   if (loading) {
     return (
@@ -162,6 +194,19 @@ const AppointmentViewer: React.FC<AppointmentViewerProps> = ({
       >
         <h2 className="text-2xl font-bold text-gray-900 mb-2">Horários Agendados</h2>
         <p className="text-gray-600">Visualize todos os agendamentos</p>
+        
+        {/* Exibir nível do usuário */}
+        <div className="mt-4 flex justify-center items-center">
+          <div className={`inline-flex items-center px-3 py-1 rounded-full ${getLevelColor(userLevel)} gap-2`}>
+            <Award className="w-4 h-4" />
+            <span className="font-medium">
+              {userLevel === 0 ? 'Novo Cliente' : `Nível ${userLevel}`}
+            </span>
+          </div>
+          <div className="ml-2 text-sm text-gray-500">
+            {appointments.length} {appointments.length === 1 ? 'agendamento' : 'agendamentos'}
+          </div>
+        </div>
       </motion.div>
 
       {/* Filtros */}
@@ -230,8 +275,8 @@ const AppointmentViewer: React.FC<AppointmentViewerProps> = ({
       >
         {[
           { label: 'Total', count: filteredAppointments.length, color: 'bg-blue-50 text-blue-600' },
-          { label: 'Confirmados', count: filteredAppointments.filter(a => a.status === 'confirmed').length, color: 'bg-green-50 text-green-600' },
-          { label: 'Pendentes', count: filteredAppointments.filter(a => a.status === 'pending').length, color: 'bg-yellow-50 text-yellow-600' },
+          { label: 'Confirmados', count: filteredAppointments.filter(a => a.status === 'confirmado').length, color: 'bg-green-50 text-green-600' },
+          { label: 'Concluídos', count: filteredAppointments.filter(a => a.status === 'concluido').length, color: 'bg-blue-50 text-blue-600' },
           { label: 'Hoje', count: filteredAppointments.filter(a => a.appointment_date === new Date().toISOString().split('T')[0]).length, color: 'bg-purple-50 text-purple-600' }
         ].map((stat, index) => (
           <motion.div
@@ -257,8 +302,17 @@ const AppointmentViewer: React.FC<AppointmentViewerProps> = ({
               className="text-center py-12 text-gray-500"
             >
               <Calendar className="w-16 h-16 mx-auto mb-4 opacity-50" />
-              <h3 className="text-lg font-medium mb-2">Nenhum agendamento encontrado</h3>
-              <p>Tente ajustar os filtros ou fazer uma nova busca</p>
+              {!isUserLoggedIn ? (
+                <>
+                  <h3 className="text-lg font-medium mb-2">Faça login para ver seus agendamentos</h3>
+                  <p>Você precisa estar logado para visualizar seus agendamentos</p>
+                </>
+              ) : (
+                <>
+                  <h3 className="text-lg font-medium mb-2">Nenhum agendamento encontrado</h3>
+                  <p>Tente ajustar os filtros ou fazer uma nova busca</p>
+                </>
+              )}
             </motion.div>
           ) : (
             filteredAppointments.map((appointment, index) => (

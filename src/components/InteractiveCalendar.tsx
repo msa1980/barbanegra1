@@ -292,6 +292,7 @@ const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
             <CardHeader>
               <div className="flex items-center justify-between">
                 <Button
+                  type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => navigateMonth('prev')}
@@ -303,6 +304,7 @@ const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
                   {monthNames[currentMonth.getMonth()]} {currentMonth.getFullYear()}
                 </CardTitle>
                 <Button
+                  type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => navigateMonth('next')}
@@ -328,6 +330,7 @@ const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
                   {calendarDays.map((day, index) => (
                     <motion.button
                       key={`${day.date}-${index}`}
+                      type="button"
                       initial={{ opacity: 0, scale: 0.8 }}
                       animate={{ opacity: 1, scale: 1 }}
                       transition={{ duration: 0.2, delay: index * 0.01 }}
@@ -411,6 +414,7 @@ const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
                         {employees.filter(employee => employee.name !== 'Administrador').map(employee => (
                           <Button
                             key={employee.id}
+                            type="button"
                             variant={selectedEmployee === employee.id ? "default" : "outline"}
                             size="sm"
                             onClick={() => onEmployeeSelect(employee.id)}
@@ -430,6 +434,7 @@ const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
                       {availableSlots.map((slot, index) => (
                         <motion.button
                           key={slot.time}
+                          type="button"
                           initial={{ opacity: 0, scale: 0.8 }}
                           animate={{ opacity: 1, scale: 1 }}
                           transition={{ duration: 0.2, delay: index * 0.02 }}

@@ -30,16 +30,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [userType, setUserType] = useState<'superadmin' | 'admin' | 'customer' | null>(null);
 
   useEffect(() => {
-    // Inicializar estado sem Supabase Auth
+    // Inicializar estado com persistência no localStorage
     const initializeAuth = async () => {
       try {
-        // Não há sessão persistente sem Supabase Auth
-        // Usuário precisa fazer login a cada sessão
-        setSession(null);
-        setUser(null);
-        setUserType(null);
+        // Verificar se há sessão salva no localStorage
+        const savedSession = localStorage.getItem('auth_session');
+        const savedUser = localStorage.getItem('auth_user');
+        const savedUserType = localStorage.getItem('auth_user_type');
+        
+        if (savedSession && savedUser && savedUserType) {
+          const session = JSON.parse(savedSession);
+          const user = JSON.parse(savedUser);
+          const userType = savedUserType as 'superadmin' | 'admin' | 'customer';
+          
+          // Verificar se a sessão não expirou
+          if (session.expires_at && session.expires_at > Date.now()) {
+            setSession(session);
+            setUser(user);
+            setUserType(userType);
+          } else {
+            // Sessão expirada, limpar localStorage
+            localStorage.removeItem('auth_session');
+            localStorage.removeItem('auth_user');
+            localStorage.removeItem('auth_user_type');
+          }
+        }
       } catch (error) {
         console.error('Failed to initialize auth:', error);
+        // Limpar dados corrompidos do localStorage
+        localStorage.removeItem('auth_session');
+        localStorage.removeItem('auth_user');
+        localStorage.removeItem('auth_user_type');
         setSession(null);
         setUser(null);
         setUserType(null);
@@ -86,6 +107,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(mockUser as any);
         setSession(mockSession as any);
         setUserType(userTypeToSet);
+        
+        // Salvar no localStorage para persistência
+        localStorage.setItem('auth_session', JSON.stringify(mockSession));
+        localStorage.setItem('auth_user', JSON.stringify(mockUser));
+        localStorage.setItem('auth_user_type', userTypeToSet);
 
         return { error: null };
       }
@@ -115,6 +141,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(mockUser as any);
         setSession(mockSession as any);
         setUserType('customer');
+        
+        // Salvar no localStorage para persistência
+        localStorage.setItem('auth_session', JSON.stringify(mockSession));
+        localStorage.setItem('auth_user', JSON.stringify(mockUser));
+        localStorage.setItem('auth_user_type', 'customer');
 
         return { error: null };
       }
@@ -195,6 +226,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(mockUser);
       setSession(mockSession);
       setUserType('customer');
+      
+      // Salvar no localStorage para persistência
+      localStorage.setItem('auth_session', JSON.stringify(mockSession));
+      localStorage.setItem('auth_user', JSON.stringify(mockUser));
+      localStorage.setItem('auth_user_type', 'customer');
 
       // Retornar sucesso
       return { error: null };
@@ -213,6 +249,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
     setSession(null);
     setUserType(null);
+    
+    // Limpar localStorage
+    localStorage.removeItem('auth_session');
+    localStorage.removeItem('auth_user');
+    localStorage.removeItem('auth_user_type');
   };
 
   const checkUserType = async (currentUser?: User): Promise<'superadmin' | 'admin' | 'customer' | null> => {

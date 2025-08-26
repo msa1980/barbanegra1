@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Trash2, Edit, Plus, Clock, Users, DollarSign, Package, User, Mail, Phone, Briefcase, Upload, Image } from "lucide-react";
+import { Trash2, Edit, Plus, Clock, Users, Package, User, Mail, Phone, Briefcase, Upload, Image } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -1770,7 +1770,6 @@ const Settings = () => {
                 {paymentMethods.map((method) => (
                   <div key={method.id} className="flex items-center justify-between p-3 sm:p-4 border rounded-lg">
                     <div className="flex items-center space-x-3">
-                      <DollarSign className="h-4 w-4 sm:h-5 sm:w-5 text-green-600" />
                       <span className="font-medium text-sm sm:text-base">{method.name}</span>
                     </div>
                     <Switch

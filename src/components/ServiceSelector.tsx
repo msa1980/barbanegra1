@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Scissors, Clock, DollarSign, Check, Sparkles } from 'lucide-react';
+import { Scissors, Clock, Check, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface Service {
@@ -102,6 +102,7 @@ const ServiceSelector: React.FC<ServiceSelectorProps> = ({
         {categories.map((category) => (
           <Button
             key={category}
+            type="button"
             variant={selectedCategory === category ? "default" : "outline"}
             size="sm"
             onClick={() => setSelectedCategory(category)}
@@ -184,7 +185,6 @@ const ServiceSelector: React.FC<ServiceSelectorProps> = ({
                           <span>{service.duration_minutes}min</span>
                         </div>
                         <div className="flex items-center gap-1 text-sm font-semibold text-purple-600">
-                          <DollarSign className="w-4 h-4" />
                           <span>{formatPrice(service.price)}</span>
                         </div>
                       </div>

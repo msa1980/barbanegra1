@@ -14,9 +14,8 @@ import { PaymentMethodSelector } from '@/components/PaymentMethodSelector';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 import { 
-  DollarSign, 
   TrendingUp, 
   TrendingDown, 
   CreditCard, 
@@ -28,7 +27,8 @@ import {
   Plus,
   Eye,
   Edit,
-  Trash2
+  Trash2,
+  BarChart3
 } from 'lucide-react';
 import DashboardLayout from '@/components/DashboardLayout';
 
@@ -80,7 +80,7 @@ const FinancialPage = () => {
     { value: 'dinheiro', label: 'Dinheiro', icon: Banknote },
     { value: 'cartao_credito', label: 'Cartão de Crédito', icon: CreditCard },
     { value: 'cartao_debito', label: 'Cartão de Débito', icon: CreditCard },
-    { value: 'pix', label: 'PIX', icon: DollarSign },
+    { value: 'pix', label: 'PIX', icon: CreditCard },
     { value: 'boleto', label: 'Boleto', icon: Receipt }
   ];
 
@@ -267,7 +267,7 @@ const FinancialPage = () => {
   const getPaymentMethodIcon = (method: string) => {
     switch (method) {
       case 'card': return <CreditCard className="h-4 w-4" />;
-      case 'pix': return <DollarSign className="h-4 w-4" />;
+      case 'pix': return <CreditCard className="h-4 w-4" />;
       case 'cash': return <Banknote className="h-4 w-4" />;
       default: return <Receipt className="h-4 w-4" />;
     }
@@ -285,6 +285,8 @@ const FinancialPage = () => {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'completed':
+        return <Badge className="bg-green-100 text-green-800">Pago</Badge>;
+      case 'paid':
         return <Badge className="bg-green-100 text-green-800">Pago</Badge>;
       case 'pending':
         return <Badge className="bg-yellow-100 text-yellow-800">Pendente</Badge>;
@@ -375,6 +377,201 @@ const FinancialPage = () => {
     }
   };
 
+  // Função para gerar relatório de vendas
+  const generateSalesReport = () => {
+    try {
+      const doc = new jsPDF();
+      
+      // Título do relatório
+      doc.setFontSize(20);
+      doc.text('Relatório de Vendas', 20, 20);
+      
+      // Data do relatório
+      doc.setFontSize(12);
+      doc.text(`Data: ${new Date().toLocaleDateString('pt-BR')}`, 20, 35);
+      
+      // Estatísticas de vendas
+      const stats = calculateStats();
+      doc.setFontSize(14);
+      doc.text('Resumo de Vendas:', 20, 55);
+      doc.setFontSize(12);
+      doc.text(`Receita Total: R$ ${stats.totalRevenue.toFixed(2)}`, 20, 70);
+      doc.text(`Total de Transações: ${stats.totalTransactions}`, 20, 80);
+      doc.text(`Ticket Médio: R$ ${stats.averageTicket.toFixed(2)}`, 20, 90);
+      
+      // Tabela de transações
+      const tableData = transactions.map(t => [
+        new Date(t.date).toLocaleDateString('pt-BR'),
+        t.customer,
+        t.service,
+        `R$ ${t.amount.toFixed(2)}`,
+        getPaymentMethodName(t.paymentMethod)
+      ]);
+      
+      autoTable(doc, {
+        head: [['Data', 'Cliente', 'Serviço', 'Valor', 'Pagamento']],
+        body: tableData,
+        startY: 110,
+        styles: { fontSize: 10 },
+        headStyles: { fillColor: [147, 51, 234] }
+      });
+      
+      doc.save('relatorio-vendas.pdf');
+      
+      toast({
+        title: "Relatório gerado!",
+        description: "Relatório de vendas foi baixado com sucesso."
+      });
+    } catch (error) {
+      console.error('Erro ao gerar relatório:', error);
+      toast({
+        title: "Erro",
+        description: "Erro ao gerar relatório de vendas",
+        variant: "destructive"
+      });
+    }
+  };
+
+  // Função para gerar relatório de despesas
+  const generateExpensesReport = () => {
+    try {
+      const doc = new jsPDF();
+      
+      // Título do relatório
+      doc.setFontSize(20);
+      doc.text('Relatório de Despesas', 20, 20);
+      
+      // Data do relatório
+      doc.setFontSize(12);
+      doc.text(`Data: ${new Date().toLocaleDateString('pt-BR')}`, 20, 35);
+      
+      // Estatísticas de despesas
+      const stats = calculateStats();
+      doc.setFontSize(14);
+      doc.text('Resumo de Despesas:', 20, 55);
+      doc.setFontSize(12);
+      doc.text(`Total de Despesas: R$ ${stats.totalExpenses.toFixed(2)}`, 20, 70);
+      doc.text(`Número de Despesas: ${expenses.length}`, 20, 80);
+      
+      // Despesas por categoria
+      const expensesByCategory = expenses.reduce((acc, expense) => {
+        const category = getCategoryName(expense.category);
+        acc[category] = (acc[category] || 0) + expense.amount;
+        return acc;
+      }, {} as Record<string, number>);
+      
+      let yPos = 100;
+      doc.text('Despesas por Categoria:', 20, yPos);
+      yPos += 15;
+      
+      Object.entries(expensesByCategory).forEach(([category, amount]) => {
+        doc.text(`${category}: R$ ${amount.toFixed(2)}`, 30, yPos);
+        yPos += 10;
+      });
+      
+      // Tabela de despesas
+      const tableData = expenses.map(e => [
+        new Date(e.date).toLocaleDateString('pt-BR'),
+        e.description,
+        getCategoryName(e.category),
+        `R$ ${e.amount.toFixed(2)}`,
+        e.status === 'paid' ? 'Pago' : 'Pendente'
+      ]);
+      
+      autoTable(doc, {
+          head: [['Data', 'Descrição', 'Categoria', 'Valor', 'Status']],
+          body: tableData,
+          startY: yPos + 10,
+          styles: { fontSize: 10 },
+          headStyles: { fillColor: [147, 51, 234] }
+        });
+      
+      doc.save('relatorio-despesas.pdf');
+      
+      toast({
+        title: "Relatório gerado!",
+        description: "Relatório de despesas foi baixado com sucesso."
+      });
+    } catch (error) {
+      console.error('Erro ao gerar relatório:', error);
+      toast({
+        title: "Erro",
+        description: "Erro ao gerar relatório de despesas",
+        variant: "destructive"
+      });
+    }
+  };
+
+  // Função para gerar relatório de fluxo de caixa
+  const generateCashFlowReport = () => {
+    try {
+      const doc = new jsPDF();
+      
+      // Título do relatório
+      doc.setFontSize(20);
+      doc.text('Relatório de Fluxo de Caixa', 20, 20);
+      
+      // Data do relatório
+      doc.setFontSize(12);
+      doc.text(`Data: ${new Date().toLocaleDateString('pt-BR')}`, 20, 35);
+      
+      // Estatísticas de fluxo de caixa
+      const stats = calculateStats();
+      doc.setFontSize(14);
+      doc.text('Resumo do Fluxo de Caixa:', 20, 55);
+      doc.setFontSize(12);
+      doc.text(`Entradas (Receitas): R$ ${stats.totalRevenue.toFixed(2)}`, 20, 70);
+      doc.text(`Saídas (Despesas): R$ ${stats.totalExpenses.toFixed(2)}`, 20, 80);
+      doc.text(`Saldo Líquido: R$ ${stats.netProfit.toFixed(2)}`, 20, 90);
+      doc.text(`Margem de Lucro: ${stats.profitMargin.toFixed(1)}%`, 20, 100);
+      
+      // Análise por método de pagamento
+      doc.setFontSize(14);
+      doc.text('Receitas por Método de Pagamento:', 20, 120);
+      doc.setFontSize(12);
+      
+      const revenueByMethod = calculateRevenueByMethod();
+      let yPos = 135;
+      
+      Object.entries(revenueByMethod).forEach(([method, data]) => {
+        const methodName = getPaymentMethodName(method);
+        doc.text(`${methodName}: R$ ${data.amount.toFixed(2)} (${data.percentage}%)`, 30, yPos);
+        yPos += 10;
+      });
+      
+      // Dados mensais
+      const monthlyData = calculateMonthlyData();
+      const tableData = monthlyData.map(m => [
+        m.month,
+        `R$ ${m.revenue.toFixed(2)}`,
+        `R$ ${m.expenses.toFixed(2)}`,
+        `R$ ${(m.revenue - m.expenses).toFixed(2)}`
+      ]);
+      
+      autoTable(doc, {
+          head: [['Mês', 'Receitas', 'Despesas', 'Saldo']],
+          body: tableData,
+          startY: yPos + 10,
+          styles: { fontSize: 10 },
+          headStyles: { fillColor: [147, 51, 234] }
+        });
+      
+      doc.save('relatorio-fluxo-caixa.pdf');
+      
+      toast({
+        title: "Relatório gerado!",
+        description: "Relatório de fluxo de caixa foi baixado com sucesso."
+      });
+    } catch (error) {
+      console.error('Erro ao gerar relatório:', error);
+      toast({
+        title: "Erro",
+        description: "Erro ao gerar relatório de fluxo de caixa",
+        variant: "destructive"
+      });
+    }
+  };
+
   const handleExportReport = () => {
     try {
       const doc = new jsPDF();
@@ -411,7 +608,7 @@ const FinancialPage = () => {
           transaction.status === 'completed' ? 'Pago' : 'Pendente'
         ]);
         
-        (doc as any).autoTable({
+        autoTable(doc, {
           startY: 130,
           head: [['Data', 'Cliente', 'Serviço', 'Valor', 'Pagamento', 'Status']],
           body: transactionData,
@@ -422,7 +619,7 @@ const FinancialPage = () => {
       
       // Tabela de despesas
       if (expenses.length > 0) {
-        const finalY = (doc as any).lastAutoTable ? (doc as any).lastAutoTable.finalY + 20 : 160;
+        const finalY = doc.lastAutoTable ? doc.lastAutoTable.finalY + 20 : 160;
         doc.setFontSize(14);
         doc.text('Despesas:', 20, finalY);
         
@@ -434,7 +631,7 @@ const FinancialPage = () => {
           expense.status === 'paid' ? 'Pago' : 'Pendente'
         ]);
         
-        (doc as any).autoTable({
+        autoTable(doc, {
           startY: finalY + 10,
           head: [['Data', 'Descrição', 'Categoria', 'Valor', 'Status']],
           body: expenseData,
@@ -769,7 +966,6 @@ const FinancialPage = () => {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-2 sm:gap-3">
-                <DollarSign className="h-6 w-6 sm:h-8 sm:w-8 text-purple-600" />
                 Financeiro
               </h1>
               <p className="text-sm sm:text-base text-muted-foreground mt-1 sm:mt-2">Controle completo das finanças do seu salão</p>
@@ -835,7 +1031,6 @@ const FinancialPage = () => {
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-xs sm:text-sm font-medium">Lucro Líquido</CardTitle>
-                  <DollarSign className="h-4 w-4 text-purple-600" />
                 </CardHeader>
                 <CardContent>
                   <div className="text-lg sm:text-2xl font-bold text-purple-600">R$ {financialStats.netProfit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
@@ -1059,7 +1254,7 @@ const FinancialPage = () => {
                       <Receipt className="h-8 w-8 sm:h-12 sm:w-12 text-gray-400 mb-3 sm:mb-4" />
                       <h3 className="text-sm sm:text-base font-semibold mb-2">Relatório de Vendas</h3>
                       <p className="text-xs sm:text-sm text-muted-foreground mb-3 sm:mb-4">Análise detalhada das vendas por período</p>
-                      <Button variant="outline" size="sm" className="text-xs sm:text-sm">Gerar Relatório</Button>
+                      <Button variant="outline" size="sm" className="text-xs sm:text-sm" onClick={generateSalesReport}>Gerar Relatório</Button>
                     </CardContent>
                   </Card>
 
@@ -1068,16 +1263,16 @@ const FinancialPage = () => {
                       <TrendingDown className="h-8 w-8 sm:h-12 sm:w-12 text-gray-400 mb-3 sm:mb-4" />
                       <h3 className="text-sm sm:text-base font-semibold mb-2">Relatório de Despesas</h3>
                       <p className="text-xs sm:text-sm text-muted-foreground mb-3 sm:mb-4">Controle de gastos por categoria</p>
-                      <Button variant="outline" size="sm" className="text-xs sm:text-sm">Gerar Relatório</Button>
+                      <Button variant="outline" size="sm" className="text-xs sm:text-sm" onClick={generateExpensesReport}>Gerar Relatório</Button>
                     </CardContent>
                   </Card>
 
                   <Card className="border-2 border-dashed border-gray-300 hover:border-purple-400 transition-colors cursor-pointer">
                     <CardContent className="flex flex-col items-center justify-center p-4 sm:p-6 text-center">
-                      <DollarSign className="h-8 w-8 sm:h-12 sm:w-12 text-gray-400 mb-3 sm:mb-4" />
+                      <BarChart3 className="h-8 w-8 sm:h-12 sm:w-12 text-gray-400 mb-3 sm:mb-4" />
                       <h3 className="text-sm sm:text-base font-semibold mb-2">Fluxo de Caixa</h3>
                       <p className="text-xs sm:text-sm text-muted-foreground mb-3 sm:mb-4">Entradas e saídas detalhadas</p>
-                      <Button variant="outline" size="sm" className="text-xs sm:text-sm">Gerar Relatório</Button>
+                      <Button variant="outline" size="sm" className="text-xs sm:text-sm" onClick={generateCashFlowReport}>Gerar Relatório</Button>
                     </CardContent>
                   </Card>
                 </div>
