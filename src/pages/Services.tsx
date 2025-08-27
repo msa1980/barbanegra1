@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, Edit, Trash2, Scissors, Clock } from "lucide-react";
+import { Plus, Edit, Trash2, Scissors, Clock, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -219,12 +219,7 @@ const Services = () => {
             <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Serviços</h1>
             <p className="text-sm sm:text-base text-gray-600 mt-1">Gerencie os serviços do seu salão</p>
           </div>
-          <Dialog open={isDialogOpen} onOpenChange={(open) => {
-            setIsDialogOpen(open);
-            if (open) {
-              resetForm();
-            }
-          }}>
+          <Dialog open={isDialogOpen} onOpenChange={() => {}}>
             <DialogTrigger asChild>
               <Button className="w-full sm:w-auto">
                 <Plus className="h-4 w-4 mr-2" />
@@ -233,12 +228,24 @@ const Services = () => {
             </DialogTrigger>
             <DialogContent className="w-[95vw] max-w-[425px] max-h-[90vh] overflow-y-auto">
               <DialogHeader>
-                <DialogTitle>
-                  {editingService ? 'Editar Serviço' : 'Novo Serviço'}
-                </DialogTitle>
-                <DialogDescription>
-                  {editingService ? 'Edite as informações do serviço.' : 'Adicione um novo serviço ao seu salão.'}
-                </DialogDescription>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <DialogTitle>
+                      {editingService ? 'Editar Serviço' : 'Novo Serviço'}
+                    </DialogTitle>
+                    <DialogDescription>
+                      {editingService ? 'Edite as informações do serviço.' : 'Adicione um novo serviço ao seu salão.'}
+                    </DialogDescription>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setIsDialogOpen(false)}
+                    className="h-8 w-8 p-0"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
               </DialogHeader>
               <form onSubmit={handleSubmit}>
                 <div className="grid gap-4 py-4">
@@ -305,7 +312,10 @@ const Services = () => {
                   </div>
                 </div>
                 <DialogFooter>
-                  <Button type="submit">
+                  <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)} className="w-full sm:w-auto">
+                    Cancelar
+                  </Button>
+                  <Button type="submit" className="w-full sm:w-auto">
                     {editingService ? 'Atualizar' : 'Cadastrar'}
                   </Button>
                 </DialogFooter>

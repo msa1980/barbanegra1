@@ -931,13 +931,25 @@ const EnhancedBooking = () => {
                         type="tel"
                         value={formData.client_phone}
                         onChange={(e) => {
-                          setFormData(prev => ({ ...prev, client_phone: e.target.value }));
+                          const value = e.target.value.replace(/\D/g, '');
+                          let formattedValue = '';
+                          if (value.length > 0) {
+                            if (value.length <= 2) {
+                              formattedValue = `(${value}`;
+                            } else if (value.length <= 7) {
+                              formattedValue = `(${value.slice(0, 2)}) ${value.slice(2)}`;
+                            } else {
+                              formattedValue = `(${value.slice(0, 2)}) ${value.slice(2, 7)}-${value.slice(7, 11)}`;
+                            }
+                          }
+                          setFormData(prev => ({ ...prev, client_phone: formattedValue }));
                           if (selectedCustomer) {
                             setSelectedCustomer(null);
                             setSearchTerm('');
                           }
                         }}
-                        placeholder="(11) 99999-9999"
+                        placeholder="(00) 00000-0000"
+                        maxLength={15}
                         required
                         className={selectedCustomer ? 'bg-green-50 border-green-200' : ''}
                       />

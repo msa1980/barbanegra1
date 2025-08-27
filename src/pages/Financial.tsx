@@ -28,7 +28,8 @@ import {
   Eye,
   Edit,
   Trash2,
-  BarChart3
+  BarChart3,
+  X
 } from 'lucide-react';
 import DashboardLayout from '@/components/DashboardLayout';
 
@@ -1290,7 +1291,7 @@ const FinancialPage = () => {
                     Gerencie as formas de pagamento disponíveis no sistema
                   </CardDescription>
                 </div>
-                <Dialog open={isPaymentMethodDialogOpen} onOpenChange={setIsPaymentMethodDialogOpen}>
+                <Dialog open={isPaymentMethodDialogOpen} onOpenChange={() => {}}>
                   <DialogTrigger asChild>
                     <Button onClick={() => {
                       setEditingPaymentMethod(null);
@@ -1302,12 +1303,24 @@ const FinancialPage = () => {
                   </DialogTrigger>
                   <DialogContent>
                     <DialogHeader>
-                      <DialogTitle>
-                        {editingPaymentMethod ? 'Editar Forma de Pagamento' : 'Nova Forma de Pagamento'}
-                      </DialogTitle>
-                      <DialogDescription>
-                        {editingPaymentMethod ? 'Edite as informações da forma de pagamento.' : 'Adicione uma nova forma de pagamento ao sistema.'}
-                      </DialogDescription>
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <DialogTitle>
+                            {editingPaymentMethod ? 'Editar Forma de Pagamento' : 'Nova Forma de Pagamento'}
+                          </DialogTitle>
+                          <DialogDescription>
+                            {editingPaymentMethod ? 'Edite as informações da forma de pagamento.' : 'Adicione uma nova forma de pagamento ao sistema.'}
+                          </DialogDescription>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setIsPaymentMethodDialogOpen(false)}
+                          className="h-8 w-8 p-0"
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </DialogHeader>
                     <div className="space-y-4">
                       <div>
@@ -1395,13 +1408,25 @@ const FinancialPage = () => {
       </div>
       
       {/* Dialog Nova Transação */}
-      <Dialog open={isTransactionDialogOpen} onOpenChange={setIsTransactionDialogOpen}>
+      <Dialog open={isTransactionDialogOpen} onOpenChange={() => {}}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Nova Transação</DialogTitle>
-            <DialogDescription>
-              Adicione uma nova transação ao sistema
-            </DialogDescription>
+            <div className="flex items-center justify-between">
+              <div>
+                <DialogTitle>Nova Transação</DialogTitle>
+                <DialogDescription>
+                  Adicione uma nova transação ao sistema
+                </DialogDescription>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setIsTransactionDialogOpen(false)}
+                className="h-8 w-8 p-0"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
           </DialogHeader>
           <div className="space-y-4">
             <div>
@@ -1553,13 +1578,25 @@ const FinancialPage = () => {
       </Dialog>
       
       {/* Dialog Nova Despesa */}
-      <Dialog open={isExpenseDialogOpen} onOpenChange={setIsExpenseDialogOpen}>
+      <Dialog open={isExpenseDialogOpen} onOpenChange={() => {}}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editingExpense ? 'Editar Despesa' : 'Nova Despesa'}</DialogTitle>
-            <DialogDescription>
-              {editingExpense ? 'Edite os dados da despesa' : 'Adicione uma nova despesa ao sistema'}
-            </DialogDescription>
+            <div className="flex items-center justify-between">
+              <div>
+                <DialogTitle>{editingExpense ? 'Editar Despesa' : 'Nova Despesa'}</DialogTitle>
+                <DialogDescription>
+                  {editingExpense ? 'Edite os dados da despesa' : 'Adicione uma nova despesa ao sistema'}
+                </DialogDescription>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setIsExpenseDialogOpen(false)}
+                className="h-8 w-8 p-0"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
           </DialogHeader>
           <div className="space-y-4">
             <div>

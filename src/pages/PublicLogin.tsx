@@ -139,8 +139,22 @@ export default function PublicLogin() {
                       id="phone"
                       type="tel"
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="(11) 99999-9999"
+                      onChange={(e) => {
+                        const value = e.target.value.replace(/\D/g, '');
+                        let formattedValue = '';
+                        if (value.length > 0) {
+                          if (value.length <= 2) {
+                            formattedValue = `(${value}`;
+                          } else if (value.length <= 7) {
+                            formattedValue = `(${value.slice(0, 2)}) ${value.slice(2)}`;
+                          } else {
+                            formattedValue = `(${value.slice(0, 2)}) ${value.slice(2, 7)}-${value.slice(7, 11)}`;
+                          }
+                        }
+                        setPhone(formattedValue);
+                      }}
+                      placeholder="(00) 00000-0000"
+                      maxLength={15}
                       required
                       className="pl-3 sm:pl-4 pr-3 sm:pr-4 py-2.5 sm:py-3 border-2 border-gray-200 rounded-xl focus:border-rose-400 focus:ring-4 focus:ring-rose-100 transition-all duration-300 bg-white/70 backdrop-blur-sm hover:bg-white/90 text-sm sm:text-base"
                     />

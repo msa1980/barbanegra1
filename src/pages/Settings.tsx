@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Trash2, Edit, Plus, Clock, Users, Package, User, Mail, Phone, Briefcase, Upload, Image } from "lucide-react";
+import { Trash2, Edit, Plus, Clock, Users, Package, User, Mail, Phone, Briefcase, Upload, Image, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -300,10 +300,66 @@ const Settings = () => {
   };
 
   const handleOpeningHoursSave = async () => {
-    toast({
-      title: "Horários de funcionamento salvos",
-      description: "Os horários de funcionamento foram atualizados com sucesso.",
+    // Validar se pelo menos um horário foi selecionado para cada dia não fechado
+    const daysWithoutSelection = [];
+    
+    Object.entries(salonConfig.openingHours).forEach(([day, hours]) => {
+      if (!hours.closed && (!hours.selectedTimes || hours.selectedTimes.length === 0)) {
+        const dayNames: { [key: string]: string } = {
+          segunda: 'Segunda-feira',
+          terca: 'Terça-feira',
+          quarta: 'Quarta-feira',
+          quinta: 'Quinta-feira',
+          sexta: 'Sexta-feira',
+          sabado: 'Sábado',
+          domingo: 'Domingo'
+        };
+        daysWithoutSelection.push(dayNames[day] || day);
+      }
     });
+    
+    if (daysWithoutSelection.length > 0) {
+      toast({
+        title: "Seleção de horários obrigatória",
+        description: `Por favor, selecione pelo menos um horário para: ${daysWithoutSelection.join(', ')}.`,
+        variant: "destructive"
+      });
+      return; // Impede o salvamento e mantém o diálogo aberto
+    }
+    
+    try {
+      const { error } = await supabase
+        .from('salon_config')
+        .upsert({
+          name: salonConfig.name,
+          address: salonConfig.address,
+          phone: salonConfig.phone,
+          email: salonConfig.email,
+          logo_url: salonConfig.logoUrl,
+          welcome_image_url: salonConfig.welcomeImageUrl,
+          opening_hours: salonConfig.openingHours,
+          allow_online_booking: salonConfig.allowOnlineBooking,
+          require_confirmation: salonConfig.requireConfirmation,
+          cancelation_policy: salonConfig.cancelationPolicy,
+          loyalty_points_rate: salonConfig.loyaltyPointsPerReal,
+          low_stock_alert: salonConfig.lowStockAlert,
+          low_stock_threshold: salonConfig.lowStockThreshold
+        });
+
+      if (error) throw error;
+
+      toast({
+        title: "Horários de funcionamento salvos",
+        description: "Os horários de funcionamento foram atualizados com sucesso.",
+      });
+    } catch (error) {
+      console.error('Erro ao salvar horários de funcionamento:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível salvar os horários de funcionamento.",
+        variant: "destructive"
+      });
+    }
   };
 
   const handleConfigureBookingHours = () => {
@@ -779,6 +835,60 @@ const Settings = () => {
     }
   };
 
+  const handleSaveEmployeeSchedule = async () => {
+    // Validar se pelo menos um horário foi selecionado para cada dia não fechado
+    const daysWithoutSelection = [];
+    
+    Object.entries(employeeFormData.schedule).forEach(([day, hours]) => {
+      if (!hours.closed && (!hours.selectedTimes || hours.selectedTimes.length === 0)) {
+        const dayNames: { [key: string]: string } = {
+          segunda: 'Segunda-feira',
+          terca: 'Terça-feira',
+          quarta: 'Quarta-feira',
+          quinta: 'Quinta-feira',
+          sexta: 'Sexta-feira',
+          sabado: 'Sábado',
+          domingo: 'Domingo'
+        };
+        daysWithoutSelection.push(dayNames[day] || day);
+      }
+    });
+    
+    if (daysWithoutSelection.length > 0) {
+      toast({
+        title: "Seleção de horários obrigatória",
+        description: `Por favor, selecione pelo menos um horário para: ${daysWithoutSelection.join(', ')}.`,
+        variant: "destructive"
+      });
+      return;
+    }
+
+    try {
+      if (editingEmployee) {
+        const { error } = await supabase
+          .from('employees')
+          .update({ schedule: employeeFormData.schedule })
+          .eq('id', editingEmployee.id);
+        
+        if (error) throw error;
+        
+        toast({
+          title: "Sucesso",
+          description: "Horários do funcionário salvos com sucesso!",
+        });
+        
+        fetchEmployees();
+      }
+    } catch (error) {
+      console.error('Error saving employee schedule:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível salvar os horários.",
+        variant: "destructive",
+      });
+    }
+  };
+
   const handleEmployeeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -981,8 +1091,22 @@ const Settings = () => {
                     <Input
                       id="salon-phone"
                       value={salonConfig.phone}
-                      onChange={(e) => setSalonConfig(prev => ({ ...prev, phone: e.target.value }))}
-                      placeholder="(11) 99999-9999"
+                      onChange={(e) => {
+                        const value = e.target.value.replace(/\D/g, '');
+                        let formattedValue = '';
+                        if (value.length > 0) {
+                          if (value.length <= 2) {
+                            formattedValue = `(${value}`;
+                          } else if (value.length <= 7) {
+                            formattedValue = `(${value.slice(0, 2)}) ${value.slice(2)}`;
+                          } else {
+                            formattedValue = `(${value.slice(0, 2)}) ${value.slice(2, 7)}-${value.slice(7, 11)}`;
+                          }
+                        }
+                        setSalonConfig(prev => ({ ...prev, phone: formattedValue }));
+                      }}
+                      placeholder="(00) 00000-0000"
+                      maxLength={15}
                     />
                   </div>
                   <div className="space-y-2">
@@ -1348,12 +1472,24 @@ const Settings = () => {
                       </DialogTrigger>
                       <DialogContent className="w-[95vw] max-w-[600px] mx-auto max-h-[90vh] overflow-y-auto">
                         <DialogHeader>
-                          <DialogTitle>
-                            {editingEmployee ? 'Editar Funcionário' : 'Novo Funcionário'}
-                          </DialogTitle>
-                          <DialogDescription>
-                            {editingEmployee ? 'Edite as informações e horários do funcionário.' : 'Adicione um novo funcionário e configure seus horários.'}
-                          </DialogDescription>
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <DialogTitle>
+                                {editingEmployee ? 'Editar Funcionário' : 'Novo Funcionário'}
+                              </DialogTitle>
+                              <DialogDescription>
+                                {editingEmployee ? 'Edite as informações e horários do funcionário.' : 'Adicione um novo funcionário e configure seus horários.'}
+                              </DialogDescription>
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setIsEmployeeDialogOpen(false)}
+                              className="h-8 w-8 p-0"
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </div>
                         </DialogHeader>
                         <form onSubmit={handleEmployeeSubmit}>
                           <div className="grid gap-4 py-4">
@@ -1391,9 +1527,26 @@ const Settings = () => {
                               <div className="space-y-2">
                                 <Label htmlFor="employee-phone">Telefone</Label>
                                 <Input
+                                  data-lov-id="src\pages\Settings.tsx:1515:32"
+                                  data-lov-name="Input"
                                   id="employee-phone"
                                   value={employeeFormData.phone}
-                                  onChange={(e) => setEmployeeFormData({ ...employeeFormData, phone: e.target.value })}
+                                  onChange={(e) => {
+                                    const value = e.target.value.replace(/\D/g, '');
+                                    let formattedValue = '';
+                                    if (value.length > 0) {
+                                      if (value.length <= 2) {
+                                        formattedValue = `(${value}`;
+                                      } else if (value.length <= 7) {
+                                        formattedValue = `(${value.slice(0, 2)}) ${value.slice(2)}`;
+                                      } else {
+                                        formattedValue = `(${value.slice(0, 2)}) ${value.slice(2, 7)}-${value.slice(7, 11)}`;
+                                      }
+                                    }
+                                    setEmployeeFormData({ ...employeeFormData, phone: formattedValue });
+                                  }}
+                                  placeholder="(00) 00000-0000"
+                                  maxLength={15}
                                 />
                               </div>
                             </div>
@@ -1413,7 +1566,7 @@ const Settings = () => {
                                 <Input
                                   id="employee-hire-date"
                                   type="date"
-                                  value={employeeFormData.hire_date}
+                                  value={employeeFormData.hire_date || ''}
                                   onChange={(e) => setEmployeeFormData({ ...employeeFormData, hire_date: e.target.value })}
                                 />
                               </div>
@@ -1421,12 +1574,40 @@ const Settings = () => {
                             
                             {/* Horários de trabalho */}
                             <div className="space-y-3">
-                              <Label className="text-base font-medium">Horários de Trabalho</Label>
+                              <div className="flex justify-between items-center">
+                                <Label className="text-base font-medium">Horários de Trabalho</Label>
+                                {editingEmployee && (
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={handleSaveEmployeeSchedule}
+                                    className="text-xs"
+                                  >
+                                    Salvar Horários
+                                  </Button>
+                                )}
+                              </div>
                               {['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'].map(day => {
                                 const hours = employeeFormData.schedule[day];
+                                
+                                // Gerar horários em intervalos de 30 minutos
+                                const generateTimeSlots = () => {
+                                  const slots = [];
+                                  for (let hour = 0; hour < 24; hour++) {
+                                    for (let minute = 0; minute < 60; minute += 30) {
+                                      const timeString = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
+                                      slots.push(timeString);
+                                    }
+                                  }
+                                  return slots;
+                                };
+                                
+                                const timeSlots = generateTimeSlots();
+                                
                                 return (
-                                  <div key={day} className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 border rounded-lg">
-                                    <div className="flex items-center space-x-2 min-w-[100px]">
+                                  <div key={day} className="p-3 border rounded-lg">
+                                    <div className="flex items-center space-x-2 mb-3">
                                       <Switch
                                         checked={!hours.closed}
                                         onCheckedChange={(checked) =>
@@ -1448,41 +1629,84 @@ const Settings = () => {
                                          day === 'sabado' ? 'Sábado' : 'Domingo'}
                                       </Label>
                                     </div>
+                                    
                                     {!hours.closed && (
-                                      <div className="flex items-center space-x-2">
-                                        <Input
-                                          type="time"
-                                          value={hours.open}
-                                          onChange={(e) =>
-                                            setEmployeeFormData(prev => ({
-                                              ...prev,
-                                              schedule: {
-                                ...prev.schedule,
-                                [day]: { ...prev.schedule[day], open: e.target.value }
-                              }
-                                            }))
-                                          }
-                                          className="w-auto text-sm"
-                                        />
-                                        <span className="text-gray-500">às</span>
-                                        <Input
-                                          type="time"
-                                          value={hours.close}
-                                          onChange={(e) =>
-                                            setEmployeeFormData(prev => ({
-                                              ...prev,
-                                              schedule: {
-                                ...prev.schedule,
-                                [day]: { ...prev.schedule[day], close: e.target.value }
-                              }
-                                            }))
-                                          }
-                                          className="w-auto text-sm"
-                                        />
+                                      <div className="space-y-3">
+                                        <div>
+                                          <Label className="text-xs font-medium mb-1 block">Horários Disponíveis (múltiplos)</Label>
+                                          <div className="grid grid-cols-4 sm:grid-cols-6 gap-1 max-h-48 overflow-y-auto">
+                                            {timeSlots.map(time => {
+                                              const selectedTimes = hours.selectedTimes || [];
+                                              const isSelected = selectedTimes.includes(time);
+                                              
+                                              return (
+                                                <Button
+                                                  key={`emp-time-${time}`}
+                                                  type="button"
+                                                  variant={isSelected ? "default" : "outline"}
+                                                  size="sm"
+                                                  className={`text-xs h-7 ${isSelected ? 'bg-blue-600 hover:bg-blue-700' : ''}`}
+                                                  onClick={(e) => {
+                                                    // Previne comportamentos indesejados
+                                                    e.preventDefault();
+                                                    e.stopPropagation();
+                                                    
+                                                    const currentTimes = hours.selectedTimes || [];
+                                                    let newTimes;
+                                                    
+                                                    if (isSelected) {
+                                                      // Remove o horário se já estiver selecionado
+                                                      newTimes = currentTimes.filter(t => t !== time);
+                                                    } else {
+                                                      // Adiciona o horário se não estiver selecionado
+                                                      newTimes = [...currentTimes, time].sort();
+                                                    }
+                                                    
+                                                    setEmployeeFormData(prev => ({
+                                                      ...prev,
+                                                      schedule: {
+                                                        ...prev.schedule,
+                                                        [day]: { 
+                                                          ...prev.schedule[day], 
+                                                          selectedTimes: newTimes,
+                                                          // Manter compatibilidade com sistema antigo
+                                                          open: newTimes.length > 0 ? newTimes[0] : prev.schedule[day].open,
+                                                          close: newTimes.length > 0 ? newTimes[newTimes.length - 1] : prev.schedule[day].close
+                                                        }
+                                                      }
+                                                    }));
+                                                  }}
+                                                >
+                                                  {time}
+                                                </Button>
+                                              );
+                                            })}
+                                          </div>
+                                        </div>
+                                        
+                                        <div className="text-xs text-gray-600 bg-gray-50 p-2 rounded">
+                                          {hours.selectedTimes && hours.selectedTimes.length > 0 ? (
+                                            <>
+                                              <strong>Horários: ({hours.selectedTimes.length})</strong>
+                                              <div className="mt-1 flex flex-wrap gap-1">
+                                                {hours.selectedTimes.map(time => (
+                                                  <span key={time} className="bg-blue-100 text-blue-800 px-1 py-0.5 rounded text-xs">
+                                                    {time}
+                                                  </span>
+                                                ))}
+                                              </div>
+                                            </>
+                                          ) : (
+                                            'Nenhum horário selecionado'
+                                          )}
+                                        </div>
                                       </div>
                                     )}
+                                    
                                     {hours.closed && (
-                                      <span className="text-red-500 text-sm">Folga</span>
+                                      <div className="text-center py-2">
+                                        <span className="text-red-500 text-sm">Folga</span>
+                                      </div>
                                     )}
                                   </div>
                                 );
@@ -1490,6 +1714,14 @@ const Settings = () => {
                             </div>
                           </div>
                           <DialogFooter>
+                            <Button 
+                              type="button" 
+                              variant="outline" 
+                              onClick={() => setIsEmployeeDialogOpen(false)}
+                              className="w-full sm:w-auto"
+                            >
+                              Cancelar
+                            </Button>
                             <Button type="submit" className="w-full sm:w-auto">
                               {editingEmployee ? 'Atualizar' : 'Cadastrar'}
                             </Button>
@@ -1630,9 +1862,24 @@ const Settings = () => {
                     .filter(day => salonConfig.openingHours[day])
                     .map(day => {
                       const hours = salonConfig.openingHours[day];
+                      
+                      // Gerar horários em intervalos de 30 minutos
+                      const generateTimeSlots = () => {
+                        const slots = [];
+                        for (let hour = 0; hour < 24; hour++) {
+                          for (let minute = 0; minute < 60; minute += 30) {
+                            const timeString = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
+                            slots.push(timeString);
+                          }
+                        }
+                        return slots;
+                      };
+                      
+                      const timeSlots = generateTimeSlots();
+                      
                       return (
-                        <div key={day} className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 sm:p-4 border rounded-lg">
-                          <div className="flex items-center space-x-2 min-w-[100px]">
+                        <div key={day} className="p-3 sm:p-4 border rounded-lg">
+                          <div className="flex items-center space-x-2 mb-4">
                             <Switch
                               checked={!hours.closed}
                               onCheckedChange={(checked) =>
@@ -1654,41 +1901,84 @@ const Settings = () => {
                                day === 'sabado' ? 'Sábado' : 'Domingo'}
                             </Label>
                           </div>
+                          
                           {!hours.closed && (
-                            <div className="flex items-center space-x-2 sm:space-x-3">
-                              <Input
-                                type="time"
-                                value={hours.open}
-                                onChange={(e) =>
-                                  setSalonConfig(prev => ({
-                                    ...prev,
-                                    openingHours: {
-                                      ...prev.openingHours,
-                                      [day]: { ...prev.openingHours[day], open: e.target.value }
-                                    }
-                                  }))
-                                }
-                                className="w-auto text-sm"
-                              />
-                              <span className="text-gray-500">às</span>
-                              <Input
-                                type="time"
-                                value={hours.close}
-                                onChange={(e) =>
-                                  setSalonConfig(prev => ({
-                                    ...prev,
-                                    openingHours: {
-                                      ...prev.openingHours,
-                                      [day]: { ...prev.openingHours[day], close: e.target.value }
-                                    }
-                                  }))
-                                }
-                                className="w-auto text-sm"
-                              />
+                            <div className="space-y-3">
+                              <div>
+                                <Label className="text-sm font-medium mb-2 block">Horários Disponíveis (selecione múltiplos)</Label>
+                                <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-8 gap-2 max-h-64 overflow-y-auto">
+                                  {timeSlots.map(time => {
+                                    const selectedTimes = hours.selectedTimes || [];
+                                    const isSelected = selectedTimes.includes(time);
+                                    
+                                    return (
+                                      <Button
+                                        key={`time-${time}`}
+                                        type="button"
+                                        variant={isSelected ? "default" : "outline"}
+                                        size="sm"
+                                        className={`text-xs h-8 ${isSelected ? 'bg-blue-600 hover:bg-blue-700' : ''}`}
+                                        onClick={(e) => {
+                                          // Previne comportamentos indesejados
+                                          e.preventDefault();
+                                          e.stopPropagation();
+                                          
+                                          const currentTimes = hours.selectedTimes || [];
+                                          let newTimes;
+                                          
+                                          if (isSelected) {
+                                            // Remove o horário se já estiver selecionado
+                                            newTimes = currentTimes.filter(t => t !== time);
+                                          } else {
+                                            // Adiciona o horário se não estiver selecionado
+                                            newTimes = [...currentTimes, time].sort();
+                                          }
+                                          
+                                          setSalonConfig(prev => ({
+                                            ...prev,
+                                            openingHours: {
+                                              ...prev.openingHours,
+                                              [day]: { 
+                                                ...prev.openingHours[day], 
+                                                selectedTimes: newTimes,
+                                                // Manter compatibilidade com sistema antigo
+                                                open: newTimes.length > 0 ? newTimes[0] : prev.openingHours[day].open,
+                                                close: newTimes.length > 0 ? newTimes[newTimes.length - 1] : prev.openingHours[day].close
+                                              }
+                                            }
+                                          }));
+                                        }}
+                                      >
+                                        {time}
+                                      </Button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              
+                              <div className="text-sm text-gray-600 bg-gray-50 p-2 rounded">
+                                {hours.selectedTimes && hours.selectedTimes.length > 0 ? (
+                                  <>
+                                    <strong>Horários selecionados ({hours.selectedTimes.length}):</strong>
+                                    <div className="mt-1 flex flex-wrap gap-1">
+                                      {hours.selectedTimes.map(time => (
+                                        <span key={time} className="bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs">
+                                          {time}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  </>
+                                ) : (
+                                  'Nenhum horário selecionado'
+                                )}
+                              </div>
                             </div>
                           )}
+                          
                           {hours.closed && (
-                            <span className="text-red-500 text-sm">Fechado</span>
+                            <div className="text-center py-4">
+                              <span className="text-red-500 text-sm">Fechado</span>
+                            </div>
                           )}
                         </div>
                       );
@@ -1837,12 +2127,24 @@ const Settings = () => {
                       </DialogTrigger>
                       <DialogContent className="w-[95vw] max-w-[500px] max-h-[90vh] overflow-y-auto">
                         <DialogHeader>
-                          <DialogTitle>
-                            {editingProduct ? 'Editar Produto' : 'Novo Produto'}
-                          </DialogTitle>
-                          <DialogDescription>
-                            {editingProduct ? 'Edite as informações do produto.' : 'Adicione um novo produto ao estoque.'}
-                          </DialogDescription>
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <DialogTitle>
+                                {editingProduct ? 'Editar Produto' : 'Novo Produto'}
+                              </DialogTitle>
+                              <DialogDescription>
+                                {editingProduct ? 'Edite as informações do produto.' : 'Adicione um novo produto ao estoque.'}
+                              </DialogDescription>
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setIsProductDialogOpen(false)}
+                              className="h-8 w-8 p-0"
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </div>
                         </DialogHeader>
                         <form onSubmit={handleProductSubmit}>
                           <div className="grid gap-4 py-4">
@@ -1932,7 +2234,15 @@ const Settings = () => {
                             </div>
                           </div>
                           <DialogFooter>
-                            <Button type="submit">
+                            <Button 
+                              type="button" 
+                              variant="outline" 
+                              onClick={() => setIsProductDialogOpen(false)}
+                              className="w-full sm:w-auto"
+                            >
+                              Cancelar
+                            </Button>
+                            <Button type="submit" className="w-full sm:w-auto">
                               {editingProduct ? 'Atualizar' : 'Cadastrar'}
                             </Button>
                           </DialogFooter>
@@ -2046,13 +2356,25 @@ const Settings = () => {
       </div>
 
       {/* Modal de Configuração de Horários de Agendamento */}
-      <Dialog open={isBookingHoursDialogOpen} onOpenChange={setIsBookingHoursDialogOpen}>
+      <Dialog open={isBookingHoursDialogOpen} onOpenChange={() => {}}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Configurar Horários de Agendamento</DialogTitle>
-            <DialogDescription>
-              Configure os horários específicos para agendamentos online. Estes horários podem ser diferentes dos horários de funcionamento do salão.
-            </DialogDescription>
+            <div className="flex items-center justify-between">
+              <div>
+                <DialogTitle>Configurar Horários de Agendamento</DialogTitle>
+                <DialogDescription>
+                  Configure os horários específicos para agendamentos online. Estes horários podem ser diferentes dos horários de funcionamento do salão.
+                </DialogDescription>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setIsBookingHoursDialogOpen(false)}
+                className="h-8 w-8 p-0"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
           </DialogHeader>
           
           <div className="space-y-4 max-h-96 overflow-y-auto">
@@ -2109,10 +2431,17 @@ const Settings = () => {
           </div>
           
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsBookingHoursDialogOpen(false)}>
+            <Button 
+              variant="outline" 
+              onClick={() => setIsBookingHoursDialogOpen(false)}
+              className="w-full sm:w-auto"
+            >
               Cancelar
             </Button>
-            <Button onClick={handleSaveBookingHours}>
+            <Button 
+              onClick={handleSaveBookingHours}
+              className="w-full sm:w-auto"
+            >
               Salvar Horários
             </Button>
           </DialogFooter>

@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Gift, Star, Users, Trophy, Plus, Search, Crown, Award, Trash2 } from 'lucide-react';
+import { Gift, Star, Users, Trophy, Plus, Search, Crown, Award, Trash2, X } from 'lucide-react';
 import DashboardLayout from '@/components/DashboardLayout';
 import { formatDateOnlyBR } from '@/lib/dateUtils';
 import { supabase } from '@/integrations/supabase/client';
@@ -1040,10 +1040,22 @@ const LoyaltyPage = () => {
                     </DialogTrigger>
                     <DialogContent>
                       <DialogHeader>
-                        <DialogTitle>Adicionar Cliente ao Programa</DialogTitle>
-                        <DialogDescription>
-                          Selecione um cliente cadastrado para adicionar ao programa de fidelidade.
-                        </DialogDescription>
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <DialogTitle>Adicionar Cliente ao Programa</DialogTitle>
+                            <DialogDescription>
+                              Selecione um cliente cadastrado para adicionar ao programa de fidelidade.
+                            </DialogDescription>
+                          </div>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setIsAddCustomerOpen(false)}
+                            className="h-8 w-8 p-0"
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </DialogHeader>
                       <div className="space-y-4">
                         <div>
@@ -1211,10 +1223,22 @@ const LoyaltyPage = () => {
                     </DialogTrigger>
                     <DialogContent>
                       <DialogHeader>
-                        <DialogTitle>Criar Nova Recompensa</DialogTitle>
-                        <DialogDescription>
-                          Adicione uma nova recompensa ao programa de fidelidade.
-                        </DialogDescription>
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <DialogTitle>Criar Nova Recompensa</DialogTitle>
+                            <DialogDescription>
+                              Adicione uma nova recompensa ao programa de fidelidade.
+                            </DialogDescription>
+                          </div>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setIsAddRewardOpen(false)}
+                            className="h-8 w-8 p-0"
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </DialogHeader>
                       <div className="space-y-4">
                         <div>
@@ -1596,10 +1620,23 @@ const LoyaltyPage = () => {
         </Tabs>
 
         {/* Modal para adicionar pontos */}
-        <Dialog open={isAddPointsOpen} onOpenChange={setIsAddPointsOpen}>
+        <Dialog open={isAddPointsOpen} onOpenChange={(open) => open || setIsAddPointsOpen(false)}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Adicionar Pontos</DialogTitle>
+              <div className="flex items-center justify-between">
+                <DialogTitle>Adicionar Pontos</DialogTitle>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setIsAddPointsOpen(false);
+                    setSelectedCustomer(null);
+                    setPointsToAdd('');
+                  }}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
               <DialogDescription>
                 Adicione pontos para o cliente {selectedCustomer?.name}
               </DialogDescription>
@@ -1636,10 +1673,22 @@ const LoyaltyPage = () => {
         </Dialog>
 
         {/* Modal para editar nível */}
-        <Dialog open={isEditTierOpen} onOpenChange={setIsEditTierOpen}>
+        <Dialog open={isEditTierOpen} onOpenChange={(open) => open || setIsEditTierOpen(false)}>
           <DialogContent className="max-w-md">
             <DialogHeader>
-              <DialogTitle>Editar Nível de Fidelidade</DialogTitle>
+              <div className="flex items-center justify-between">
+                <DialogTitle>Editar Nível de Fidelidade</DialogTitle>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setIsEditTierOpen(false);
+                    setSelectedTierForEdit(null);
+                  }}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
               <DialogDescription>
                 Edite as informações do nível {selectedTierForEdit?.name}
               </DialogDescription>
@@ -1712,10 +1761,19 @@ const LoyaltyPage = () => {
         </Dialog>
 
         {/* Modal de Seleção de Recompensas */}
-        <Dialog open={isRedeemRewardOpen} onOpenChange={setIsRedeemRewardOpen}>
+        <Dialog open={isRedeemRewardOpen} onOpenChange={(open) => open || setIsRedeemRewardOpen(false)}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle>Resgatar Recompensa</DialogTitle>
+              <div className="flex items-center justify-between">
+                <DialogTitle>Resgatar Recompensa</DialogTitle>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setIsRedeemRewardOpen(false)}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
               <DialogDescription>
                 Selecione uma recompensa para {selectedCustomerForRedeem?.name}
                 <br />

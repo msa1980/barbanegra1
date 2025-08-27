@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DatePicker } from '@/components/DatePicker';
 import { useToast } from '@/hooks/use-toast';
-import { Plus, Search, Edit, Trash, Calendar, Clock, User, Scissors, List } from 'lucide-react';
+import { Plus, Search, Edit, Trash, Calendar, Clock, User, Scissors, List, X } from 'lucide-react';
 import DashboardLayout from '@/components/DashboardLayout';
 import CalendarView from '@/components/CalendarView';
 import { PaymentMethodSelector } from '@/components/PaymentMethodSelector';
@@ -465,10 +465,22 @@ const Appointments = () => {
               </DialogTrigger>
               <DialogContent className="w-[95vw] max-w-[600px] max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
-                  <DialogTitle>{editingAppointment ? 'Editar Agendamento' : 'Novo Agendamento'}</DialogTitle>
-                  <DialogDescription>
-                    {editingAppointment ? 'Edite as informações do agendamento.' : 'Crie um novo agendamento para um cliente.'}
-                  </DialogDescription>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <DialogTitle>{editingAppointment ? 'Editar Agendamento' : 'Novo Agendamento'}</DialogTitle>
+                      <DialogDescription>
+                        {editingAppointment ? 'Edite as informações do agendamento.' : 'Crie um novo agendamento para um cliente.'}
+                      </DialogDescription>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setIsDialogOpen(false)}
+                      className="h-8 w-8 p-0"
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </DialogHeader>
                 <form onSubmit={handleSubmit} className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

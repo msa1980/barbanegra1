@@ -8,9 +8,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { Plus, Search, Edit, Trash } from 'lucide-react';
+import { Plus, Search, Edit, Trash, X } from 'lucide-react';
 import DashboardLayout from '@/components/DashboardLayout';
-import { formatDateOnlyBR, formatDateInputBR } from '@/lib/dateUtils';
+import { formatDateOnlyBR } from '@/lib/dateUtils';
 
 export default function Clients() {
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -196,12 +196,24 @@ export default function Clients() {
             </DialogTrigger>
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
-                <DialogTitle className="text-lg sm:text-xl">
-                  {selectedCustomer ? 'Editar Cliente' : 'Novo Cliente'}
-                </DialogTitle>
-                <DialogDescription className="text-sm sm:text-base">
-                  {selectedCustomer ? 'Edite as informações do cliente' : 'Adicione um novo cliente'}
-                </DialogDescription>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <DialogTitle className="text-lg sm:text-xl">
+                      {selectedCustomer ? 'Editar Cliente' : 'Novo Cliente'}
+                    </DialogTitle>
+                    <DialogDescription className="text-sm sm:text-base">
+                      {selectedCustomer ? 'Edite as informações do cliente' : 'Adicione um novo cliente'}
+                    </DialogDescription>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setIsDialogOpen(false)}
+                    className="h-8 w-8 p-0"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
               </DialogHeader>
               <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -241,7 +253,7 @@ export default function Clients() {
                     <Input
                       id="birth_date"
                       type="date"
-                      value={formData.birth_date}
+                      value={formData.birth_date || ''}
                       onChange={(e) => setFormData({ ...formData, birth_date: e.target.value })}
                       className="h-12 sm:h-10 text-base sm:text-sm"
                     />
@@ -311,14 +323,14 @@ export default function Clients() {
                   </div>
                 </CardTitle>
                 <CardDescription className="space-y-1">
-                  {customer.email && <div className="text-sm sm:text-sm break-words">{customer.email}</div>}
-                  {customer.phone && <div className="text-sm sm:text-sm">{customer.phone}</div>}
+                  {customer.email && <span className="text-sm sm:text-sm break-words block">{customer.email}</span>}
+                  {customer.phone && <span className="text-sm sm:text-sm block">{customer.phone}</span>}
                 </CardDescription>
               </CardHeader>
               <CardContent className="pt-0">
                 {customer.birth_date && (
                   <p className="text-sm text-muted-foreground mb-2">
-                    Nascimento: {formatDateInputBR(customer.birth_date)}
+                    Nascimento: {formatDateOnlyBR(customer.birth_date)}
                   </p>
                 )}
                 {customer.address && (

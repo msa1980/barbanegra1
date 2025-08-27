@@ -144,3 +144,27 @@ export const formatDateInputBR = (dateString: string): string => {
   const [year, month, day] = dateString.split('-');
   return `${day}/${month}/${year}`;
 };
+
+/**
+ * Converte uma data do formato brasileiro DD/MM/YYYY para o formato ISO YYYY-MM-DD
+ * @param dateString - String da data no formato DD/MM/YYYY
+ * @returns Data formatada no formato ISO YYYY-MM-DD
+ */
+export const convertBRDateToISO = (dateString: string): string => {
+  if (!dateString) return '';
+  
+  const [day, month, year] = dateString.split('/');
+  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+};
+
+/**
+ * Converte uma data do formato ISO YYYY-MM-DD para o formato brasileiro DD/MM/YYYY
+ * @param dateString - String da data no formato YYYY-MM-DD
+ * @returns Data formatada no formato brasileiro DD/MM/YYYY
+ */
+export const convertISODateToBR = (dateString: string): string => {
+  if (!dateString) return '';
+  
+  const [year, month, day] = dateString.split('-');
+  return `${day}/${month}/${year}`;
+};

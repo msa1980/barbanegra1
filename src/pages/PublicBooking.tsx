@@ -236,22 +236,34 @@ const PublicBooking = () => {
       return time;
     }) || [];
 
-    // Gerar slots baseado no horário de trabalho do funcionário
+    // Usar horários selecionados se disponíveis, senão usar sistema antigo
     const slots = [];
-    const [openHour, openMinute] = workingHours.open.split(':').map(Number);
-    const [closeHour, closeMinute] = workingHours.close.split(':').map(Number);
     
-    const openTime = openHour * 60 + openMinute;
-    const closeTime = closeHour * 60 + closeMinute;
-    
-    for (let time = openTime; time < closeTime; time += 15) {
-      const hour = Math.floor(time / 60);
-      const minute = time % 60;
-      const timeString = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
+    if (workingHours.selectedTimes && workingHours.selectedTimes.length > 0) {
+      // Usar horários selecionados pelo funcionário
+      workingHours.selectedTimes.forEach(timeString => {
+        // Verificar se o horário não está ocupado
+        if (!bookedTimes.includes(timeString)) {
+          slots.push(timeString);
+        }
+      });
+    } else {
+      // Fallback para sistema antigo (intervalos de 15 minutos)
+      const [openHour, openMinute] = workingHours.open.split(':').map(Number);
+      const [closeHour, closeMinute] = workingHours.close.split(':').map(Number);
       
-      // Verificar se o horário não está ocupado
-      if (!bookedTimes.includes(timeString)) {
-        slots.push(timeString);
+      const openTime = openHour * 60 + openMinute;
+      const closeTime = closeHour * 60 + closeMinute;
+      
+      for (let time = openTime; time < closeTime; time += 15) {
+        const hour = Math.floor(time / 60);
+        const minute = time % 60;
+        const timeString = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
+        
+        // Verificar se o horário não está ocupado
+        if (!bookedTimes.includes(timeString)) {
+          slots.push(timeString);
+        }
       }
     }
     
@@ -463,9 +475,23 @@ const PublicBooking = () => {
                         <Input
                           id="phone"
                           type="tel"
-                          placeholder="(11) 99999-9999"
+                          placeholder="(00) 00000-0000"
                           value={formData.phone}
-                          onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
+                          onChange={(e) => {
+                            const value = e.target.value.replace(/\D/g, '');
+                            let formattedValue = '';
+                            if (value.length > 0) {
+                              if (value.length <= 2) {
+                                formattedValue = `(${value}`;
+                              } else if (value.length <= 7) {
+                                formattedValue = `(${value.slice(0, 2)}) ${value.slice(2)}`;
+                              } else {
+                                formattedValue = `(${value.slice(0, 2)}) ${value.slice(2, 7)}-${value.slice(7, 11)}`;
+                              }
+                            }
+                            setFormData(prev => ({ ...prev, phone: formattedValue }));
+                          }}
+                          maxLength={15}
                           required
                         />
                       </div>

@@ -81,7 +81,8 @@ const Employees = () => {
         email: formData.email.trim() || null,
         phone: formData.phone.trim() || null,
         position: formData.position.trim() || null,
-        specialties: formData.specialties ? formData.specialties.split(',').map(s => s.trim()).filter(s => s.length > 0) : []
+        specialties: formData.specialties ? formData.specialties.split(',').map(s => s.trim()).filter(s => s.length > 0) : [],
+        hire_date: formData.hire_date || null
       };
 
       console.log('Dados do funcionário a serem salvos:', employeeData);
@@ -155,7 +156,7 @@ const Employees = () => {
       phone: employee.phone || "",
       position: employee.position || "",
       specialties: employee.specialties.join(', '),
-      hire_date: ""
+      hire_date: employee.hire_date || ""
     });
     setIsDialogOpen(true);
   };
@@ -249,8 +250,23 @@ const Employees = () => {
                     <Input
                       id="phone"
                       value={formData.phone}
-                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                      onChange={(e) => {
+                        const value = e.target.value.replace(/\D/g, '');
+                        let formattedValue = '';
+                        if (value.length > 0) {
+                          if (value.length <= 2) {
+                            formattedValue = `(${value}`;
+                          } else if (value.length <= 7) {
+                            formattedValue = `(${value.slice(0, 2)}) ${value.slice(2)}`;
+                          } else {
+                            formattedValue = `(${value.slice(0, 2)}) ${value.slice(2, 7)}-${value.slice(7, 11)}`;
+                          }
+                        }
+                        setFormData({ ...formData, phone: formattedValue });
+                      }}
                       className="col-span-1 sm:col-span-3 h-12 sm:h-10 text-base sm:text-sm"
+                      placeholder="(00) 00000-0000"
+                      maxLength={15}
                     />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-4 items-start sm:items-center gap-2 sm:gap-4">
@@ -284,7 +300,7 @@ const Employees = () => {
                     <Input
                       id="hire_date"
                       type="date"
-                      value={formData.hire_date}
+                      value={formData.hire_date || ''}
                       onChange={(e) => setFormData({ ...formData, hire_date: e.target.value })}
                       className="col-span-1 sm:col-span-3 h-12 sm:h-10 text-base sm:text-sm"
                     />
