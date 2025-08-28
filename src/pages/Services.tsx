@@ -219,7 +219,12 @@ const Services = () => {
             <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Serviços</h1>
             <p className="text-sm sm:text-base text-gray-600 mt-1">Gerencie os serviços do seu salão</p>
           </div>
-          <Dialog open={isDialogOpen} onOpenChange={() => {}}>
+          <Dialog open={isDialogOpen} onOpenChange={(open) => {
+            setIsDialogOpen(open);
+            if (!open) {
+              resetForm();
+            }
+          }}>
             <DialogTrigger asChild>
               <Button className="w-full sm:w-auto">
                 <Plus className="h-4 w-4 mr-2" />

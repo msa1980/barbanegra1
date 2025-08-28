@@ -1566,7 +1566,7 @@ const Settings = () => {
                                 <Input
                                   id="employee-hire-date"
                                   type="date"
-                                  value={employeeFormData.hire_date || ''}
+                                  value={employeeFormData.hire_date}
                                   onChange={(e) => setEmployeeFormData({ ...employeeFormData, hire_date: e.target.value })}
                                 />
                               </div>

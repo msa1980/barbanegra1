@@ -97,39 +97,25 @@ const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
         return time;
       }) || [];
 
-      // Usar horários selecionados se disponíveis, senão usar sistema antigo
-      if (workingHours.selectedTimes && workingHours.selectedTimes.length > 0) {
-        // Usar horários selecionados pelo funcionário
-        workingHours.selectedTimes.forEach(timeString => {
-          const isAvailable = !bookedTimes.includes(timeString);
-          
-          allSlots.push({
-            time: timeString,
-            available: isAvailable,
-            employee: employee.name
-          });
+      // Gerar slots baseado no horário de trabalho do funcionário
+      const [openHour, openMinute] = workingHours.open.split(':').map(Number);
+      const [closeHour, closeMinute] = workingHours.close.split(':').map(Number);
+      
+      const openTime = openHour * 60 + openMinute;
+      const closeTime = closeHour * 60 + closeMinute;
+      
+      for (let time = openTime; time < closeTime; time += 15) {
+        const hour = Math.floor(time / 60);
+        const minute = time % 60;
+        const timeString = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
+        
+        const isAvailable = !bookedTimes.includes(timeString);
+        
+        allSlots.push({
+          time: timeString,
+          available: isAvailable,
+          employee: employee.name
         });
-      } else {
-        // Fallback para sistema antigo (intervalos de 15 minutos)
-        const [openHour, openMinute] = workingHours.open.split(':').map(Number);
-        const [closeHour, closeMinute] = workingHours.close.split(':').map(Number);
-        
-        const openTime = openHour * 60 + openMinute;
-        const closeTime = closeHour * 60 + closeMinute;
-        
-        for (let time = openTime; time < closeTime; time += 15) {
-          const hour = Math.floor(time / 60);
-          const minute = time % 60;
-          const timeString = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
-          
-          const isAvailable = !bookedTimes.includes(timeString);
-          
-          allSlots.push({
-            time: timeString,
-            available: isAvailable,
-            employee: employee.name
-          });
-        }
       }
     } else {
       // Se nenhum funcionário específico foi selecionado, mostrar todos os horários disponíveis
@@ -158,46 +144,28 @@ const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
           return time;
         }) || [];
 
-        // Usar horários selecionados se disponíveis, senão usar sistema antigo
-        if (workingHours.selectedTimes && workingHours.selectedTimes.length > 0) {
-          // Usar horários selecionados pelo funcionário
-          workingHours.selectedTimes.forEach(timeString => {
-            const isAvailable = !bookedTimes.includes(timeString);
-            
-            if (!employeeSlots.has(timeString)) {
-              employeeSlots.set(timeString, { available: false, employees: [] });
-            }
-            
-            const slot = employeeSlots.get(timeString)!;
-            if (isAvailable) {
-              slot.available = true;
-              slot.employees.push(employee.name);
-            }
-          });
-        } else {
-          // Fallback para sistema antigo (intervalos de 15 minutos)
-          const [openHour, openMinute] = workingHours.open.split(':').map(Number);
-          const [closeHour, closeMinute] = workingHours.close.split(':').map(Number);
+        // Gerar slots para este funcionário
+        const [openHour, openMinute] = workingHours.open.split(':').map(Number);
+        const [closeHour, closeMinute] = workingHours.close.split(':').map(Number);
+        
+        const openTime = openHour * 60 + openMinute;
+        const closeTime = closeHour * 60 + closeMinute;
+        
+        for (let time = openTime; time < closeTime; time += 15) {
+          const hour = Math.floor(time / 60);
+          const minute = time % 60;
+          const timeString = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
           
-          const openTime = openHour * 60 + openMinute;
-          const closeTime = closeHour * 60 + closeMinute;
+          const isAvailable = !bookedTimes.includes(timeString);
           
-          for (let time = openTime; time < closeTime; time += 15) {
-            const hour = Math.floor(time / 60);
-            const minute = time % 60;
-            const timeString = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
-            
-            const isAvailable = !bookedTimes.includes(timeString);
-            
-            if (!employeeSlots.has(timeString)) {
-              employeeSlots.set(timeString, { available: false, employees: [] });
-            }
-            
-            const slot = employeeSlots.get(timeString)!;
-            if (isAvailable) {
-              slot.available = true;
-              slot.employees.push(employee.name);
-            }
+          if (!employeeSlots.has(timeString)) {
+            employeeSlots.set(timeString, { available: false, employees: [] });
+          }
+          
+          const slot = employeeSlots.get(timeString)!;
+          if (isAvailable) {
+            slot.available = true;
+            slot.employees.push(employee.name);
           }
         }
       }
