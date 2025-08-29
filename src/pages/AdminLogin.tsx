@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Shield, Lock, Mail, ArrowLeft, Users, BarChart3 } from 'lucide-react';
+import StripePaymentButton from '@/components/StripePaymentButton';
 
 export default function AdminLogin() {
   const [email, setEmail] = useState('');
@@ -196,6 +197,9 @@ export default function AdminLogin() {
           </CardContent>
         </Card>
       </div>
+      
+      {/* Botão flutuante de pagamento */}
+      <StripePaymentButton />
     </div>
   );
 }
