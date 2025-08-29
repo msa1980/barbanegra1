@@ -1,0 +1,471 @@
+import { useState } from "react";
+import { DollarSign, Lock, Unlock, CreditCard } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
+import { createMonthlyFeeCheckoutSession, getMercadoPagoConfig } from "@/api/mercadopago";
+
+// Senha específica para edição das configurações de mensalidade
+const ADMIN_PASSWORD = "msa198320";
+
+interface MonthlyFeeConfig {
+  enabled: boolean;
+  amount: number;
+  description: string;
+  dueDay: number; // Dia do mês para vencimento (1-31)
+  gracePeriod: number; // Período de carência em dias
+  autoRenewal: boolean;
+  lastPaymentDate?: string;
+  nextDueDate?: string;
+  status: 'active' | 'inactive' | 'overdue' | 'pending';
+}
+
+interface MonthlyFeeSettingsProps {
+  config?: MonthlyFeeConfig;
+  onConfigUpdate?: (config: MonthlyFeeConfig) => void;
+}
+
+const MonthlyFeeSettings: React.FC<MonthlyFeeSettingsProps> = ({
+  config = {
+    enabled: false,
+    amount: 1.00,
+    description: "Mensalidade do sistema de gerenciamento",
+    dueDay: 1,
+    gracePeriod: 5,
+    autoRenewal: true,
+    status: 'inactive'
+  },
+  onConfigUpdate
+}) => {
+  const [isUnlocked, setIsUnlocked] = useState(false);
+  const [password, setPassword] = useState("");
+  const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
+  const [monthlyFeeConfig, setMonthlyFeeConfig] = useState<MonthlyFeeConfig>(config);
+  const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
+  const [paymentForm, setPaymentForm] = useState({
+    customerName: "",
+    customerEmail: "",
+    customerPhone: ""
+  });
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  
+  const { toast } = useToast();
+  const mercadoPagoConfig = getMercadoPagoConfig();
+
+  // Verificar senha de administrador
+  const handlePasswordSubmit = () => {
+    if (password === ADMIN_PASSWORD) {
+      setIsUnlocked(true);
+      setIsPasswordDialogOpen(false);
+      setPassword("");
+      toast({
+        title: "Acesso liberado",
+        description: "Você pode agora editar as configurações de mensalidade.",
+      });
+    } else {
+      toast({
+        title: "Senha incorreta",
+        description: "A senha informada não está correta.",
+        variant: "destructive",
+      });
+      setPassword("");
+    }
+  };
+
+  // Bloquear acesso
+  const handleLock = () => {
+    setIsUnlocked(false);
+    toast({
+      title: "Configurações bloqueadas",
+      description: "As configurações de mensalidade foram bloqueadas.",
+    });
+  };
+
+  // Atualizar configuração
+  const handleConfigChange = (field: keyof MonthlyFeeConfig, value: any) => {
+    const updatedConfig = { ...monthlyFeeConfig, [field]: value };
+    setMonthlyFeeConfig(updatedConfig);
+    
+    if (onConfigUpdate) {
+      onConfigUpdate(updatedConfig);
+    }
+  };
+
+  // Salvar configurações
+  const handleSaveConfig = () => {
+    // Aqui você pode adicionar lógica para salvar no banco de dados
+    toast({
+      title: "Configurações salvas",
+      description: "As configurações de mensalidade foram salvas com sucesso.",
+    });
+  };
+
+  // Processar pagamento da mensalidade
+  const handlePaymentSubmit = async () => {
+    if (!paymentForm.customerName || !paymentForm.customerEmail) {
+      toast({
+        title: "Dados incompletos",
+        description: "Por favor, preencha nome e email do cliente.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsProcessingPayment(true);
+    
+    try {
+      const [firstName, ...lastNameParts] = paymentForm.customerName.split(' ');
+      const lastName = lastNameParts.join(' ') || 'Cliente';
+      
+      await createMonthlyFeeCheckoutSession(
+        {
+          email: paymentForm.customerEmail,
+          firstName: firstName,
+          lastName: lastName,
+          phone: paymentForm.customerPhone
+        },
+        monthlyFeeConfig.amount
+      );
+      
+      // O redirecionamento acontece automaticamente na função acima
+    } catch (error: any) {
+      console.error('Erro ao processar pagamento:', error);
+      toast({
+        title: "Erro no pagamento",
+        description: error.message || "Ocorreu um erro ao processar o pagamento.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsProcessingPayment(false);
+    }
+  };
+
+  // Calcular próxima data de vencimento
+  const calculateNextDueDate = () => {
+    const now = new Date();
+    const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, monthlyFeeConfig.dueDay);
+    return nextMonth.toLocaleDateString('pt-BR');
+  };
+
+  // Obter status da mensalidade com cor
+  const getStatusBadge = (status: string) => {
+    const statusConfig = {
+      active: { label: 'Ativa', color: 'bg-green-100 text-green-800' },
+      inactive: { label: 'Inativa', color: 'bg-gray-100 text-gray-800' },
+      overdue: { label: 'Vencida', color: 'bg-red-100 text-red-800' },
+      pending: { label: 'Pendente', color: 'bg-yellow-100 text-yellow-800' }
+    };
+    
+    const config = statusConfig[status as keyof typeof statusConfig] || statusConfig.inactive;
+    
+    return (
+      <span className={`px-2 py-1 rounded-full text-xs font-medium ${config.color}`}>
+        {config.label}
+      </span>
+    );
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle className="text-lg sm:text-xl flex items-center gap-2">
+              <DollarSign className="w-5 h-5" />
+              Configurações de Mensalidade
+            </CardTitle>
+            <CardDescription>
+              Configure a mensalidade do sistema e processe pagamentos
+            </CardDescription>
+          </div>
+          <div className="flex items-center gap-2">
+            {getStatusBadge(monthlyFeeConfig.status)}
+            {isUnlocked ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleLock}
+                className="flex items-center gap-1"
+              >
+                <Unlock className="w-4 h-4" />
+                Bloquear
+              </Button>
+            ) : (
+              <Dialog open={isPasswordDialogOpen} onOpenChange={setIsPasswordDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex items-center gap-1"
+                  >
+                    <Lock className="w-4 h-4" />
+                    Desbloquear
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>Senha de Administrador</DialogTitle>
+                    <DialogDescription>
+                      Digite a senha para editar as configurações de mensalidade.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="admin-password">Senha</Label>
+                      <Input
+                        id="admin-password"
+                        type="password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        onKeyPress={(e) => e.key === 'Enter' && handlePasswordSubmit()}
+                        placeholder="Digite a senha de administrador"
+                      />
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setIsPasswordDialogOpen(false);
+                        setPassword("");
+                      }}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button onClick={handlePasswordSubmit}>
+                      Confirmar
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            )}
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {/* Status e Informações Gerais */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="space-y-2">
+            <Label className="text-sm font-medium text-gray-600">Valor da Mensalidade</Label>
+            <div className="text-2xl font-bold text-green-600">
+              R$ {monthlyFeeConfig.amount.toFixed(2)}
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label className="text-sm font-medium text-gray-600">Dia de Vencimento</Label>
+            <div className="text-lg font-semibold">
+              Dia {monthlyFeeConfig.dueDay}
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label className="text-sm font-medium text-gray-600">Próximo Vencimento</Label>
+            <div className="text-lg font-semibold">
+              {calculateNextDueDate()}
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label className="text-sm font-medium text-gray-600">Período de Carência</Label>
+            <div className="text-lg font-semibold">
+              {monthlyFeeConfig.gracePeriod} dias
+            </div>
+          </div>
+        </div>
+
+        {/* Configurações (só aparecem quando desbloqueado) */}
+        {isUnlocked && (
+          <div className="space-y-4 p-4 border rounded-lg bg-blue-50">
+            <h3 className="font-semibold text-blue-900 mb-4">Configurações Administrativas</h3>
+            
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="monthly-fee-enabled">Mensalidade Ativa</Label>
+                <div className="flex items-center space-x-2">
+                  <Switch
+                    id="monthly-fee-enabled"
+                    checked={monthlyFeeConfig.enabled}
+                    onCheckedChange={(checked) => handleConfigChange('enabled', checked)}
+                  />
+                  <span className="text-sm text-gray-600">
+                    {monthlyFeeConfig.enabled ? 'Ativada' : 'Desativada'}
+                  </span>
+                </div>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="monthly-fee-amount">Valor (R$)</Label>
+                <Input
+                  id="monthly-fee-amount"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={monthlyFeeConfig.amount}
+                  onChange={(e) => handleConfigChange('amount', parseFloat(e.target.value) || 0)}
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="due-day">Dia de Vencimento</Label>
+                <Input
+                  id="due-day"
+                  type="number"
+                  min="1"
+                  max="31"
+                  value={monthlyFeeConfig.dueDay}
+                  onChange={(e) => handleConfigChange('dueDay', parseInt(e.target.value) || 1)}
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="grace-period">Período de Carência (dias)</Label>
+                <Input
+                  id="grace-period"
+                  type="number"
+                  min="0"
+                  max="30"
+                  value={monthlyFeeConfig.gracePeriod}
+                  onChange={(e) => handleConfigChange('gracePeriod', parseInt(e.target.value) || 0)}
+                />
+              </div>
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="description">Descrição</Label>
+              <Input
+                id="description"
+                value={monthlyFeeConfig.description}
+                onChange={(e) => handleConfigChange('description', e.target.value)}
+                placeholder="Descrição da mensalidade"
+              />
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="auto-renewal">Renovação Automática</Label>
+              <div className="flex items-center space-x-2">
+                <Switch
+                  id="auto-renewal"
+                  checked={monthlyFeeConfig.autoRenewal}
+                  onCheckedChange={(checked) => handleConfigChange('autoRenewal', checked)}
+                />
+                <span className="text-sm text-gray-600">
+                  {monthlyFeeConfig.autoRenewal ? 'Ativada' : 'Desativada'}
+                </span>
+              </div>
+            </div>
+            
+            <div className="flex gap-2 pt-4">
+              <Button onClick={handleSaveConfig} className="flex-1">
+                Salvar Configurações
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Seção de Pagamento */}
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-semibold text-gray-900">Processar Pagamento</h3>
+            <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
+              <DialogTrigger asChild>
+                <Button 
+                  className="flex items-center gap-2"
+                  disabled={!monthlyFeeConfig.enabled}
+                >
+                  <CreditCard className="w-4 h-4" />
+                  Pagar Mensalidade
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                  <DialogTitle>Pagamento da Mensalidade</DialogTitle>
+                  <DialogDescription>
+                    Preencha os dados para processar o pagamento de R$ {monthlyFeeConfig.amount.toFixed(2)}
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="customer-name">Nome Completo *</Label>
+                    <Input
+                      id="customer-name"
+                      value={paymentForm.customerName}
+                      onChange={(e) => setPaymentForm(prev => ({ ...prev, customerName: e.target.value }))}
+                      placeholder="Nome completo do cliente"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="customer-email">Email *</Label>
+                    <Input
+                      id="customer-email"
+                      type="email"
+                      value={paymentForm.customerEmail}
+                      onChange={(e) => setPaymentForm(prev => ({ ...prev, customerEmail: e.target.value }))}
+                      placeholder="email@exemplo.com"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="customer-phone">Telefone</Label>
+                    <Input
+                      id="customer-phone"
+                      value={paymentForm.customerPhone}
+                      onChange={(e) => setPaymentForm(prev => ({ ...prev, customerPhone: e.target.value }))}
+                      placeholder="(11) 99999-9999"
+                    />
+                  </div>
+                  
+                  {/* Status da configuração do Mercado Pago */}
+                  <div className="p-3 bg-gray-50 rounded-lg">
+                    <div className="text-sm">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="font-medium">Status do Mercado Pago:</span>
+                        <span className={`px-2 py-1 rounded text-xs ${
+                          mercadoPagoConfig.hasValidToken 
+                            ? 'bg-green-100 text-green-800' 
+                            : 'bg-yellow-100 text-yellow-800'
+                        }`}>
+                          {mercadoPagoConfig.hasValidToken ? 'Configurado' : 'Modo Simulação'}
+                        </span>
+                      </div>
+                      {mercadoPagoConfig.isTestMode && (
+                        <div className="text-xs text-gray-600">
+                          Modo de teste ativo
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button
+                    variant="outline"
+                    onClick={() => setIsPaymentDialogOpen(false)}
+                    disabled={isProcessingPayment}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button 
+                    onClick={handlePaymentSubmit}
+                    disabled={isProcessingPayment}
+                  >
+                    {isProcessingPayment ? 'Processando...' : 'Pagar Agora'}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </div>
+          
+          {!monthlyFeeConfig.enabled && (
+            <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+              <p className="text-sm text-yellow-800">
+                ⚠️ A mensalidade está desativada. Ative nas configurações para processar pagamentos.
+              </p>
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
+
+export default MonthlyFeeSettings;

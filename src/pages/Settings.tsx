@@ -18,6 +18,7 @@ import { formatDateOnlyBR } from "@/lib/dateUtils";
 import { translateDay } from "@/lib/dayTranslation";
 import { useAuth } from "@/contexts/AuthContext";
 import ProtectedButton from "@/components/ProtectedButton";
+import MonthlyFeeSettings from "@/components/MonthlyFeeSettings";
 
 interface Product {
   id: string;
@@ -1047,7 +1048,7 @@ const Settings = () => {
         </div>
 
         <Tabs defaultValue="general" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 h-auto p-1">
+          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 h-auto p-1">
             <TabsTrigger value="general" className="text-xs sm:text-sm px-2 py-2">
               Geral
             </TabsTrigger>
@@ -1062,6 +1063,9 @@ const Settings = () => {
             </TabsTrigger>
             <TabsTrigger value="loyalty" className="text-xs sm:text-sm px-2 py-2">
               Fidelidade
+            </TabsTrigger>
+            <TabsTrigger value="monthly-fee" className="text-xs sm:text-sm px-2 py-2">
+              Mensalidade
             </TabsTrigger>
             <TabsTrigger value="stock" className="text-xs sm:text-sm px-2 py-2">
               Estoque
@@ -2351,6 +2355,11 @@ const Settings = () => {
                 </CardContent>
               </Card>
             </div>
+          </TabsContent>
+
+          {/* Configurações de Mensalidade */}
+          <TabsContent value="monthly-fee">
+            <MonthlyFeeSettings />
           </TabsContent>
         </Tabs>
       </div>
