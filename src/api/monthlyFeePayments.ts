@@ -226,6 +226,65 @@ function mapMercadoPagoStatus(mpStatus: string): 'pending' | 'approved' | 'rejec
   }
 }
 
+// Salvar pagamento aprovado do Mercado Pago
+export async function saveApprovedMercadoPagoPayment(paymentData: {
+  user_id: string;
+  user_email: string;
+  amount: number;
+  payment_method: string;
+  status: string;
+  transaction_id: string;
+  payment_date: string;
+  expires_at: string;
+}): Promise<{ success: boolean }> {
+  try {
+    // Primeiro, inserir na tabela monthly_fee_payments
+    const currentDate = new Date();
+    const referenceMonth = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-01`;
+    
+    const { data: paymentRecord, error: paymentError } = await supabase
+      .from('monthly_fee_payments')
+      .insert({
+        customer_name: 'Usuário Admin',
+        customer_email: paymentData.user_email,
+        amount: paymentData.amount,
+        currency: 'BRL',
+        status: 'approved',
+        payment_method: paymentData.payment_method,
+        mercadopago_payment_id: paymentData.transaction_id,
+        payment_date: paymentData.payment_date,
+        due_date: paymentData.expires_at.split('T')[0],
+        reference_month: referenceMonth,
+        metadata: {
+          processed_at: new Date().toISOString(),
+          source: 'mercadopago_return'
+        }
+      })
+      .select()
+      .single();
+
+    if (paymentError) {
+      console.error('Erro ao salvar pagamento:', paymentError);
+      return { success: false };
+    }
+
+    // Adicionar ao histórico
+    await addMonthlyFeeHistory({
+      customerEmail: paymentData.user_email,
+      action: 'payment_approved',
+      description: `Pagamento aprovado via Mercado Pago - ID: ${paymentData.transaction_id}`,
+      amount: paymentData.amount,
+      referenceMonth: referenceMonth
+    });
+
+    console.log('Pagamento salvo com sucesso:', paymentRecord);
+    return { success: true };
+  } catch (error) {
+    console.error('Erro ao salvar pagamento aprovado:', error);
+    return { success: false };
+  }
+}
+
 // Marcar pagamento como concluído (para compatibilidade com sistema existente)
 export async function markMonthlyFeePaymentAsCompleted(
   mercadopagoPaymentId: string,
