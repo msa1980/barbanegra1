@@ -24,7 +24,7 @@ Este documento descreve as configurações necessárias para executar o sistema 
 
 **Arquivo:** `src/api/mercadopago.ts`
 
-- ✅ **URLs configuradas:** `https://elegancee.vercel.app/admin-login`
+- ✅ **URLs configuradas:** `https://elegance.saloes.online/admin-login`
 - ✅ **Aplicadas para:** success, failure, pending
 
 ### 4. Configurações do Mercado Pago
@@ -67,7 +67,7 @@ VITE_MERCADOPAGO_ACCESS_TOKEN=APP_USR-5061559051928054-072714-7eaa1048943f13867d
 ## ⚠️ Importante
 
 - **Token de Produção:** Certifique-se de usar o token `APP_USR-...` em produção
-- **URLs:** Todas as URLs estão configuradas para `https://elegancee.vercel.app`
+- ✅ **URLs:** Todas as URLs estão configuradas para `https://elegance.saloes.online`
 - **Ambiente:** O sistema detecta automaticamente o ambiente baseado no `NODE_ENV`
 
 ## ✅ Status

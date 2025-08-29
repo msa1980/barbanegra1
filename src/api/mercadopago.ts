@@ -1,7 +1,7 @@
 // API do Mercado Pago para processamento de pagamentos de mensalidade
 
 // Configuração da API do Mercado Pago
-const MERCADOPAGO_ACCESS_TOKEN = import.meta.env.VITE_MERCADOPAGO_ACCESS_TOKEN || process.env.REACT_APP_MERCADOPAGO_ACCESS_TOKEN || 'TEST-5061559051928054-072714-4ddd30bbba9f19d6a2e9ee36e5b5b6d4-89655358';
+const MERCADOPAGO_ACCESS_TOKEN = import.meta.env.VITE_MERCADOPAGO_ACCESS_TOKEN || process.env.REACT_APP_MERCADOPAGO_ACCESS_TOKEN || 'APP_USR-1711998523725095-082916-c5bc7334e276a11fcda43a5d478ad2a4-89655358';
 const API_BASE_URL = 'https://api.mercadopago.com';
 
 // Interfaces para tipos do Mercado Pago
@@ -269,9 +269,9 @@ export async function createMonthlyFeePreference(customerData: {
         email: customerData.email,
       },
       back_urls: {
-        success: 'https://elegancee.vercel.app/admin-login',
-        failure: 'https://elegancee.vercel.app/admin-login',
-        pending: 'https://elegancee.vercel.app/admin-login'
+        success: 'https://elegance.saloes.online/admin-login',
+        failure: 'https://elegance.saloes.online/admin-login',
+        pending: 'https://elegance.saloes.online/admin-login'
       },
       external_reference: `monthly_fee_${Date.now()}`,
       payment_methods: {
@@ -417,7 +417,7 @@ export async function createMonthlyFeeCheckoutSession(customerData: {
 
 // Função para validar configuração da API
 export function validateMercadoPagoConfig(): boolean {
-  return !!MERCADOPAGO_ACCESS_TOKEN && MERCADOPAGO_ACCESS_TOKEN !== '$TEST-1234567890123456-123456-abcdef1234567890abcdef1234567890-123456789';
+  return !!MERCADOPAGO_ACCESS_TOKEN && MERCADOPAGO_ACCESS_TOKEN !== '$APP_USR-1711998523725095-082916-c5bc7334e276a11fcda43a5d478ad2a4-89655358';
 }
 
 // Função para obter informações de configuração
