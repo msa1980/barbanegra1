@@ -1,0 +1,254 @@
+// API para gerenciar pagamentos de mensalidade do Mercado Pago
+
+import { supabase } from '@/integrations/supabase/client';
+import { checkMercadoPagoPaymentStatus, MercadoPagoPaymentResponse } from './mercadopago';
+
+export interface MonthlyFeePayment {
+  id?: string;
+  customer_name: string;
+  customer_email: string;
+  customer_phone?: string;
+  amount: number;
+  currency: string;
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled' | 'refunded';
+  payment_method: string;
+  mercadopago_payment_id?: string;
+  mercadopago_preference_id?: string;
+  mercadopago_collection_status?: string;
+  payment_date?: string;
+  due_date: string;
+  reference_month: string;
+  notes?: string;
+  metadata?: Record<string, any>;
+  created_at?: string;
+  updated_at?: string;
+}
+
+// Registrar um novo pagamento de mensalidade
+export async function createMonthlyFeePayment(paymentData: {
+  customerName: string;
+  customerEmail: string;
+  customerPhone?: string;
+  amount: number;
+  mercadopagoPreferenceId?: string;
+  referenceMonth?: string;
+}): Promise<MonthlyFeePayment> {
+  try {
+    const currentDate = new Date();
+    const referenceMonth = paymentData.referenceMonth || 
+      `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-01`;
+    
+    const dueDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1);
+    
+    const payment: Partial<MonthlyFeePayment> = {
+      customer_name: paymentData.customerName,
+      customer_email: paymentData.customerEmail,
+      customer_phone: paymentData.customerPhone,
+      amount: paymentData.amount,
+      currency: 'BRL',
+      status: 'pending',
+      payment_method: 'mercadopago',
+      mercadopago_preference_id: paymentData.mercadopagoPreferenceId,
+      due_date: dueDate.toISOString().split('T')[0],
+      reference_month: referenceMonth,
+      metadata: {
+        created_from: 'login_payment_button',
+        user_agent: navigator.userAgent
+      }
+    };
+
+    const { data, error } = await supabase
+      .from('monthly_fee_payments')
+      .insert(payment)
+      .select()
+      .single();
+
+    if (error) {
+      throw new Error(`Erro ao criar pagamento: ${error.message}`);
+    }
+
+    // Registrar no histórico
+    await addMonthlyFeeHistory({
+      customerEmail: paymentData.customerEmail,
+      action: 'payment_created',
+      description: 'Pagamento de mensalidade criado via tela de login',
+      amount: paymentData.amount,
+      referenceMonth: referenceMonth
+    });
+
+    return data;
+  } catch (error: any) {
+    console.error('Erro ao criar pagamento de mensalidade:', error);
+    throw error;
+  }
+}
+
+// Atualizar status do pagamento após confirmação do Mercado Pago
+export async function updateMonthlyFeePaymentStatus(
+  paymentId: string,
+  mercadopagoPaymentId: string
+): Promise<MonthlyFeePayment> {
+  try {
+    // Verificar status no Mercado Pago
+    const mpPayment = await checkMercadoPagoPaymentStatus(mercadopagoPaymentId);
+    
+    const updateData: Partial<MonthlyFeePayment> = {
+      mercadopago_payment_id: mercadopagoPaymentId,
+      status: mapMercadoPagoStatus(mpPayment.status),
+      mercadopago_collection_status: mpPayment.status,
+      payment_date: mpPayment.date_approved || mpPayment.date_created,
+      metadata: {
+        mercadopago_response: {
+          status: mpPayment.status,
+          status_detail: mpPayment.status_detail,
+          payment_method_id: mpPayment.payment_method_id,
+          payment_type_id: mpPayment.payment_type_id
+        }
+      }
+    };
+
+    const { data, error } = await supabase
+      .from('monthly_fee_payments')
+      .update(updateData)
+      .eq('id', paymentId)
+      .select()
+      .single();
+
+    if (error) {
+      throw new Error(`Erro ao atualizar pagamento: ${error.message}`);
+    }
+
+    // Registrar no histórico
+    await addMonthlyFeeHistory({
+      customerEmail: data.customer_email,
+      action: mpPayment.status === 'approved' ? 'payment_approved' : 'payment_rejected',
+      description: `Pagamento ${mpPayment.status} no Mercado Pago`,
+      amount: data.amount,
+      referenceMonth: data.reference_month
+    });
+
+    return data;
+  } catch (error: any) {
+    console.error('Erro ao atualizar status do pagamento:', error);
+    throw error;
+  }
+}
+
+// Verificar se o usuário tem pagamento válido
+export async function checkUserMonthlyFeeStatus(userEmail: string): Promise<{
+  hasValidPayment: boolean;
+  latestPayment?: MonthlyFeePayment;
+  expiresAt?: string;
+}> {
+  try {
+    const { data: payments, error } = await supabase
+      .from('monthly_fee_payments')
+      .select('*')
+      .eq('customer_email', userEmail)
+      .eq('status', 'approved')
+      .order('payment_date', { ascending: false })
+      .limit(1);
+
+    if (error) {
+      console.error('Erro ao verificar pagamentos:', error);
+      return { hasValidPayment: false };
+    }
+
+    if (!payments || payments.length === 0) {
+      return { hasValidPayment: false };
+    }
+
+    const latestPayment = payments[0];
+    
+    // Calcular data de expiração (30 dias após o pagamento)
+    const paymentDate = new Date(latestPayment.payment_date!);
+    const expiresAt = new Date(paymentDate.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const now = new Date();
+
+    const isValid = expiresAt > now;
+
+    return {
+      hasValidPayment: isValid,
+      latestPayment: isValid ? latestPayment : undefined,
+      expiresAt: expiresAt.toISOString()
+    };
+  } catch (error: any) {
+    console.error('Erro ao verificar status de mensalidade:', error);
+    return { hasValidPayment: false };
+  }
+}
+
+// Adicionar entrada no histórico
+export async function addMonthlyFeeHistory(historyData: {
+  customerEmail: string;
+  action: 'payment_created' | 'payment_approved' | 'payment_rejected' | 'payment_cancelled' | 'config_updated';
+  description: string;
+  amount?: number;
+  referenceMonth?: string;
+}): Promise<void> {
+  try {
+    const { error } = await supabase
+      .from('monthly_fee_history')
+      .insert({
+        customer_email: historyData.customerEmail,
+        action: historyData.action,
+        description: historyData.description,
+        amount: historyData.amount,
+        reference_month: historyData.referenceMonth,
+        metadata: {
+          timestamp: new Date().toISOString(),
+          source: 'monthly_fee_api'
+        }
+      });
+
+    if (error) {
+      console.error('Erro ao adicionar histórico:', error);
+    }
+  } catch (error: any) {
+    console.error('Erro ao adicionar histórico:', error);
+  }
+}
+
+// Mapear status do Mercado Pago para nosso sistema
+function mapMercadoPagoStatus(mpStatus: string): 'pending' | 'approved' | 'rejected' | 'cancelled' | 'refunded' {
+  switch (mpStatus) {
+    case 'approved':
+      return 'approved';
+    case 'rejected':
+    case 'cancelled':
+      return 'rejected';
+    case 'refunded':
+      return 'refunded';
+    case 'cancelled':
+      return 'cancelled';
+    default:
+      return 'pending';
+  }
+}
+
+// Marcar pagamento como concluído (para compatibilidade com sistema existente)
+export async function markMonthlyFeePaymentAsCompleted(
+  mercadopagoPaymentId: string,
+  userEmail: string
+): Promise<{ success: boolean }> {
+  try {
+    // Simular dados de pagamento aprovado para localStorage (compatibilidade)
+    const paymentData = {
+      id: mercadopagoPaymentId,
+      userId: userEmail,
+      amount: 100, // R$ 1,00 em centavos
+      status: 'completed',
+      paymentDate: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+      provider: 'mercadopago'
+    };
+    
+    // Salvar no localStorage para compatibilidade com sistema existente
+    localStorage.setItem(`payment_${userEmail}`, JSON.stringify(paymentData));
+    
+    return { success: true };
+  } catch (error: any) {
+    console.error('Erro ao marcar pagamento como concluído:', error);
+    throw error;
+  }
+}

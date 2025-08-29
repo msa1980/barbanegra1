@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { XCircle, ArrowLeft, Home, RefreshCw, CreditCard } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import AsaasPaymentButton from '@/components/AsaasPaymentButton';
+
 
 export default function PaymentCancel() {
   const navigate = useNavigate();
@@ -142,10 +142,7 @@ export default function PaymentCancel() {
         </Card>
       </div>
       
-      {/* Botão flutuante de pagamento para usuários logados */}
-      {user && (userType === 'admin' || userType === 'superadmin') && (
-        <AsaasPaymentButton />
-      )}
+
     </div>
   );
 }

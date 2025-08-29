@@ -1,7 +1,7 @@
 // API do Mercado Pago para processamento de pagamentos de mensalidade
 
 // Configuração da API do Mercado Pago
-const MERCADOPAGO_ACCESS_TOKEN = process.env.REACT_APP_MERCADOPAGO_ACCESS_TOKEN || 'APP_USR-5061559051928054-072714-7eaa1048943f13867d3ee99653c1673c-89655358';
+const MERCADOPAGO_ACCESS_TOKEN = import.meta.env.VITE_MERCADOPAGO_ACCESS_TOKEN || process.env.REACT_APP_MERCADOPAGO_ACCESS_TOKEN || 'TEST-5061559051928054-072714-4ddd30bbba9f19d6a2e9ee36e5b5b6d4-89655358';
 const API_BASE_URL = 'https://api.mercadopago.com';
 
 // Interfaces para tipos do Mercado Pago
@@ -73,6 +73,17 @@ export interface MercadoPagoPreference {
   notification_url?: string;
   init_point?: string;
   sandbox_init_point?: string;
+  payment_methods?: {
+    excluded_payment_methods?: Array<{
+      id: string;
+    }>;
+    excluded_payment_types?: Array<{
+      id: string;
+    }>;
+    installments?: number;
+  };
+  statement_descriptor?: string;
+  expires?: boolean;
 }
 
 export interface MercadoPagoPaymentResponse {
@@ -258,13 +269,18 @@ export async function createMonthlyFeePreference(customerData: {
         email: customerData.email,
       },
       back_urls: {
-        success: `${window.location.origin}/payment-success?type=monthly_fee`,
-        failure: `${window.location.origin}/payment-cancel?type=monthly_fee`,
-        pending: `${window.location.origin}/payment-pending?type=monthly_fee`
+        success: 'https://elegancee.vercel.app/admin-login',
+        failure: 'https://elegancee.vercel.app/admin-login',
+        pending: 'https://elegancee.vercel.app/admin-login'
       },
-      auto_return: 'approved',
       external_reference: `monthly_fee_${Date.now()}`,
-      notification_url: `${window.location.origin}/api/mercadopago/webhook`
+      payment_methods: {
+        excluded_payment_methods: [],
+        excluded_payment_types: [],
+        installments: 12
+      },
+      statement_descriptor: 'ELEGANCE BEAUTY',
+      expires: false
     };
 
     if (customerData.phone) {

@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { checkPaymentStatus as checkPaymentStatusAPI } from '../api/asaas';
+import { checkUserMonthlyFeeStatus } from '../api/monthlyFeePayments';
 
 interface AuthContextType {
   user: User | null;
@@ -89,6 +90,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const checkPaymentStatusInternal = async (userId: string) => {
     try {
       setPaymentStatus('loading');
+      
+      // Primeiro tentar verificar na nova tabela de mensalidades
+      if (user?.email) {
+        const monthlyFeeResult = await checkUserMonthlyFeeStatus(user.email);
+        if (monthlyFeeResult.hasValidPayment) {
+          setPaymentStatus('valid');
+          return;
+        }
+      }
+      
+      // Fallback para o sistema antigo
       const result = await checkPaymentStatusAPI(userId);
       const isValid = result.hasValidPayment;
       setPaymentStatus(isValid ? 'valid' : 'expired');

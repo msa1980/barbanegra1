@@ -7,7 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Shield, Lock, Mail, ArrowLeft, Users, BarChart3, AlertTriangle, CreditCard } from 'lucide-react';
-import AsaasPaymentButton from '@/components/AsaasPaymentButton';
+import LoginPaymentButton from '@/components/LoginPaymentButton';
+
 
 export default function AdminLogin() {
   const [email, setEmail] = useState('');
@@ -215,6 +216,16 @@ export default function AdminLogin() {
               </Button>
             </form>
             
+            {/* Botão de pagamento para usuários com acesso expirado */}
+            {user && (userType === 'admin' || userType === 'superadmin') && paymentStatus === 'expired' && (
+              <LoginPaymentButton 
+                onPaymentSuccess={() => {
+                  // Recarregar a página para atualizar o status
+                  window.location.reload();
+                }}
+              />
+            )}
+            
             {/* Features preview */}
             <div className="mt-6 pt-4 border-t border-gray-200">
               <p className="text-xs text-gray-500 text-center mb-3">Recursos disponíveis:</p>
@@ -244,8 +255,7 @@ export default function AdminLogin() {
         </Card>
       </div>
       
-      {/* Botão flutuante de pagamento */}
-      <AsaasPaymentButton />
+
     </div>
   );
 }
