@@ -1,16 +1,19 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
+import { checkPaymentStatus as checkPaymentStatusAPI } from '../api/asaas';
 
 interface AuthContextType {
   user: User | null;
   session: Session | null;
   loading: boolean;
   userType: 'superadmin' | 'admin' | 'customer' | null;
+  paymentStatus: 'valid' | 'expired' | 'none' | 'loading';
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   signUp: (email: string, password: string, fullName?: string, phone?: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
   checkUserType: () => Promise<'superadmin' | 'admin' | 'customer' | null>;
+  checkPaymentStatus: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -28,6 +31,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [userType, setUserType] = useState<'superadmin' | 'admin' | 'customer' | null>(null);
+  const [paymentStatus, setPaymentStatus] = useState<'valid' | 'expired' | 'none' | 'loading'>('loading');
 
   useEffect(() => {
     // Inicializar estado com persistência no localStorage
@@ -48,12 +52,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setSession(session);
             setUser(user);
             setUserType(userType);
+            
+            // Verificar status do pagamento para admins
+            if (userType === 'admin' || userType === 'superadmin') {
+              checkPaymentStatusInternal(user.id);
+            } else {
+              setPaymentStatus('none'); // Clientes não precisam de pagamento
+            }
           } else {
             // Sessão expirada, limpar localStorage
             localStorage.removeItem('auth_session');
             localStorage.removeItem('auth_user');
             localStorage.removeItem('auth_user_type');
+            setPaymentStatus('none');
           }
+        } else {
+          setPaymentStatus('none');
         }
       } catch (error) {
         console.error('Failed to initialize auth:', error);
@@ -71,6 +85,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     initializeAuth();
   }, []);
+
+  const checkPaymentStatusInternal = async (userId: string) => {
+    try {
+      setPaymentStatus('loading');
+      const result = await checkPaymentStatusAPI(userId);
+      const isValid = result.hasValidPayment;
+      setPaymentStatus(isValid ? 'valid' : 'expired');
+    } catch (error) {
+      console.error('Erro ao verificar status do pagamento:', error);
+      setPaymentStatus('expired');
+    }
+  };
+
+  const checkPaymentStatus = async () => {
+    if (user && (userType === 'admin' || userType === 'superadmin')) {
+      await checkPaymentStatusInternal(user.id);
+    }
+  };
+
+  // Efeito para verificar pagamento periodicamente
+  useEffect(() => {
+    if (user && (userType === 'admin' || userType === 'superadmin')) {
+      // Verificar pagamento a cada 5 minutos
+      const interval = setInterval(() => {
+        checkPaymentStatusInternal(user.id);
+      }, 5 * 60 * 1000);
+
+      return () => clearInterval(interval);
+    }
+  }, [user, userType]);
+
+  
 
   const signIn = async (email: string, password: string) => {
     // Remover autenticação do Supabase Auth - usar apenas tabela customers
@@ -113,6 +159,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         localStorage.setItem('auth_user', JSON.stringify(mockUser));
         localStorage.setItem('auth_user_type', userTypeToSet);
 
+        // Verificar status do pagamento para admins
+        if (userTypeToSet === 'admin' || userTypeToSet === 'superadmin') {
+          checkPaymentStatusInternal(employee.id);
+        } else {
+          setPaymentStatus('none');
+        }
+
         return { error: null };
       }
 
@@ -146,6 +199,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         localStorage.setItem('auth_session', JSON.stringify(mockSession));
         localStorage.setItem('auth_user', JSON.stringify(mockUser));
         localStorage.setItem('auth_user_type', 'customer');
+
+        // Clientes não precisam de pagamento
+        setPaymentStatus('none');
 
         return { error: null };
       }
@@ -249,6 +305,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
     setSession(null);
     setUserType(null);
+    setPaymentStatus('none');
     
     // Limpar localStorage
     localStorage.removeItem('auth_session');
@@ -310,10 +367,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     session,
     loading,
     userType,
+    paymentStatus,
     signIn,
     signUp,
     signOut,
     checkUserType,
+    checkPaymentStatus,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

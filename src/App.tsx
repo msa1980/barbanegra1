@@ -22,6 +22,9 @@ import Loyalty from "./pages/Loyalty";
 import Financial from "./pages/Financial";
 import PublicBooking from "./pages/PublicBooking";
 import EnhancedBooking from "./pages/EnhancedBooking";
+import PaymentSuccess from "./pages/PaymentSuccess";
+import PaymentCancel from "./pages/PaymentCancel";
+import PaymentCheckout from "./pages/PaymentCheckout";
 
 const queryClient = new QueryClient();
 
@@ -51,6 +54,11 @@ function App() {
                   
                   {/* Rota pública para clientes logados */}
                   <Route path="/enhanced-booking" element={<EnhancedBooking />} />
+                  
+                  {/* Rotas de pagamento */}
+                   <Route path="/payment-checkout" element={<PaymentCheckout />} />
+                   <Route path="/payment-success" element={<PaymentSuccess />} />
+                   <Route path="/payment-cancel" element={<PaymentCancel />} />
                   
                   {/* Rotas protegidas para funcionários (admin e superadmin) */}
                   <Route path="/dashboard" element={

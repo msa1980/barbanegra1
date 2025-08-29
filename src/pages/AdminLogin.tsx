@@ -6,25 +6,35 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Shield, Lock, Mail, ArrowLeft, Users, BarChart3 } from 'lucide-react';
-import StripePaymentButton from '@/components/StripePaymentButton';
+import { Shield, Lock, Mail, ArrowLeft, Users, BarChart3, AlertTriangle, CreditCard } from 'lucide-react';
+import AsaasPaymentButton from '@/components/AsaasPaymentButton';
 
 export default function AdminLogin() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const { user, userType, signIn } = useAuth();
+  const { user, userType, paymentStatus, signIn } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
 
   // Redirecionar administradores para dashboard
   useEffect(() => {
-    console.log('AdminLogin useEffect - user:', user?.email, 'userType:', userType);
+    console.log('AdminLogin useEffect - user:', user?.email, 'userType:', userType, 'paymentStatus:', paymentStatus);
     // Aguarda o userType ser definido (não null) antes de redirecionar
     if (user && userType !== null) {
       console.log('Redirecionando usuário:', userType);
       if (userType === 'admin' || userType === 'superadmin') {
-        navigate('/dashboard', { replace: true });
+        // Verificar status do pagamento antes de redirecionar
+        if (paymentStatus === 'valid') {
+          navigate('/dashboard', { replace: true });
+        } else if (paymentStatus === 'expired') {
+          toast({
+            title: "Pagamento Necessário",
+            description: "Seu acesso expirou. Realize o pagamento para continuar.",
+            variant: "destructive",
+          });
+        }
+        // Se paymentStatus for 'loading', aguarda a verificação
       } else if (userType === 'customer') {
         // Se um cliente tentar acessar área admin, redirecionar para área pública
         navigate('/public-login', { replace: true });
@@ -35,7 +45,7 @@ export default function AdminLogin() {
         });
       }
     }
-  }, [user, userType, navigate, toast]);
+  }, [user, userType, paymentStatus, navigate, toast]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -107,6 +117,42 @@ export default function AdminLogin() {
             <CardDescription className="text-gray-600 text-sm sm:text-base px-2">
               Acesso restrito para funcionários e gerentes
             </CardDescription>
+            
+            {/* Status do pagamento para usuários logados */}
+            {user && (userType === 'admin' || userType === 'superadmin') && (
+              <div className="mt-4">
+                {paymentStatus === 'loading' && (
+                  <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-xs text-yellow-700">
+                    <div className="flex items-center gap-2">
+                      <div className="w-3 h-3 border-2 border-yellow-600/30 border-t-yellow-600 rounded-full animate-spin"></div>
+                      <span className="font-medium">Verificando pagamento...</span>
+                    </div>
+                  </div>
+                )}
+                {paymentStatus === 'expired' && (
+                  <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-xs text-red-700">
+                    <div className="flex items-center gap-2 mb-2">
+                      <AlertTriangle className="h-3 w-3" />
+                      <span className="font-medium">Pagamento Necessário</span>
+                    </div>
+                    <p className="mb-2">Seu acesso ao sistema expirou. Realize o pagamento para continuar usando o sistema.</p>
+                    <div className="flex items-center gap-1 text-xs">
+                      <CreditCard className="h-3 w-3" />
+                      <span>Use o botão de pagamento abaixo</span>
+                    </div>
+                  </div>
+                )}
+                {paymentStatus === 'valid' && (
+                  <div className="bg-green-50 border border-green-200 rounded-lg p-3 text-xs text-green-700">
+                    <div className="flex items-center gap-2">
+                      <Shield className="h-3 w-3" />
+                      <span className="font-medium">Acesso Ativo</span>
+                    </div>
+                    <p>Seu pagamento está em dia. Redirecionando...</p>
+                  </div>
+                )}
+              </div>
+            )}
           </CardHeader>
           <CardContent className="px-4 sm:px-8 pb-6 sm:pb-8">
             <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
@@ -153,7 +199,7 @@ export default function AdminLogin() {
               <Button 
                 type="submit" 
                 className="w-full py-2.5 sm:py-3 bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transform transition-all duration-300 hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none text-sm sm:text-base" 
-                disabled={loading}
+                disabled={loading || (user && (userType === 'admin' || userType === 'superadmin') && paymentStatus === 'expired')}
               >
                 {loading ? (
                   <div className="flex items-center gap-2">
@@ -199,7 +245,7 @@ export default function AdminLogin() {
       </div>
       
       {/* Botão flutuante de pagamento */}
-      <StripePaymentButton />
+      <AsaasPaymentButton />
     </div>
   );
 }
