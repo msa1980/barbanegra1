@@ -51,7 +51,7 @@ async function saveApprovedPayment(paymentData) {
         payment_method: 'mercadopago',
         mercadopago_payment_id: paymentData.id,
         payment_date: paymentData.date_approved || paymentData.date_created,
-        due_date: new Date().toISOString().split('T')[0],
+        due_date: expiresAt.toISOString().split('T')[0],
         reference_month: new Date().toISOString().substring(0, 7),
         notes: `Pagamento processado via webhook - Status: ${paymentData.status}`,
         metadata: {
