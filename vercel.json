@@ -4,16 +4,19 @@
   "functions": {
     "api-root/mercadopago-webhook.js": {
       "runtime": "nodejs20.x"
+    },
+    "api-root/test.js": {
+      "runtime": "nodejs20.x"
     }
   },
-  "routes": [
+  "rewrites": [
     {
-      "src": "/api/(.*)",
-      "dest": "/api-root/$1"
+      "source": "/api/(.*)",
+      "destination": "/api-root/$1"
     },
     {
-      "src": "/(.*)",
-      "dest": "/index.html"
+      "source": "/(.*)",
+      "destination": "/index.html"
     }
   ]
 }
