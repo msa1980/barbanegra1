@@ -248,7 +248,7 @@ export async function createOrGetMercadoPagoCustomer(customerData: {
 function getEnvironmentUrls() {
   const isDevelopment = import.meta.env.DEV || window.location.hostname === 'localhost';
   const baseUrl = isDevelopment 
-    ? `http://localhost:${window.location.port || '8082'}`
+    ? `http://localhost:${window.location.port || '8081'}`
     : 'https://elegance.saloes.online';
   
   return {

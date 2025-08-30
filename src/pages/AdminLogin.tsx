@@ -74,6 +74,7 @@ export default function AdminLogin() {
         }
 
         // Salvar o pagamento no banco de dados
+        console.log('💾 Tentando salvar pagamento no banco de dados...');
         const saveResult = await saveApprovedMercadoPagoPayment({
           user_id: user.id || `user_${user.email}`,
           user_email: user.email,
@@ -86,8 +87,12 @@ export default function AdminLogin() {
         });
         
         if (!saveResult.success) {
-          throw new Error('Falha ao salvar pagamento no banco de dados');
+          const errorMsg = saveResult.error || 'Falha ao salvar pagamento no banco de dados';
+          console.error('❌ Erro ao salvar pagamento:', errorMsg);
+          throw new Error(`Falha ao salvar pagamento: ${errorMsg}`);
         }
+        
+        console.log('✅ Pagamento salvo com sucesso no banco de dados');
         
         // Atualizar o status de pagamento no contexto
         await checkPaymentStatus();
