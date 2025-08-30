@@ -16,7 +16,7 @@
   "rewrites": [
     {
       "source": "/api/mercadopago-webhook",
-      "destination": "/pages/api/mercadopago-webhook-v2.js"
+      "destination": "/pages/api/mercadopago-webhook-v3.js"
     },
     {
       "source": "/api/(.*)",
