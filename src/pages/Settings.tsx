@@ -10,7 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { useToast } from "@/hooks/use-toast";
+import { useToast } from '@/hooks/use-toast';
+import { usePaymentMethods } from '@/contexts/PaymentMethodsContext';
 import { supabase } from "@/integrations/supabase/client";
 import { uploadImage, validateImageFile, createPreviewUrl, revokePreviewUrl } from '@/lib/imageUpload';
 import DashboardLayout from "@/components/DashboardLayout";
@@ -78,13 +79,14 @@ interface Employee {
 
 const Settings = () => {
   const [products, setProducts] = useState<Product[]>([]);
-  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([
-    { id: '1', name: 'Dinheiro', active: true },
-    { id: '2', name: 'Cartão de Crédito', active: true },
-    { id: '3', name: 'Cartão de Débito', active: true },
-    { id: '4', name: 'PIX', active: true },
-    { id: '5', name: 'Boleto', active: false }
-  ]);
+  const { paymentMethods, setPaymentMethods } = usePaymentMethods();
+  
+  // Converter formato do contexto para o formato esperado pelo Settings
+  const settingsPaymentMethods = paymentMethods.map((method, index) => ({
+    id: (index + 1).toString(),
+    name: method.label,
+    active: method.active
+  }));
   const [salonConfig, setSalonConfig] = useState<SalonConfig>({
     name: 'Salão de Beleza',
     address: '',
@@ -2061,7 +2063,7 @@ const Settings = () => {
                 <CardDescription>Configure quais métodos de pagamento seu salão aceita</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                {paymentMethods.map((method) => (
+                {settingsPaymentMethods.map((method, index) => (
                   <div key={method.id} className="flex items-center justify-between p-3 sm:p-4 border rounded-lg">
                     <div className="flex items-center space-x-3">
                       <span className="font-medium text-sm sm:text-base">{method.name}</span>
@@ -2070,7 +2072,7 @@ const Settings = () => {
                       checked={method.active}
                       onCheckedChange={(checked) =>
                         setPaymentMethods(prev =>
-                          prev.map(pm => pm.id === method.id ? { ...pm, active: checked } : pm)
+                          prev.map((pm, pmIndex) => pmIndex === index ? { ...pm, active: checked } : pm)
                         )
                       }
                     />

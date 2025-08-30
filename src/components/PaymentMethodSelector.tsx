@@ -1,5 +1,7 @@
+import React from 'react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CreditCard, Banknote, Smartphone, Receipt } from 'lucide-react';
+import { usePaymentMethods } from '@/contexts/PaymentMethodsContext';
 
 interface PaymentMethodSelectorProps {
   value: string;
@@ -8,27 +10,23 @@ interface PaymentMethodSelectorProps {
   placeholder?: string;
 }
 
-const paymentMethods = [
-  { value: 'dinheiro', label: 'Dinheiro', icon: Banknote },
-  { value: 'cartao_credito', label: 'Cartão de Crédito', icon: CreditCard },
-  { value: 'cartao_debito', label: 'Cartão de Débito', icon: CreditCard },
-  { value: 'pix', label: 'PIX', icon: Smartphone },
-  { value: 'boleto', label: 'Boleto', icon: Receipt }
-];
+// Removido: agora usando contexto compartilhado
 
-export const PaymentMethodSelector = ({ 
+export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({ 
   value, 
   onValueChange, 
   className = "h-11 sm:h-10 text-base sm:text-sm",
   placeholder = "Selecione a forma de pagamento"
 }: PaymentMethodSelectorProps) => {
+  const { getActivePaymentMethods } = usePaymentMethods();
+  const activePaymentMethods = getActivePaymentMethods();
   return (
     <Select value={value} onValueChange={onValueChange}>
       <SelectTrigger className={className}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
-        {paymentMethods.map((method) => {
+        {activePaymentMethods.map((method) => {
           const Icon = method.icon;
           return (
             <SelectItem key={method.value} value={method.value}>
@@ -44,14 +42,4 @@ export const PaymentMethodSelector = ({
   );
 };
 
-export const getPaymentMethodLabel = (value: string): string => {
-  const method = paymentMethods.find(m => m.value === value);
-  return method?.label || value;
-};
-
-export const getPaymentMethodIcon = (value: string) => {
-  const method = paymentMethods.find(m => m.value === value);
-  return method?.icon || Banknote;
-};
-
-export { paymentMethods };
+// Funções movidas para o contexto - não mais necessárias aqui

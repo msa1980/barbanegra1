@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { PaymentMethodsProvider } from "@/contexts/PaymentMethodsContext";
 import AuthErrorHandler from "@/components/AuthErrorHandler";
 import AuthRedirect from "@/components/AuthRedirect";
 import ProtectedRoute from "@/components/ProtectedRoute";
@@ -36,9 +37,10 @@ function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <AuthErrorHandler>
-          <TooltipProvider>
+      <PaymentMethodsProvider>
+        <AuthProvider>
+          <AuthErrorHandler>
+            <TooltipProvider>
             <Toaster />
             <BrowserRouter
               future={{
@@ -122,9 +124,10 @@ function App() {
                 </Routes>
               </AuthRedirect>
             </BrowserRouter>
-          </TooltipProvider>
-        </AuthErrorHandler>
-      </AuthProvider>
+            </TooltipProvider>
+          </AuthErrorHandler>
+        </AuthProvider>
+      </PaymentMethodsProvider>
     </QueryClientProvider>
   );
 }

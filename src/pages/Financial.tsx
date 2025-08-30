@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { useToast } from '@/hooks/use-toast';
 import { formatDateOnlyBR } from '@/lib/dateUtils';
 import { PaymentMethodSelector } from '@/components/PaymentMethodSelector';
+import { usePaymentMethods } from '@/contexts/PaymentMethodsContext';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import jsPDF from 'jspdf';
@@ -76,14 +77,8 @@ const FinancialPage = () => {
     status: 'paid'
   });
 
-  // Definição local dos métodos de pagamento
-  const paymentMethods = [
-    { value: 'dinheiro', label: 'Dinheiro', icon: Banknote },
-    { value: 'cartao_credito', label: 'Cartão de Crédito', icon: CreditCard },
-    { value: 'cartao_debito', label: 'Cartão de Débito', icon: CreditCard },
-    { value: 'pix', label: 'PIX', icon: CreditCard },
-    { value: 'boleto', label: 'Boleto', icon: Receipt }
-  ];
+  // Usando contexto compartilhado dos métodos de pagamento
+  const { paymentMethods, setPaymentMethods } = usePaymentMethods();
 
   // Função para buscar clientes
   const fetchCustomers = async () => {
@@ -350,11 +345,27 @@ const FinancialPage = () => {
   const handleSavePaymentMethod = async () => {
     try {
       if (editingPaymentMethod) {
+        // Atualizar o método de pagamento existente
+        setPaymentMethods(prev => 
+          prev.map(method => 
+            method.value === editingPaymentMethod.value 
+              ? { ...method, label: paymentMethodForm.name, active: paymentMethodForm.active }
+              : method
+          )
+        );
         toast({
           title: "Forma de pagamento atualizada!",
           description: `${paymentMethodForm.name} foi atualizada com sucesso.`
         });
       } else {
+        // Adicionar novo método de pagamento
+        const newMethod = {
+          value: paymentMethodForm.name.toLowerCase().replace(/\s+/g, '_'),
+          label: paymentMethodForm.name,
+          icon: CreditCard,
+          active: paymentMethodForm.active
+        };
+        setPaymentMethods(prev => [...prev, newMethod]);
         toast({
           title: "Forma de pagamento criada!",
           description: `${paymentMethodForm.name} foi adicionada com sucesso.`
@@ -1379,7 +1390,9 @@ const FinancialPage = () => {
                             </div>
                           </div>
                           <div className="flex items-center space-x-2">
-                            <Badge variant="secondary">Ativo</Badge>
+                            <Badge variant={method.active ? "secondary" : "outline"}>
+                              {method.active ? "Ativo" : "Inativo"}
+                            </Badge>
                             <Button
                               variant="outline"
                               size="sm"
@@ -1388,7 +1401,7 @@ const FinancialPage = () => {
                                 setPaymentMethodForm({
                                   name: method.label,
                                   description: 'Forma de pagamento padrão do sistema',
-                                  active: true
+                                  active: method.active
                                 });
                                 setIsPaymentMethodDialogOpen(true);
                               }}

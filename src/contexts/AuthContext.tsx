@@ -134,9 +134,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       } else {
         console.log('⚠️ [checkPaymentStatusInternal] Email do usuário não disponível');
-        // Se não há email do usuário, considerar como expirado
-        setPaymentStatus('expired');
-        setDaysRemaining(0);
+        
+        // Fallback para o sistema antigo usando userId
+        console.log('🔄 [checkPaymentStatusInternal] Tentando sistema antigo com userId:', userId);
+        const result = await checkPaymentStatusAPI(userId);
+        console.log('🏦 [checkPaymentStatusInternal] Resultado do sistema antigo:', result);
+        
+        if (result.success && result.data?.status === 'VALID') {
+          console.log('✅ [checkPaymentStatusInternal] Pagamento válido no sistema antigo! Definindo status como valid');
+          setPaymentStatus('valid');
+        } else {
+          console.log('❌ [checkPaymentStatusInternal] Pagamento expirado ou inválido. Definindo status como expired');
+          setPaymentStatus('expired');
+        }
       }
     } catch (error) {
       console.error('❌ [checkPaymentStatusInternal] Erro ao verificar status de pagamento:', error);
