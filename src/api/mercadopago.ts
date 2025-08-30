@@ -244,6 +244,23 @@ export async function createOrGetMercadoPagoCustomer(customerData: {
   }
 }
 
+// Detectar ambiente e configurar URLs apropriadas
+function getEnvironmentUrls() {
+  const isDevelopment = import.meta.env.DEV || window.location.hostname === 'localhost';
+  const baseUrl = isDevelopment 
+    ? `http://localhost:${window.location.port || '8081'}`
+    : 'https://elegance.saloes.online';
+  
+  return {
+    success: `${baseUrl}/admin-login?payment_status=success&source=mercadopago`,
+    failure: `${baseUrl}/admin-login?payment_status=failure&source=mercadopago`,
+    pending: `${baseUrl}/admin-login?payment_status=pending&source=mercadopago`,
+    webhook: isDevelopment 
+      ? null // Em desenvolvimento, não usar webhook (será simulado)
+      : 'https://elegance.saloes.online/api/mercadopago-webhook'
+  };
+}
+
 // Criar preferência de pagamento para mensalidade
 export async function createMonthlyFeePreference(customerData: {
   email: string;
@@ -252,6 +269,8 @@ export async function createMonthlyFeePreference(customerData: {
   phone?: string;
 }, monthlyFeeAmount: number = 1.00): Promise<MercadoPagoPreference> {
   try {
+    const urls = getEnvironmentUrls();
+    
     const preference: Partial<MercadoPagoPreference> = {
       items: [
         {
@@ -269,11 +288,11 @@ export async function createMonthlyFeePreference(customerData: {
         email: customerData.email,
       },
       back_urls: {
-        success: 'https://elegance.saloes.online/admin-login?payment_status=success&source=mercadopago',
-        failure: 'https://elegance.saloes.online/admin-login?payment_status=failure&source=mercadopago',
-        pending: 'https://elegance.saloes.online/admin-login?payment_status=pending&source=mercadopago'
+        success: urls.success,
+        failure: urls.failure,
+        pending: urls.pending
       },
-      notification_url: 'https://elegance.saloes.online/api/mercadopago-webhook',
+      auto_return: 'approved',
       external_reference: `monthly_fee_${Date.now()}`,
       payment_methods: {
         excluded_payment_methods: [],
@@ -283,6 +302,11 @@ export async function createMonthlyFeePreference(customerData: {
       statement_descriptor: 'ELEGANCE BEAUTY',
       expires: false
     };
+
+    // Adicionar notification_url apenas em produção
+    if (urls.webhook) {
+      preference.notification_url = urls.webhook;
+    }
 
     if (customerData.phone) {
       const phoneMatch = customerData.phone.match(/\((\d{2})\)\s*(\d+)/);
@@ -400,15 +424,23 @@ export async function createMonthlyFeeCheckoutSession(customerData: {
     // Criar preferência de pagamento
     const preference = await createMonthlyFeePreference(customerData, monthlyFeeAmount);
     
-    // Redirecionar para o checkout em nova aba
+    // Redirecionar para o checkout na mesma página
     if (preference.init_point) {
-      window.open(preference.init_point, '_blank');
+      window.location.href = preference.init_point;
     } else if (preference.sandbox_init_point) {
-      window.open(preference.sandbox_init_point, '_blank');
+      window.location.href = preference.sandbox_init_point;
     } else {
       // Fallback para checkout local simulado
       console.log('🔄 Redirecionando para checkout local simulado...');
-      window.open('/payment-checkout?type=monthly_fee&amount=' + monthlyFeeAmount, '_blank');
+      window.location.href = '/payment-checkout?type=monthly_fee&amount=' + monthlyFeeAmount;
+      
+      // Em desenvolvimento, simular o webhook após um pequeno delay
+      if (import.meta.env.DEV || window.location.hostname === 'localhost') {
+        setTimeout(async () => {
+          console.log('🔄 Simulando webhook do Mercado Pago em desenvolvimento...');
+          await simulateWebhookInDevelopment(customerData, monthlyFeeAmount);
+        }, 3000); // 3 segundos de delay para simular o tempo de processamento
+      }
     }
   } catch (error: any) {
     console.error('❌ Erro ao criar sessão de checkout:', error);
@@ -419,6 +451,96 @@ export async function createMonthlyFeeCheckoutSession(customerData: {
 // Função para validar configuração da API
 export function validateMercadoPagoConfig(): boolean {
   return !!MERCADOPAGO_ACCESS_TOKEN && MERCADOPAGO_ACCESS_TOKEN !== '$APP_USR-1711998523725095-082916-c5bc7334e276a11fcda43a5d478ad2a4-89655358';
+}
+
+// Função para simular webhook em desenvolvimento
+export async function simulateWebhookInDevelopment(customerData: {
+  email: string;
+  firstName: string;
+  lastName: string;
+  phone?: string;
+}, monthlyFeeAmount: number = 1.00) {
+  const isDevelopment = import.meta.env.DEV || window.location.hostname === 'localhost';
+  
+  if (!isDevelopment) {
+    return; // Só simular em desenvolvimento
+  }
+
+  try {
+    // Gerar ID de pagamento simulado
+    const simulatedPaymentId = `sim_payment_${Date.now()}`;
+    
+    // Simular dados de pagamento aprovado
+    const simulatedPaymentData = {
+      id: simulatedPaymentId,
+      status: 'approved',
+      status_detail: 'accredited',
+      date_created: new Date().toISOString(),
+      date_approved: new Date().toISOString(),
+      transaction_amount: monthlyFeeAmount,
+      currency_id: 'BRL',
+      payer: {
+        email: customerData.email,
+        first_name: customerData.firstName,
+        last_name: customerData.lastName
+      }
+    };
+
+    // Importar função de salvamento
+    const { saveApprovedMercadoPagoPayment } = await import('./monthlyFeePayments');
+    
+    // Salvar pagamento simulado diretamente na tabela
+    const { supabase } = await import('@/integrations/supabase/client');
+    const currentDate = new Date();
+    const referenceMonth = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-01`;
+    const dueDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    
+    const { data: paymentRecord, error: paymentError } = await supabase
+      .from('monthly_fee_payments')
+      .insert({
+        customer_name: `${customerData.firstName} ${customerData.lastName}`,
+        customer_email: customerData.email,
+        customer_phone: customerData.phone,
+        amount: simulatedPaymentData.transaction_amount,
+        currency: 'BRL',
+        status: 'approved',
+        payment_method: 'mercadopago',
+        mercadopago_payment_id: simulatedPaymentData.id,
+        payment_date: simulatedPaymentData.date_approved,
+        due_date: dueDate.toISOString().split('T')[0],
+        reference_month: referenceMonth,
+        metadata: {
+          processed_at: new Date().toISOString(),
+          source: 'development_simulation',
+          simulated: true
+        }
+      })
+      .select()
+      .single();
+
+    if (paymentError) {
+      console.error('Erro ao salvar pagamento simulado:', paymentError);
+      throw paymentError;
+    }
+
+    // Adicionar ao histórico
+    const { addMonthlyFeeHistory } = await import('./monthlyFeePayments');
+    await addMonthlyFeeHistory({
+      customerEmail: customerData.email,
+      action: 'payment_approved',
+      description: `Pagamento simulado aprovado em desenvolvimento - ID: ${simulatedPaymentData.id}`,
+      amount: simulatedPaymentData.transaction_amount,
+      referenceMonth: referenceMonth
+    });
+
+    const result = { success: true, payment: paymentRecord };
+
+    console.log('💡 Webhook simulado em desenvolvimento:', result);
+    return result;
+  } catch (error) {
+    console.error('Erro ao simular webhook:', error);
+    throw error;
+  }
 }
 
 // Função para obter informações de configuração
