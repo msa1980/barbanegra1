@@ -405,11 +405,21 @@ export async function saveApprovedMercadoPagoPayment(paymentData: {
   try {
     console.log('🔄 Iniciando salvamento do pagamento aprovado:', paymentData);
     
-    // Primeiro, inserir na tabela monthly_fee_payments
+    // Primeiro, verificar se já existe um pagamento pendente para este transaction_id
+    const { data: existingPayment, error: searchError } = await supabase
+      .from('monthly_fee_payments')
+      .select('*')
+      .eq('mercadopago_payment_id', paymentData.transaction_id)
+      .single();
+    
+    if (searchError && searchError.code !== 'PGRST116') {
+      console.error('❌ Erro ao buscar pagamento existente:', searchError);
+    }
+    
     const currentDate = new Date();
     const referenceMonth = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-01`;
     
-    const insertData = {
+    const paymentDataToSave = {
       customer_name: 'Usuário Admin',
       customer_email: paymentData.user_email,
       amount: paymentData.amount,
@@ -422,24 +432,62 @@ export async function saveApprovedMercadoPagoPayment(paymentData: {
       reference_month: referenceMonth,
       metadata: {
         processed_at: new Date().toISOString(),
-        source: 'mercadopago_return'
+        source: 'mercadopago_return',
+        updated_from_pending: !!existingPayment
       }
     };
     
-    console.log('📝 Dados para inserção:', insertData);
+    console.log('📝 Dados para salvamento:', paymentDataToSave);
     
-    const { data: paymentRecord, error: paymentError } = await supabase
-      .from('monthly_fee_payments')
-      .insert(insertData)
-      .select()
-      .single();
+    let paymentRecord;
+    
+    if (existingPayment) {
+      // Atualizar pagamento existente de pending para approved
+      console.log('🔄 Atualizando pagamento existente de pending para approved:', existingPayment.id);
+      
+      const { data: updatedPayment, error: updateError } = await supabase
+        .from('monthly_fee_payments')
+        .update({
+          status: 'approved',
+          payment_date: paymentData.payment_date,
+          due_date: paymentData.expires_at.split('T')[0],
+          metadata: {
+            ...existingPayment.metadata,
+            processed_at: new Date().toISOString(),
+            source: 'mercadopago_return',
+            updated_from_pending: true,
+            original_status: existingPayment.status
+          }
+        })
+        .eq('id', existingPayment.id)
+        .select()
+        .single();
+      
+      if (updateError) {
+        console.error('❌ Erro ao atualizar pagamento existente:', updateError);
+        return { success: false, error: updateError.message };
+      }
+      
+      paymentRecord = updatedPayment;
+      console.log('✅ Pagamento existente atualizado para approved:', paymentRecord);
+    } else {
+      // Criar novo pagamento
+      console.log('➕ Criando novo pagamento aprovado');
+      
+      const { data: newPayment, error: insertError } = await supabase
+        .from('monthly_fee_payments')
+        .insert(paymentDataToSave)
+        .select()
+        .single();
 
-    if (paymentError) {
-      console.error('❌ Erro ao salvar pagamento no Supabase:', paymentError);
-      return { success: false, error: paymentError.message };
+      if (insertError) {
+        console.error('❌ Erro ao criar novo pagamento:', insertError);
+        return { success: false, error: insertError.message };
+      }
+      
+      paymentRecord = newPayment;
+      console.log('✅ Novo pagamento criado:', paymentRecord);
     }
-
-    console.log('✅ Pagamento salvo no Supabase:', paymentRecord);
 
     // Adicionar ao histórico
     try {

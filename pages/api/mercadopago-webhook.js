@@ -3,13 +3,20 @@
 
 import { createClient } from '@supabase/supabase-js';
 
-// Configuração do Supabase
-const supabaseUrl = process.env.VITE_SUPABASE_URL || 'https://hfrlcolvnqhombilvulh.supabase.co';
-const supabaseKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhmcmxjb2x2bnFob21iaWx2dWxoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTU3OTI0MjcsImV4cCI6MjA3MTM2ODQyN30.R-n2HRUMh51_AxAtFPKGQ9DiIjpEcIp8wLQw-1wmW8g';
+// Configuração do Supabase - usar variáveis de ambiente do servidor
+const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://hfrlcolvnqhombilvulh.supabase.co';
+const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhmcmxjb2x2bnFob21iaWx2dWxoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTU3OTI0MjcsImV4cCI6MjA3MTM2ODQyN30.R-n2HRUMh51_AxAtFPKGQ9DiIjpEcIp8wLQw-1wmW8g';
 const supabase = createClient(supabaseUrl, supabaseKey);
 
-// Token do Mercado Pago
-const MERCADOPAGO_ACCESS_TOKEN = process.env.VITE_MERCADOPAGO_ACCESS_TOKEN || process.env.REACT_APP_MERCADOPAGO_ACCESS_TOKEN;
+// Token do Mercado Pago - usar variáveis de ambiente do servidor
+const MERCADOPAGO_ACCESS_TOKEN = process.env.MERCADOPAGO_ACCESS_TOKEN || process.env.VITE_MERCADOPAGO_ACCESS_TOKEN || process.env.REACT_APP_MERCADOPAGO_ACCESS_TOKEN;
+
+// Log para debug em produção
+console.log('🔧 Webhook Mercado Pago iniciado:', {
+  supabaseUrl: supabaseUrl ? 'Configurado' : 'Não configurado',
+  mercadoPagoToken: MERCADOPAGO_ACCESS_TOKEN ? 'Configurado' : 'Não configurado',
+  environment: process.env.NODE_ENV || 'development'
+});
 
 // Função para verificar status do pagamento no Mercado Pago
 async function checkMercadoPagoPaymentStatus(paymentId) {
@@ -121,7 +128,13 @@ export default async function handler(req, res) {
   }
   
   try {
-    console.log('Webhook do Mercado Pago recebido:', req.body);
+    console.log('🔔 Webhook do Mercado Pago recebido:', {
+      method: req.method,
+      headers: req.headers,
+      body: req.body,
+      timestamp: new Date().toISOString(),
+      userAgent: req.headers['user-agent']
+    });
     
     const { type, data } = req.body;
     
