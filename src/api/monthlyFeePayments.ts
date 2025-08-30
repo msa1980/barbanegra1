@@ -193,7 +193,7 @@ export async function checkUserMonthlyFeeStatus(userEmail: string): Promise<{
     });
 
     console.log('📅 [checkUserMonthlyFeeStatus] Datas:', {
-      paymentDate: paymentDate.toISOString(),
+      paymentDate: new Date(latestPayment.payment_date).toISOString(),
       expiresAt: expiresAt.toISOString(),
       now: now.toISOString()
     });
@@ -451,67 +451,6 @@ export async function markMonthlyFeePaymentAsCompleted(
     return { success: true };
   } catch (error: any) {
     console.error('Erro ao marcar pagamento como concluído:', error);
-    return { success: false };
-  }
-}
-
-// Carregar configuração de mensalidade
-export async function getMonthlyFeeConfig(): Promise<MonthlyFeeConfig | null> {
-  try {
-    const { data, error } = await supabase
-      .from('monthly_fee_config')
-      .select('*')
-      .limit(1)
-      .single();
-
-    if (error) {
-      console.error('Erro ao carregar configuração de mensalidade:', error);
-      return null;
-    }
-
-    return data;
-  } catch (error: any) {
-    console.error('Erro ao carregar configuração de mensalidade:', error);
-    return null;
-  }
-}
-
-// Salvar configuração de mensalidade
-export async function saveMonthlyFeeConfig(config: Partial<MonthlyFeeConfig>): Promise<{ success: boolean; data?: MonthlyFeeConfig }> {
-  try {
-    // Primeiro, tentar atualizar a configuração existente
-    const { data: existingConfig } = await supabase
-      .from('monthly_fee_config')
-      .select('id')
-      .limit(1)
-      .single();
-
-    let result;
-    if (existingConfig) {
-      // Atualizar configuração existente
-      result = await supabase
-        .from('monthly_fee_config')
-        .update(config)
-        .eq('id', existingConfig.id)
-        .select()
-        .single();
-    } else {
-      // Criar nova configuração
-      result = await supabase
-        .from('monthly_fee_config')
-        .insert(config)
-        .select()
-        .single();
-    }
-
-    if (result.error) {
-      console.error('Erro ao salvar configuração de mensalidade:', result.error);
-      return { success: false };
-    }
-
-    return { success: true, data: result.data };
-  } catch (error: any) {
-    console.error('Erro ao salvar configuração de mensalidade:', error);
     return { success: false };
   }
 }
