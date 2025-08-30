@@ -10,6 +10,7 @@ interface AuthContextType {
   loading: boolean;
   userType: 'superadmin' | 'admin' | 'customer' | null;
   paymentStatus: 'valid' | 'expired' | 'none' | 'loading';
+  daysRemaining: number;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   signUp: (email: string, password: string, fullName?: string, phone?: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
@@ -33,6 +34,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState(true);
   const [userType, setUserType] = useState<'superadmin' | 'admin' | 'customer' | null>(null);
   const [paymentStatus, setPaymentStatus] = useState<'valid' | 'expired' | 'none' | 'loading'>('loading');
+  const [daysRemaining, setDaysRemaining] = useState<number>(0);
 
   useEffect(() => {
     // Inicializar estado com persistência no localStorage
@@ -56,7 +58,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             
             // Verificar status do pagamento para admins
             if (userType === 'admin' || userType === 'superadmin') {
-              checkPaymentStatusInternal(user.id);
+              checkPaymentStatusInternal(user.email || '');
             } else {
               setPaymentStatus('none'); // Clientes não precisam de pagamento
             }
@@ -87,32 +89,51 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     initializeAuth();
   }, []);
 
-  const checkPaymentStatusInternal = async (userId: string) => {
+  const checkPaymentStatusInternal = async (userEmail: string) => {
     try {
       setPaymentStatus('loading');
       
-      // Primeiro tentar verificar na nova tabela de mensalidades
-      if (user?.email) {
-        const monthlyFeeResult = await checkUserMonthlyFeeStatus(user.email);
+      // Verificar na nova tabela de mensalidades
+      if (userEmail) {
+        console.log('🔍 Verificando pagamento para email:', userEmail);
+        const monthlyFeeResult = await checkUserMonthlyFeeStatus(userEmail);
+        console.log('📊 Resultado da verificação:', monthlyFeeResult);
+        
         if (monthlyFeeResult.hasValidPayment) {
+          console.log('✅ Pagamento válido encontrado!');
+          // Calcular dias restantes até o vencimento
+          if (monthlyFeeResult.expiresAt) {
+            const expiresAt = new Date(monthlyFeeResult.expiresAt);
+            const now = new Date();
+            const timeDiff = expiresAt.getTime() - now.getTime();
+            const daysDiff = Math.ceil(timeDiff / (1000 * 3600 * 24));
+            setDaysRemaining(Math.max(0, daysDiff));
+            console.log('📅 Dias restantes:', daysDiff);
+          }
           setPaymentStatus('valid');
+          return;
+        } else {
+          console.log('❌ Nenhum pagamento válido encontrado');
+          setPaymentStatus('expired');
+          setDaysRemaining(0);
           return;
         }
       }
       
-      // Fallback para o sistema antigo
-      const result = await checkPaymentStatusAPI(userId);
-      const isValid = result.hasValidPayment;
-      setPaymentStatus(isValid ? 'valid' : 'expired');
+      // Se não há email do usuário, considerar como expirado
+      console.log('⚠️ Email do usuário não encontrado');
+      setPaymentStatus('expired');
+      setDaysRemaining(0);
     } catch (error) {
       console.error('Erro ao verificar status do pagamento:', error);
       setPaymentStatus('expired');
+      setDaysRemaining(0);
     }
   };
 
   const checkPaymentStatus = async () => {
     if (user && (userType === 'admin' || userType === 'superadmin')) {
-      await checkPaymentStatusInternal(user.id);
+      await checkPaymentStatusInternal(user.email || '');
     }
   };
 
@@ -121,7 +142,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (user && (userType === 'admin' || userType === 'superadmin')) {
       // Verificar pagamento a cada 5 minutos
       const interval = setInterval(() => {
-        checkPaymentStatusInternal(user.id);
+        checkPaymentStatusInternal(user.email || '');
       }, 5 * 60 * 1000);
 
       return () => clearInterval(interval);
@@ -173,7 +194,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         // Verificar status do pagamento para admins
         if (userTypeToSet === 'admin' || userTypeToSet === 'superadmin') {
-          checkPaymentStatusInternal(employee.id);
+          checkPaymentStatusInternal(employee.email);
         } else {
           setPaymentStatus('none');
         }
@@ -380,6 +401,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     loading,
     userType,
     paymentStatus,
+    daysRemaining,
     signIn,
     signUp,
     signOut,

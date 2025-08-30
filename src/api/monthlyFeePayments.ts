@@ -3,6 +3,21 @@
 import { supabase } from '@/integrations/supabase/client';
 import { checkMercadoPagoPaymentStatus, MercadoPagoPaymentResponse } from './mercadopago';
 
+// Interface para configurações de mensalidade
+export interface MonthlyFeeConfig {
+  id?: string;
+  enabled: boolean;
+  amount: number;
+  description: string;
+  due_day: number;
+  grace_period: number;
+  auto_renewal: boolean;
+  mercadopago_token?: string;
+  mercadopago_test_mode: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface MonthlyFeePayment {
   id?: string;
   customer_name: string;
@@ -141,6 +156,7 @@ export async function checkUserMonthlyFeeStatus(userEmail: string): Promise<{
   expiresAt?: string;
 }> {
   try {
+    console.log('🔍 Buscando pagamentos para:', userEmail);
     const { data: payments, error } = await supabase
       .from('monthly_fee_payments')
       .select('*')
@@ -150,22 +166,36 @@ export async function checkUserMonthlyFeeStatus(userEmail: string): Promise<{
       .limit(1);
 
     if (error) {
-      console.error('Erro ao verificar pagamentos:', error);
+      console.error('❌ Erro ao verificar pagamentos:', error);
       return { hasValidPayment: false };
     }
 
     if (!payments || payments.length === 0) {
+      console.log('❌ Nenhum pagamento aprovado encontrado');
       return { hasValidPayment: false };
     }
 
     const latestPayment = payments[0];
+    console.log('📄 Pagamento encontrado:', {
+      due_date: latestPayment.due_date,
+      payment_date: latestPayment.payment_date,
+      status: latestPayment.status
+    });
     
-    // Calcular data de expiração (30 dias após o pagamento)
-    const paymentDate = new Date(latestPayment.payment_date!);
-    const expiresAt = new Date(paymentDate.getTime() + 30 * 24 * 60 * 60 * 1000);
+    // Usar due_date como data de expiração
+    const expiresAt = new Date(latestPayment.due_date);
     const now = new Date();
+    
+    console.log('📅 Comparação de datas:', {
+      expiresAt: expiresAt.toISOString(),
+      now: now.toISOString(),
+      expiresAtTime: expiresAt.getTime(),
+      nowTime: now.getTime(),
+      difference: expiresAt.getTime() - now.getTime()
+    });
 
     const isValid = expiresAt > now;
+    console.log('✅ Resultado da validação:', isValid);
 
     return {
       hasValidPayment: isValid,
@@ -173,7 +203,7 @@ export async function checkUserMonthlyFeeStatus(userEmail: string): Promise<{
       expiresAt: expiresAt.toISOString()
     };
   } catch (error: any) {
-    console.error('Erro ao verificar status de mensalidade:', error);
+    console.error('❌ Erro ao verificar status de mensalidade:', error);
     return { hasValidPayment: false };
   }
 }
@@ -206,6 +236,115 @@ export async function addMonthlyFeeHistory(historyData: {
     }
   } catch (error: any) {
     console.error('Erro ao adicionar histórico:', error);
+  }
+}
+
+// Carregar configurações de mensalidade
+export async function getMonthlyFeeConfig(): Promise<MonthlyFeeConfig | null> {
+  try {
+    const { data, error } = await supabase
+      .from('monthly_fee_config')
+      .select('*')
+      .limit(1)
+      .single();
+
+    if (error) {
+      if (error.code === 'PGRST116') {
+        // Nenhuma configuração encontrada, retornar configuração padrão
+        return null;
+      }
+      throw error;
+    }
+
+    return {
+      id: data.id,
+      enabled: data.enabled,
+      amount: parseFloat(data.amount),
+      description: data.description,
+      due_day: data.due_day,
+      grace_period: data.grace_period,
+      auto_renewal: data.auto_renewal,
+      mercadopago_token: data.mercadopago_token,
+      mercadopago_test_mode: data.mercadopago_test_mode,
+      created_at: data.created_at,
+      updated_at: data.updated_at
+    };
+  } catch (error: any) {
+    console.error('Erro ao carregar configurações de mensalidade:', error);
+    return null;
+  }
+}
+
+// Salvar ou atualizar configurações de mensalidade
+export async function saveMonthlyFeeConfig(config: Omit<MonthlyFeeConfig, 'id' | 'created_at' | 'updated_at'>): Promise<MonthlyFeeConfig> {
+  try {
+    // Verificar se já existe uma configuração
+    const existingConfig = await getMonthlyFeeConfig();
+    
+    const configData = {
+      enabled: config.enabled,
+      amount: config.amount,
+      description: config.description,
+      due_day: config.due_day,
+      grace_period: config.grace_period,
+      auto_renewal: config.auto_renewal,
+      mercadopago_token: config.mercadopago_token,
+      mercadopago_test_mode: config.mercadopago_test_mode
+    };
+
+    let result;
+    
+    if (existingConfig?.id) {
+      // Atualizar configuração existente
+      const { data, error } = await supabase
+        .from('monthly_fee_config')
+        .update(configData)
+        .eq('id', existingConfig.id)
+        .select()
+        .single();
+        
+      if (error) {
+        throw error;
+      }
+      result = data;
+    } else {
+      // Criar nova configuração
+      const { data, error } = await supabase
+        .from('monthly_fee_config')
+        .insert(configData)
+        .select()
+        .single();
+        
+      if (error) {
+        throw error;
+      }
+      result = data;
+    }
+
+    // Registrar no histórico
+    await addMonthlyFeeHistory({
+      customerEmail: 'admin@system',
+      action: 'config_updated',
+      description: `Configurações de mensalidade ${existingConfig?.id ? 'atualizadas' : 'criadas'}`,
+      amount: config.amount
+    });
+
+    return {
+      id: result.id,
+      enabled: result.enabled,
+      amount: parseFloat(result.amount),
+      description: result.description,
+      due_day: result.due_day,
+      grace_period: result.grace_period,
+      auto_renewal: result.auto_renewal,
+      mercadopago_token: result.mercadopago_token,
+      mercadopago_test_mode: result.mercadopago_test_mode,
+      created_at: result.created_at,
+      updated_at: result.updated_at
+    };
+  } catch (error: any) {
+    console.error('Erro ao salvar configurações de mensalidade:', error);
+    throw new Error(`Erro ao salvar configurações: ${error.message}`);
   }
 }
 

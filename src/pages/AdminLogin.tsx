@@ -14,7 +14,7 @@ export default function AdminLogin() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const { user, userType, paymentStatus, signIn } = useAuth();
+  const { user, userType, paymentStatus, daysRemaining, signIn } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -224,6 +224,36 @@ export default function AdminLogin() {
                   window.location.reload();
                 }}
               />
+            )}
+            
+            {/* Payment Status and Days Remaining */}
+            {paymentStatus === 'valid' && daysRemaining > 0 && (
+              <div className="mt-6 pt-4 border-t border-gray-200">
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-center">
+                  <div className="flex items-center justify-center gap-2 mb-2">
+                    <Shield className="h-4 w-4 text-blue-600" />
+                    <span className="font-semibold text-blue-800">Status do Pagamento</span>
+                  </div>
+                  <div className="text-2xl font-bold text-blue-900 mb-1">
+                    {daysRemaining} dias
+                  </div>
+                  <p className="text-sm text-blue-700">
+                    restantes até o vencimento
+                  </p>
+                  {daysRemaining <= 7 && (
+                    <div className="mt-3">
+                      <Button 
+                        size="sm" 
+                        className="bg-yellow-500 hover:bg-yellow-600 text-white"
+                        onClick={() => navigate('/payment-checkout')}
+                      >
+                        <CreditCard className="h-3 w-3 mr-1" />
+                        Renovar Agora
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </div>
             )}
             
             {/* Features preview */}

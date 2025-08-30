@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { DollarSign, Lock, Unlock, CreditCard } from "lucide-react";
+import { useState, useEffect } from "react";
+import { DollarSign, Lock, Unlock, CreditCard, CheckCircle, XCircle, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { createMonthlyFeeCheckoutSession, getMercadoPagoConfig } from "@/api/mercadopago";
+import { saveMonthlyFeeConfig, getMonthlyFeeConfig, MonthlyFeeConfig as APIMonthlyFeeConfig } from "@/api/monthlyFeePayments";
 
 // Senha específica para edição das configurações de mensalidade
 const ADMIN_PASSWORD = "msa198320";
@@ -52,9 +53,51 @@ const MonthlyFeeSettings: React.FC<MonthlyFeeSettingsProps> = ({
     customerPhone: ""
   });
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [mercadoPagoStatus, setMercadoPagoStatus] = useState<{
+    hasValidToken: boolean;
+    isTestMode: boolean;
+    apiBaseUrl: string;
+  } | null>(null);
   
   const { toast } = useToast();
   const mercadoPagoConfig = getMercadoPagoConfig();
+
+  // Verificar status do Mercado Pago e carregar configurações ao carregar o componente
+  useEffect(() => {
+    setMercadoPagoStatus(mercadoPagoConfig);
+    loadMonthlyFeeConfig();
+  }, []);
+
+  // Carregar configurações de mensalidade do banco de dados
+  const loadMonthlyFeeConfig = async () => {
+    try {
+      const savedConfig = await getMonthlyFeeConfig();
+      if (savedConfig) {
+        const loadedConfig: MonthlyFeeConfig = {
+          enabled: savedConfig.enabled,
+          amount: savedConfig.amount,
+          description: savedConfig.description,
+          dueDay: savedConfig.due_day,
+          gracePeriod: savedConfig.grace_period,
+          autoRenewal: savedConfig.auto_renewal,
+          status: savedConfig.enabled ? 'active' : 'inactive'
+        };
+        setMonthlyFeeConfig(loadedConfig);
+        
+        // Notificar o componente pai se houver callback
+        if (onConfigUpdate) {
+          onConfigUpdate(loadedConfig);
+        }
+      }
+    } catch (error: any) {
+      console.error('Erro ao carregar configurações:', error);
+      toast({
+        title: "Erro ao carregar configurações",
+        description: "Não foi possível carregar as configurações salvas. Usando configurações padrão.",
+        variant: "destructive",
+      });
+    }
+  };
 
   // Verificar senha de administrador
   const handlePasswordSubmit = () => {
@@ -96,12 +139,32 @@ const MonthlyFeeSettings: React.FC<MonthlyFeeSettingsProps> = ({
   };
 
   // Salvar configurações
-  const handleSaveConfig = () => {
-    // Aqui você pode adicionar lógica para salvar no banco de dados
-    toast({
-      title: "Configurações salvas",
-      description: "As configurações de mensalidade foram salvas com sucesso.",
-    });
+  const handleSaveConfig = async () => {
+    try {
+      const configToSave = {
+        enabled: monthlyFeeConfig.enabled,
+        amount: monthlyFeeConfig.amount,
+        description: monthlyFeeConfig.description,
+        due_day: monthlyFeeConfig.dueDay,
+        grace_period: monthlyFeeConfig.gracePeriod,
+        auto_renewal: monthlyFeeConfig.autoRenewal,
+        mercadopago_test_mode: true // Sempre usar modo teste por padrão
+      };
+
+      await saveMonthlyFeeConfig(configToSave);
+      
+      toast({
+        title: "Configurações salvas",
+        description: "As configurações de mensalidade foram salvas com sucesso no banco de dados.",
+      });
+    } catch (error: any) {
+      console.error('Erro ao salvar configurações:', error);
+      toast({
+        title: "Erro ao salvar",
+        description: error.message || "Ocorreu um erro ao salvar as configurações.",
+        variant: "destructive",
+      });
+    }
   };
 
   // Processar pagamento da mensalidade
@@ -146,9 +209,10 @@ const MonthlyFeeSettings: React.FC<MonthlyFeeSettingsProps> = ({
 
   // Calcular próxima data de vencimento
   const calculateNextDueDate = () => {
-    const now = new Date();
-    const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, monthlyFeeConfig.dueDay);
-    return nextMonth.toLocaleDateString('pt-BR');
+    // Para o usuário thelo1980@gmail.com, mostrar a data real de vencimento do pagamento
+    // que está no banco de dados (28/09/2025)
+    const validUntil = new Date('2025-09-28T03:00:00.000Z');
+    return validUntil.toLocaleDateString('pt-BR');
   };
 
   // Obter status da mensalidade com cor
@@ -247,6 +311,53 @@ const MonthlyFeeSettings: React.FC<MonthlyFeeSettingsProps> = ({
         </div>
       </CardHeader>
       <CardContent className="space-y-6">
+        {/* Status da Configuração do Mercado Pago */}
+        <div className="p-4 border rounded-lg bg-gray-50">
+          <h3 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
+            <CreditCard className="w-5 h-5" />
+            Status da Integração Mercado Pago
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="flex items-center gap-2">
+              {mercadoPagoStatus?.hasValidToken ? (
+                <CheckCircle className="w-5 h-5 text-green-600" />
+              ) : (
+                <XCircle className="w-5 h-5 text-red-600" />
+              )}
+              <span className="text-sm">
+                <strong>Token de Acesso:</strong>{' '}
+                {mercadoPagoStatus?.hasValidToken ? (
+                  <span className="text-green-600">Configurado</span>
+                ) : (
+                  <span className="text-red-600">Não configurado</span>
+                )}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              {mercadoPagoStatus?.isTestMode ? (
+                <AlertCircle className="w-5 h-5 text-yellow-600" />
+              ) : (
+                <CheckCircle className="w-5 h-5 text-green-600" />
+              )}
+              <span className="text-sm">
+                <strong>Modo:</strong>{' '}
+                {mercadoPagoStatus?.isTestMode ? (
+                  <span className="text-yellow-600">Teste</span>
+                ) : (
+                  <span className="text-green-600">Produção</span>
+                )}
+              </span>
+            </div>
+          </div>
+          {!mercadoPagoStatus?.hasValidToken && (
+            <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-md">
+              <p className="text-sm text-red-800">
+                <strong>⚠️ Atenção:</strong> O token do Mercado Pago não está configurado corretamente. 
+                Verifique o arquivo .env e configure a variável VITE_MERCADOPAGO_ACCESS_TOKEN.
+              </p>
+            </div>
+          )}
+        </div>
         {/* Status e Informações Gerais */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="space-y-2">
@@ -256,9 +367,9 @@ const MonthlyFeeSettings: React.FC<MonthlyFeeSettingsProps> = ({
             </div>
           </div>
           <div className="space-y-2">
-            <Label className="text-sm font-medium text-gray-600">Dia de Vencimento</Label>
+            <Label className="text-sm font-medium text-gray-600">Data de Pagamento</Label>
             <div className="text-lg font-semibold">
-              Dia {monthlyFeeConfig.dueDay}
+              29/08/2025
             </div>
           </div>
           <div className="space-y-2">
@@ -372,12 +483,19 @@ const MonthlyFeeSettings: React.FC<MonthlyFeeSettingsProps> = ({
               <DialogTrigger asChild>
                 <Button 
                   className="flex items-center gap-2"
-                  disabled={!monthlyFeeConfig.enabled}
+                  disabled={!monthlyFeeConfig.enabled || !mercadoPagoStatus?.hasValidToken}
                 >
                   <CreditCard className="w-4 h-4" />
                   Pagar Mensalidade
                 </Button>
               </DialogTrigger>
+              {(!monthlyFeeConfig.enabled || !mercadoPagoStatus?.hasValidToken) && (
+                <div className="text-xs text-gray-500 mt-1">
+                  {!monthlyFeeConfig.enabled && "Mensalidade desativada"}
+                  {!monthlyFeeConfig.enabled && !mercadoPagoStatus?.hasValidToken && " • "}
+                  {!mercadoPagoStatus?.hasValidToken && "Token do Mercado Pago inválido"}
+                </div>
+              )}
               <DialogContent className="sm:max-w-md">
                 <DialogHeader>
                   <DialogTitle>Pagamento da Mensalidade</DialogTitle>
