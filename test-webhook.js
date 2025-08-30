@@ -1,73 +1,83 @@
-// Script para testar o webhook do Mercado Pago
-// Este script simula uma notificação do Mercado Pago para testar se o webhook está funcionando
+// Teste do webhook do Mercado Pago - Versão atualizada
+// Testando diretamente a rota da API sem rewrite
 
-// URL do webhook em produção
-const WEBHOOK_URL = 'https://elegance.saloes.online/api/mercadopago-webhook';
+console.log('🔧 Iniciando teste do webhook do Mercado Pago...');
 
-// Simular uma notificação do Mercado Pago
-const testNotification = {
-  type: 'payment',
-  data: {
-    id: '1234567890' // ID de pagamento de teste
-  }
-};
-
-async function testWebhook() {
-  try {
-    console.log('🧪 Testando webhook do Mercado Pago...');
-    console.log('URL:', WEBHOOK_URL);
-    console.log('Payload:', JSON.stringify(testNotification, null, 2));
-    
-    // Primeiro, testar se o endpoint está acessível com GET
-    console.log('\n1. Testando acesso GET ao webhook...');
-    const getResponse = await fetch(WEBHOOK_URL, {
-      method: 'GET',
-      headers: {
-        'User-Agent': 'MercadoPago-Test/1.0'
-      }
-    });
-    
-    console.log('Status GET:', getResponse.status);
-    const getResult = await getResponse.text();
-    console.log('Resposta GET:', getResult);
-    
-    // Agora testar com POST (simulando notificação)
-    console.log('\n2. Testando notificação POST...');
-    const postResponse = await fetch(WEBHOOK_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'User-Agent': 'MercadoPago/1.0'
-      },
-      body: JSON.stringify(testNotification)
-    });
-    
-    console.log('Status POST:', postResponse.status);
-    const postResult = await postResponse.text();
-    console.log('Resposta POST:', postResult);
-    
-    if (postResponse.status === 200) {
-      console.log('\n✅ Webhook está funcionando corretamente!');
-    } else {
-      console.log('\n❌ Webhook retornou erro:', postResponse.status);
+// Testar GET request
+console.log('\n1. Testando GET request...');
+try {
+  const getResponse = await fetch('https://elegance.saloes.online/pages/api/mercadopago-webhook-v3.js', {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json'
     }
-    
-  } catch (error) {
-    console.error('\n❌ Erro ao testar webhook:', error.message);
-    
-    if (error.code === 'ENOTFOUND') {
-      console.log('\n🔍 Possíveis causas:');
-      console.log('- Domínio não está acessível');
-      console.log('- DNS não está configurado corretamente');
-      console.log('- Servidor está offline');
-    } else if (error.code === 'ECONNREFUSED') {
-      console.log('\n🔍 Possíveis causas:');
-      console.log('- Servidor não está rodando');
-      console.log('- Porta não está aberta');
-      console.log('- Firewall bloqueando conexão');
-    }
-  }
+  });
+  
+  console.log('Status GET:', getResponse.status);
+  const getText = await getResponse.text();
+  console.log('Resposta GET:', getText.substring(0, 200) + '...');
+} catch (error) {
+  console.error('Erro no GET:', error.message);
 }
 
-// Executar teste
-testWebhook();
+// Testar POST request
+console.log('\n2. Testando POST request...');
+try {
+  const postResponse = await fetch('https://elegance.saloes.online/pages/api/mercadopago-webhook-v3.js', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      id: 'test_payment_123',
+      type: 'payment',
+      data: {
+        id: 'test_payment_123'
+      }
+    })
+  });
+  
+  console.log('Status POST:', postResponse.status);
+  const postText = await postResponse.text();
+  console.log('Resposta POST:', postText);
+  
+  if (postResponse.status === 200) {
+    console.log('✅ Webhook funcionando corretamente!');
+  } else {
+    console.log('❌ Webhook retornou erro:', postResponse.status);
+  }
+} catch (error) {
+  console.error('Erro no POST:', error.message);
+}
+
+// Testar também a rota com rewrite
+console.log('\n3. Testando rota com rewrite...');
+try {
+  const rewriteResponse = await fetch('https://elegance.saloes.online/api/mercadopago-webhook', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      id: 'test_payment_456',
+      type: 'payment',
+      data: {
+        id: 'test_payment_456'
+      }
+    })
+  });
+  
+  console.log('Status Rewrite POST:', rewriteResponse.status);
+  const rewriteText = await rewriteResponse.text();
+  console.log('Resposta Rewrite POST:', rewriteText);
+  
+  if (rewriteResponse.status === 200) {
+    console.log('✅ Webhook com rewrite funcionando!');
+  } else {
+    console.log('❌ Webhook com rewrite retornou erro:', rewriteResponse.status);
+  }
+} catch (error) {
+  console.error('Erro no POST com rewrite:', error.message);
+}
+
+console.log('\n🏁 Teste concluído!');
