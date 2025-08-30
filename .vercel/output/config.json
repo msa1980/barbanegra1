@@ -22,11 +22,6 @@
       "src": "^/api/mercadopago-webhook$",
       "dest": "/api/mercadopago-webhook",
       "check": true
-    },
-    {
-      "src": "^/api/mercadopago-webhook$",
-      "dest": "/api/mercadopago-webhook",
-      "check": true
     }
   ],
   "overrides": {}
