@@ -53,10 +53,15 @@ export default function AdminLogin() {
       const paymentData = await checkMercadoPagoPaymentStatus(params.paymentId);
       
       if (paymentData.status === 'approved') {
+        // Verificar se o usuário está logado
+        if (!user?.email) {
+          throw new Error('Usuário não está logado ou email não disponível');
+        }
+
         // Salvar o pagamento no banco de dados
         const saveResult = await saveApprovedMercadoPagoPayment({
-          user_id: user?.id || 'temp_user',
-          user_email: user?.email || 'admin@temp.com',
+          user_id: user.id || `user_${user.email}`,
+          user_email: user.email,
           amount: paymentData.transaction_amount,
           payment_method: 'mercadopago',
           status: 'completed',

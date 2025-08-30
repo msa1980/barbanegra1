@@ -400,15 +400,15 @@ export async function createMonthlyFeeCheckoutSession(customerData: {
     // Criar preferência de pagamento
     const preference = await createMonthlyFeePreference(customerData, monthlyFeeAmount);
     
-    // Redirecionar para o checkout
+    // Redirecionar para o checkout em nova aba
     if (preference.init_point) {
-      window.location.href = preference.init_point;
+      window.open(preference.init_point, '_blank');
     } else if (preference.sandbox_init_point) {
-      window.location.href = preference.sandbox_init_point;
+      window.open(preference.sandbox_init_point, '_blank');
     } else {
       // Fallback para checkout local simulado
       console.log('🔄 Redirecionando para checkout local simulado...');
-      window.location.href = '/payment-checkout?type=monthly_fee&amount=' + monthlyFeeAmount;
+      window.open('/payment-checkout?type=monthly_fee&amount=' + monthlyFeeAmount, '_blank');
     }
   } catch (error: any) {
     console.error('❌ Erro ao criar sessão de checkout:', error);
