@@ -1,4 +1,4 @@
-const axios = require('axios');
+import axios from 'axios';
 
 const WEBHOOK_URL = 'https://elegance.saloes.online/api/mercadopago-webhook';
 
