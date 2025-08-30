@@ -98,9 +98,26 @@ async function saveApprovedPayment(paymentData) {
 
 // Handler principal do webhook
 export default async function handler(req, res) {
-  // Permitir apenas POST
+  // Configurar headers CORS
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  
+  // Log do método recebido para debug
+  console.log('Webhook recebido - Método:', req.method, 'URL:', req.url);
+  
+  // Responder a requisições OPTIONS (preflight)
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
+  
+  // Permitir GET para testes do Mercado Pago
+  if (req.method === 'GET') {
+    return res.status(200).json({ message: 'Webhook endpoint ativo', timestamp: new Date().toISOString() });
+  }
+  
   if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Método não permitido' });
+    return res.status(405).json({ error: 'Método não permitido. Use POST para notificações.' });
   }
   
   try {
