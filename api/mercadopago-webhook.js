@@ -1,18 +1,13 @@
-import { createClient } from '@supabase/supabase-js';
+// Webhook V6 - Estrutura padrão do Vercel (CommonJS)
+const { createClient } = require('@supabase/supabase-js');
 
-const supabaseUrl = process.env.VITE_SUPABASE_URL;
-const supabaseKey = process.env.VITE_SUPABASE_ANON_KEY;
-const mercadoPagoAccessToken = process.env.VITE_MERCADO_PAGO_ACCESS_TOKEN;
-
-if (!supabaseUrl || !supabaseKey) {
-  console.error('[WEBHOOK] Variáveis do Supabase não configuradas');
-}
-
-if (!mercadoPagoAccessToken) {
-  console.error('[WEBHOOK] Token do Mercado Pago não configurado');
-}
-
+// Configuração do Supabase
+const supabaseUrl = process.env.VITE_SUPABASE_URL || 'https://hfrlcolvnqhombilvulh.supabase.co';
+const supabaseKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhmcmxjb2x2bnFob21iaWx2dWxoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTU3OTI0MjcsImV4cCI6MjA3MTM2ODQyN30.R-n2HRUMh51_AxAtFPKGQ9DiIjpEcIp8wLQw-1wmW8g';
 const supabase = createClient(supabaseUrl, supabaseKey);
+
+// Token do Mercado Pago
+const MERCADOPAGO_ACCESS_TOKEN = process.env.VITE_MERCADOPAGO_ACCESS_TOKEN || process.env.REACT_APP_MERCADOPAGO_ACCESS_TOKEN || 'APP_USR-1711998523725095-082916-c5bc7334e276a11fcda43a5d478ad2a4-89655358';
 
 // Função para verificar o status do pagamento no Mercado Pago
 async function checkPaymentStatus(paymentId) {
@@ -22,7 +17,7 @@ async function checkPaymentStatus(paymentId) {
     const response = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
       method: 'GET',
       headers: {
-        'Authorization': `Bearer ${mercadoPagoAccessToken}`,
+        'Authorization': `Bearer ${MERCADOPAGO_ACCESS_TOKEN}`,
         'Content-Type': 'application/json'
       }
     });
@@ -75,7 +70,7 @@ async function saveApprovedPayment(paymentData) {
   }
 }
 
-export default async function handler(req, res) {
+module.exports = async function handler(req, res) {
   // Configurar CORS
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
