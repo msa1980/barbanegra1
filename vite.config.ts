@@ -16,6 +16,11 @@ export default defineConfig(({ mode }) => ({
     mode === 'development' &&
     componentTagger(),
   ].filter(Boolean),
+  vercel: {
+    defaultMaxDuration: 30,
+    defaultSupportsResponseStreaming: true,
+    rewrites: [{ source: "/(.*)", destination: "/index.html" }]
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
