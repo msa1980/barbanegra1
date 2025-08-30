@@ -156,7 +156,7 @@ export async function checkUserMonthlyFeeStatus(userEmail: string): Promise<{
   expiresAt?: string;
 }> {
   try {
-    console.log('🔍 Buscando pagamentos para:', userEmail);
+    console.log('🔍 [checkUserMonthlyFeeStatus] Verificando pagamentos para email:', userEmail);
     const { data: payments, error } = await supabase
       .from('monthly_fee_payments')
       .select('*')
@@ -165,22 +165,20 @@ export async function checkUserMonthlyFeeStatus(userEmail: string): Promise<{
       .order('payment_date', { ascending: false })
       .limit(1);
 
+    console.log('📊 [checkUserMonthlyFeeStatus] Resultado da consulta:', { payments, error });
+
     if (error) {
-      console.error('❌ Erro ao verificar pagamentos:', error);
+      console.error('❌ [checkUserMonthlyFeeStatus] Erro ao verificar pagamentos:', error);
       return { hasValidPayment: false };
     }
 
     if (!payments || payments.length === 0) {
-      console.log('❌ Nenhum pagamento aprovado encontrado');
+      console.log('❌ [checkUserMonthlyFeeStatus] Nenhum pagamento aprovado encontrado');
       return { hasValidPayment: false };
     }
 
     const latestPayment = payments[0];
-    console.log('📄 Pagamento encontrado:', {
-      due_date: latestPayment.due_date,
-      payment_date: latestPayment.payment_date,
-      status: latestPayment.status
-    });
+    console.log('💰 [checkUserMonthlyFeeStatus] Último pagamento encontrado:', latestPayment);
     
     // Usar due_date como data de expiração
     const expiresAt = new Date(latestPayment.due_date);
@@ -194,8 +192,14 @@ export async function checkUserMonthlyFeeStatus(userEmail: string): Promise<{
       difference: expiresAt.getTime() - now.getTime()
     });
 
+    console.log('📅 [checkUserMonthlyFeeStatus] Datas:', {
+      paymentDate: paymentDate.toISOString(),
+      expiresAt: expiresAt.toISOString(),
+      now: now.toISOString()
+    });
+
     const isValid = expiresAt > now;
-    console.log('✅ Resultado da validação:', isValid);
+    console.log('✅ [checkUserMonthlyFeeStatus] Pagamento válido?', isValid);
 
     return {
       hasValidPayment: isValid,
@@ -203,7 +207,7 @@ export async function checkUserMonthlyFeeStatus(userEmail: string): Promise<{
       expiresAt: expiresAt.toISOString()
     };
   } catch (error: any) {
-    console.error('❌ Erro ao verificar status de mensalidade:', error);
+    console.error('❌ [checkUserMonthlyFeeStatus] Erro ao verificar status de mensalidade:', error);
     return { hasValidPayment: false };
   }
 }
@@ -365,6 +369,65 @@ function mapMercadoPagoStatus(mpStatus: string): 'pending' | 'approved' | 'rejec
   }
 }
 
+// Salvar pagamento aprovado do Mercado Pago
+export async function saveApprovedMercadoPagoPayment(paymentData: {
+  user_id: string;
+  user_email: string;
+  amount: number;
+  payment_method: string;
+  status: string;
+  transaction_id: string;
+  payment_date: string;
+  expires_at: string;
+}): Promise<{ success: boolean }> {
+  try {
+    // Primeiro, inserir na tabela monthly_fee_payments
+    const currentDate = new Date();
+    const referenceMonth = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-01`;
+    
+    const { data: paymentRecord, error: paymentError } = await supabase
+      .from('monthly_fee_payments')
+      .insert({
+        customer_name: 'Usuário Admin',
+        customer_email: paymentData.user_email,
+        amount: paymentData.amount,
+        currency: 'BRL',
+        status: 'approved',
+        payment_method: paymentData.payment_method,
+        mercadopago_payment_id: paymentData.transaction_id,
+        payment_date: paymentData.payment_date,
+        due_date: paymentData.expires_at.split('T')[0],
+        reference_month: referenceMonth,
+        metadata: {
+          processed_at: new Date().toISOString(),
+          source: 'mercadopago_return'
+        }
+      })
+      .select()
+      .single();
+
+    if (paymentError) {
+      console.error('Erro ao salvar pagamento:', paymentError);
+      return { success: false };
+    }
+
+    // Adicionar ao histórico
+    await addMonthlyFeeHistory({
+      customerEmail: paymentData.user_email,
+      action: 'payment_approved',
+      description: `Pagamento aprovado via Mercado Pago - ID: ${paymentData.transaction_id}`,
+      amount: paymentData.amount,
+      referenceMonth: referenceMonth
+    });
+
+    console.log('Pagamento salvo com sucesso:', paymentRecord);
+    return { success: true };
+  } catch (error) {
+    console.error('Erro ao salvar pagamento aprovado:', error);
+    return { success: false };
+  }
+}
+
 // Marcar pagamento como concluído (para compatibilidade com sistema existente)
 export async function markMonthlyFeePaymentAsCompleted(
   mercadopagoPaymentId: string,
@@ -388,6 +451,67 @@ export async function markMonthlyFeePaymentAsCompleted(
     return { success: true };
   } catch (error: any) {
     console.error('Erro ao marcar pagamento como concluído:', error);
-    throw error;
+    return { success: false };
+  }
+}
+
+// Carregar configuração de mensalidade
+export async function getMonthlyFeeConfig(): Promise<MonthlyFeeConfig | null> {
+  try {
+    const { data, error } = await supabase
+      .from('monthly_fee_config')
+      .select('*')
+      .limit(1)
+      .single();
+
+    if (error) {
+      console.error('Erro ao carregar configuração de mensalidade:', error);
+      return null;
+    }
+
+    return data;
+  } catch (error: any) {
+    console.error('Erro ao carregar configuração de mensalidade:', error);
+    return null;
+  }
+}
+
+// Salvar configuração de mensalidade
+export async function saveMonthlyFeeConfig(config: Partial<MonthlyFeeConfig>): Promise<{ success: boolean; data?: MonthlyFeeConfig }> {
+  try {
+    // Primeiro, tentar atualizar a configuração existente
+    const { data: existingConfig } = await supabase
+      .from('monthly_fee_config')
+      .select('id')
+      .limit(1)
+      .single();
+
+    let result;
+    if (existingConfig) {
+      // Atualizar configuração existente
+      result = await supabase
+        .from('monthly_fee_config')
+        .update(config)
+        .eq('id', existingConfig.id)
+        .select()
+        .single();
+    } else {
+      // Criar nova configuração
+      result = await supabase
+        .from('monthly_fee_config')
+        .insert(config)
+        .select()
+        .single();
+    }
+
+    if (result.error) {
+      console.error('Erro ao salvar configuração de mensalidade:', result.error);
+      return { success: false };
+    }
+
+    return { success: true, data: result.data };
+  } catch (error: any) {
+    console.error('Erro ao salvar configuração de mensalidade:', error);
+    return { success: false };
   }
 }

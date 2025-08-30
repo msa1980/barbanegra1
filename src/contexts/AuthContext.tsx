@@ -50,19 +50,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const user = JSON.parse(savedUser);
           const userType = savedUserType as 'superadmin' | 'admin' | 'customer';
           
+          console.log('🔍 [AuthContext] Sessão encontrada no localStorage:', { session, user, userType });
+          
           // Verificar se a sessão não expirou
-          if (session.expires_at && session.expires_at > Date.now()) {
+          const now = Date.now();
+          const sessionValid = session.expires_at && session.expires_at > now;
+          console.log('⏰ [AuthContext] Verificação de expiração:', { expires_at: session.expires_at, now, sessionValid });
+          
+          if (sessionValid) {
+            console.log('✅ [AuthContext] Sessão válida, restaurando estado do usuário');
             setSession(session);
             setUser(user);
             setUserType(userType);
             
             // Verificar status do pagamento para admins
             if (userType === 'admin' || userType === 'superadmin') {
+              console.log('💰 [AuthContext] Verificando pagamento para admin/superadmin');
               checkPaymentStatusInternal(user.email || '');
             } else {
+              console.log('👤 [AuthContext] Cliente não precisa de verificação de pagamento');
               setPaymentStatus('none'); // Clientes não precisam de pagamento
             }
           } else {
+            console.log('❌ [AuthContext] Sessão expirada, limpando localStorage');
             // Sessão expirada, limpar localStorage
             localStorage.removeItem('auth_session');
             localStorage.removeItem('auth_user');
@@ -90,17 +100,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const checkPaymentStatusInternal = async (userEmail: string) => {
+    console.log('🔍 [checkPaymentStatusInternal] Verificando status de pagamento para email:', userEmail);
+    
+    // Definir status como loading no início
+    setPaymentStatus('loading');
+    
     try {
-      setPaymentStatus('loading');
-      
-      // Verificar na nova tabela de mensalidades
       if (userEmail) {
-        console.log('🔍 Verificando pagamento para email:', userEmail);
+        console.log('📧 [checkPaymentStatusInternal] Verificando com email:', userEmail);
+        
+        // Verificar na nova tabela de mensalidades
         const monthlyFeeResult = await checkUserMonthlyFeeStatus(userEmail);
-        console.log('📊 Resultado da verificação:', monthlyFeeResult);
+        console.log('💰 [checkPaymentStatusInternal] Resultado da verificação de mensalidade:', monthlyFeeResult);
         
         if (monthlyFeeResult.hasValidPayment) {
-          console.log('✅ Pagamento válido encontrado!');
+          console.log('✅ [checkPaymentStatusInternal] Pagamento válido encontrado! Definindo status como valid');
           // Calcular dias restantes até o vencimento
           if (monthlyFeeResult.expiresAt) {
             const expiresAt = new Date(monthlyFeeResult.expiresAt);
@@ -113,19 +127,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setPaymentStatus('valid');
           return;
         } else {
-          console.log('❌ Nenhum pagamento válido encontrado');
+          console.log('❌ [checkPaymentStatusInternal] Nenhum pagamento válido encontrado');
           setPaymentStatus('expired');
           setDaysRemaining(0);
           return;
         }
+      } else {
+        console.log('⚠️ [checkPaymentStatusInternal] Email do usuário não disponível');
+        // Se não há email do usuário, considerar como expirado
+        setPaymentStatus('expired');
+        setDaysRemaining(0);
       }
-      
-      // Se não há email do usuário, considerar como expirado
-      console.log('⚠️ Email do usuário não encontrado');
-      setPaymentStatus('expired');
-      setDaysRemaining(0);
     } catch (error) {
-      console.error('Erro ao verificar status do pagamento:', error);
+      console.error('❌ [checkPaymentStatusInternal] Erro ao verificar status de pagamento:', error);
+      console.log('🚨 [checkPaymentStatusInternal] Definindo status como expired devido ao erro');
       setPaymentStatus('expired');
       setDaysRemaining(0);
     }

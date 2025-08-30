@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug Pagamento</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        button { padding: 10px 20px; margin: 10px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        .result { margin-top: 20px; padding: 15px; background: #f8f9fa; border-radius: 5px; }
+        .logs { background: #000; color: #00ff00; padding: 15px; border-radius: 5px; font-family: monospace; white-space: pre-wrap; max-height: 400px; overflow-y: auto; }
+    </style>
+</head>
+<body>
+    <h1>Debug do Sistema de Pagamento</h1>
+    
+    <button onclick="testPaymentCheck()">Testar Verificação de Pagamento</button>
+    <button onclick="clearLogs()">Limpar Logs</button>
+    
+    <div class="result">
+        <h3>Resultado:</h3>
+        <div id="result">Clique no botão para testar</div>
+    </div>
+    
+    <div class="logs">
+        <h3>Logs do Console:</h3>
+        <div id="logs"></div>
+    </div>
+
+    <script type="module">
+        // Interceptar console.log para mostrar na página
+        const originalLog = console.log;
+        const originalError = console.error;
+        
+        function addLog(message, type = 'log') {
+            const logsDiv = document.getElementById('logs');
+            const timestamp = new Date().toLocaleTimeString();
+            const color = type === 'error' ? '#ff0000' : '#00ff00';
+            logsDiv.innerHTML += `<span style="color: ${color}">[${timestamp}] ${message}</span>\n`;
+            logsDiv.scrollTop = logsDiv.scrollHeight;
+        }
+        
+        console.log = function(...args) {
+            originalLog.apply(console, args);
+            addLog(args.join(' '), 'log');
+        };
+        
+        console.error = function(...args) {
+            originalError.apply(console, args);
+            addLog(args.join(' '), 'error');
+        };
+        
+        // Função real checkUserMonthlyFeeStatus
+        async function checkUserMonthlyFeeStatus(userEmail) {
+            try {
+                console.log('🔍 [checkUserMonthlyFeeStatus] Verificando pagamentos para email:', userEmail);
+                
+                // Configurações reais do Supabase
+                const supabaseUrl = 'https://hfrlcolvnqhombilvulh.supabase.co';
+                const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhmcmxjb2x2bnFob21iaWx2dWxoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTU3OTI0MjcsImV4cCI6MjA3MTM2ODQyN30.R-n2HRUMh51_AxAtFPKGQ9DiIjpEcIp8wLQw-1wmW8g';
+                
+                console.log('📡 [checkUserMonthlyFeeStatus] Fazendo requisição para Supabase...');
+                
+                // Fazer requisição real para o Supabase
+                const response = await fetch(`${supabaseUrl}/rest/v1/monthly_fee_payments?customer_email=eq.${encodeURIComponent(userEmail)}&status=eq.approved&order=payment_date.desc&limit=1`, {
+                    method: 'GET',
+                    headers: {
+                        'apikey': supabaseKey,
+                        'Authorization': `Bearer ${supabaseKey}`,
+                        'Content-Type': 'application/json',
+                        'Prefer': 'return=representation'
+                    }
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const payments = await response.json();
+                
+                console.log('📊 [checkUserMonthlyFeeStatus] Resultado da consulta:', { payments, error: null });
+                
+                if (!payments || payments.length === 0) {
+                    console.log('❌ [checkUserMonthlyFeeStatus] Nenhum pagamento aprovado encontrado');
+                    return { hasValidPayment: false };
+                }
+                
+                const latestPayment = payments[0];
+                console.log('💰 [checkUserMonthlyFeeStatus] Último pagamento encontrado:', latestPayment);
+                
+                // Calcular data de expiração (30 dias após o pagamento)
+                const paymentDate = new Date(latestPayment.payment_date);
+                const expiresAt = new Date(paymentDate.getTime() + 30 * 24 * 60 * 60 * 1000);
+                const now = new Date();
+                
+                console.log('📅 [checkUserMonthlyFeeStatus] Datas:', {
+                    paymentDate: paymentDate.toISOString(),
+                    expiresAt: expiresAt.toISOString(),
+                    now: now.toISOString()
+                });
+                
+                const isValid = expiresAt > now;
+                console.log('✅ [checkUserMonthlyFeeStatus] Pagamento válido?', isValid);
+                
+                return {
+                    hasValidPayment: isValid,
+                    latestPayment: isValid ? latestPayment : undefined,
+                    expiresAt: expiresAt.toISOString()
+                };
+            } catch (error) {
+                console.error('❌ [checkUserMonthlyFeeStatus] Erro ao verificar status de mensalidade:', error);
+                return { hasValidPayment: false };
+            }
+        }
+        
+        // Função de teste
+        window.testPaymentCheck = async function() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = 'Testando...';
+            
+            try {
+                console.log('🚀 Iniciando teste de verificação de pagamento');
+                const result = await checkUserMonthlyFeeStatus('thelo1980@gmail.com');
+                console.log('🎯 Resultado final:', result);
+                
+                resultDiv.innerHTML = `
+                    <strong>Resultado:</strong><br>
+                    Has Valid Payment: ${result.hasValidPayment}<br>
+                    Expires At: ${result.expiresAt || 'N/A'}<br>
+                    Latest Payment: ${result.latestPayment ? 'Encontrado' : 'Não encontrado'}
+                `;
+            } catch (error) {
+                console.error('❌ Erro no teste:', error);
+                resultDiv.innerHTML = `<strong>Erro:</strong> ${error.message}`;
+            }
+        };
+        
+        window.clearLogs = function() {
+            document.getElementById('logs').innerHTML = '';
+        };
+    </script>
+</body>
+</html>

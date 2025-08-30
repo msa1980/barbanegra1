@@ -25,6 +25,7 @@ import EnhancedBooking from "./pages/EnhancedBooking";
 import PaymentSuccess from "./pages/PaymentSuccess";
 import PaymentCancel from "./pages/PaymentCancel";
 import PaymentCheckout from "./pages/PaymentCheckout";
+import TestPayment from "./pages/TestPayment";
 
 const queryClient = new QueryClient();
 
@@ -59,6 +60,9 @@ function App() {
                    <Route path="/payment-checkout" element={<PaymentCheckout />} />
                    <Route path="/payment-success" element={<PaymentSuccess />} />
                    <Route path="/payment-cancel" element={<PaymentCancel />} />
+                   
+                   {/* Rota de teste para verificação de pagamento */}
+                   <Route path="/test-payment" element={<TestPayment />} />
                   
                   {/* Rotas protegidas para funcionários (admin e superadmin) */}
                   <Route path="/dashboard" element={

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -8,15 +8,114 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Shield, Lock, Mail, ArrowLeft, Users, BarChart3, AlertTriangle, CreditCard } from 'lucide-react';
 import LoginPaymentButton from '@/components/LoginPaymentButton';
+import { saveApprovedMercadoPagoPayment } from '@/api/monthlyFeePayments';
+import { checkMercadoPagoPaymentStatus } from '@/api/mercadopago';
 
 
 export default function AdminLogin() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const { user, userType, paymentStatus, daysRemaining, signIn } = useAuth();
+  const [processingPayment, setProcessingPayment] = useState(false);
+  const { user, userType, paymentStatus, daysRemaining, signIn, checkPaymentStatus } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  // Processar retorno do pagamento do Mercado Pago
+  useEffect(() => {
+    const paymentStatus = searchParams.get('payment_status');
+    const source = searchParams.get('source');
+    const paymentId = searchParams.get('payment_id');
+    const collectionId = searchParams.get('collection_id');
+    const collectionStatus = searchParams.get('collection_status');
+    
+    if (source === 'mercadopago' && (paymentId || collectionId)) {
+      handleMercadoPagoReturn({
+        paymentStatus,
+        paymentId: paymentId || collectionId,
+        collectionStatus
+      });
+    }
+  }, [searchParams]);
+
+  const handleMercadoPagoReturn = async (params: {
+    paymentStatus: string | null;
+    paymentId: string;
+    collectionStatus: string | null;
+  }) => {
+    setProcessingPayment(true);
+    
+    try {
+      console.log('Processando retorno do Mercado Pago:', params);
+      
+      // Verificar o status real do pagamento na API do Mercado Pago
+      const paymentData = await checkMercadoPagoPaymentStatus(params.paymentId);
+      
+      if (paymentData.status === 'approved') {
+        // Salvar o pagamento no banco de dados
+        const saveResult = await saveApprovedMercadoPagoPayment({
+          user_id: user?.id || 'temp_user',
+          user_email: user?.email || 'admin@temp.com',
+          amount: paymentData.transaction_amount,
+          payment_method: 'mercadopago',
+          status: 'completed',
+          transaction_id: paymentData.id,
+          payment_date: paymentData.date_approved || paymentData.date_created,
+          expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() // 30 dias
+        });
+        
+        if (!saveResult.success) {
+          throw new Error('Falha ao salvar pagamento no banco de dados');
+        }
+        
+        // Atualizar o status de pagamento no contexto
+        await checkPaymentStatus();
+        
+        toast({
+          title: "Pagamento Aprovado!",
+          description: "Sua mensalidade foi processada com sucesso. Acesso liberado!",
+          variant: "default",
+        });
+        
+        // Limpar os parâmetros da URL
+        navigate('/admin-login', { replace: true });
+        
+      } else if (paymentData.status === 'pending') {
+        toast({
+          title: "Pagamento Pendente",
+          description: "Seu pagamento está sendo processado. Aguarde a confirmação.",
+          variant: "default",
+        });
+        
+        // Limpar os parâmetros da URL
+        navigate('/admin-login', { replace: true });
+        
+      } else {
+        toast({
+          title: "Pagamento Não Aprovado",
+          description: "Houve um problema com seu pagamento. Tente novamente.",
+          variant: "destructive",
+        });
+        
+        // Limpar os parâmetros da URL
+        navigate('/admin-login', { replace: true });
+      }
+      
+    } catch (error) {
+      console.error('Erro ao processar retorno do Mercado Pago:', error);
+      toast({
+        title: "Erro no Processamento",
+        description: "Não foi possível verificar o status do pagamento. Tente novamente.",
+        variant: "destructive",
+      });
+      
+      // Limpar os parâmetros da URL
+      navigate('/admin-login', { replace: true });
+    } finally {
+      setProcessingPayment(false);
+    }
+  };
 
   // Redirecionar administradores para dashboard
   useEffect(() => {
@@ -119,8 +218,21 @@ export default function AdminLogin() {
               Acesso restrito para funcionários e gerentes
             </CardDescription>
             
+            {/* Status do processamento de pagamento */}
+            {processingPayment && (
+              <div className="mt-4">
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-700">
+                  <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 border-2 border-blue-600/30 border-t-blue-600 rounded-full animate-spin"></div>
+                    <span className="font-medium">Processando pagamento...</span>
+                  </div>
+                  <p className="mt-1">Verificando o status do seu pagamento no Mercado Pago.</p>
+                </div>
+              </div>
+            )}
+            
             {/* Status do pagamento para usuários logados */}
-            {user && (userType === 'admin' || userType === 'superadmin') && (
+            {!processingPayment && user && (userType === 'admin' || userType === 'superadmin') && (
               <div className="mt-4">
                 {paymentStatus === 'loading' && (
                   <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-xs text-yellow-700">
@@ -200,7 +312,7 @@ export default function AdminLogin() {
               <Button 
                 type="submit" 
                 className="w-full py-2.5 sm:py-3 bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transform transition-all duration-300 hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none text-sm sm:text-base" 
-                disabled={loading || (user && (userType === 'admin' || userType === 'superadmin') && paymentStatus === 'expired')}
+                disabled={loading || processingPayment || (user && (userType === 'admin' || userType === 'superadmin') && paymentStatus === 'expired')}
               >
                 {loading ? (
                   <div className="flex items-center gap-2">

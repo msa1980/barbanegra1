@@ -45,7 +45,46 @@ const MonthlyFeeSettings: React.FC<MonthlyFeeSettingsProps> = ({
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [password, setPassword] = useState("");
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [monthlyFeeConfig, setMonthlyFeeConfig] = useState<MonthlyFeeConfig>(config);
+
+  // Carregar configuração do banco de dados
+  useEffect(() => {
+    loadConfig();
+  }, []);
+
+  const loadConfig = async () => {
+    try {
+      setIsLoading(true);
+      const dbConfig = await getMonthlyFeeConfig();
+      
+      if (dbConfig) {
+        const loadedConfig: MonthlyFeeConfig = {
+          enabled: dbConfig.enabled,
+          amount: dbConfig.amount,
+          description: dbConfig.description,
+          dueDay: dbConfig.due_day,
+          gracePeriod: dbConfig.grace_period,
+          autoRenewal: dbConfig.auto_renewal,
+          status: dbConfig.status as 'active' | 'inactive' | 'overdue' | 'pending'
+        };
+        setMonthlyFeeConfig(loadedConfig);
+        
+        if (onConfigUpdate) {
+          onConfigUpdate(loadedConfig);
+        }
+      }
+    } catch (error) {
+      console.error('Erro ao carregar configuração:', error);
+      toast({
+        title: "Erro",
+        description: "Erro ao carregar configurações da mensalidade.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
   const [paymentForm, setPaymentForm] = useState({
     customerName: "",
@@ -232,6 +271,27 @@ const MonthlyFeeSettings: React.FC<MonthlyFeeSettingsProps> = ({
       </span>
     );
   };
+
+  if (isLoading) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg sm:text-xl flex items-center gap-2">
+            <DollarSign className="w-5 h-5" />
+            Configurações de Mensalidade
+          </CardTitle>
+          <CardDescription>
+            Carregando configurações...
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-center py-8">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card>

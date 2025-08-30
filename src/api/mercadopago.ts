@@ -269,10 +269,11 @@ export async function createMonthlyFeePreference(customerData: {
         email: customerData.email,
       },
       back_urls: {
-        success: 'https://elegance.saloes.online/admin-login',
-        failure: 'https://elegance.saloes.online/admin-login',
-        pending: 'https://elegance.saloes.online/admin-login'
+        success: 'https://elegance.saloes.online/admin-login?payment_status=success&source=mercadopago',
+        failure: 'https://elegance.saloes.online/admin-login?payment_status=failure&source=mercadopago',
+        pending: 'https://elegance.saloes.online/admin-login?payment_status=pending&source=mercadopago'
       },
+      notification_url: 'https://elegance.saloes.online/api/mercadopago-webhook',
       external_reference: `monthly_fee_${Date.now()}`,
       payment_methods: {
         excluded_payment_methods: [],
