@@ -248,13 +248,13 @@ export async function createOrGetMercadoPagoCustomer(customerData: {
 function getEnvironmentUrls() {
   const isDevelopment = import.meta.env.DEV || window.location.hostname === 'localhost';
   const baseUrl = isDevelopment 
-    ? `http://localhost:${window.location.port || '8081'}`
+    ? `http://localhost:${window.location.port || '8082'}`
     : 'https://elegance.saloes.online';
   
   return {
-    success: `${baseUrl}/admin-login?payment_status=success&source=mercadopago`,
-    failure: `${baseUrl}/admin-login?payment_status=failure&source=mercadopago`,
-    pending: `${baseUrl}/admin-login?payment_status=pending&source=mercadopago`,
+    success: `${baseUrl}/admin-login?payment_status=success&source=mercadopago&auto_redirect=true`,
+    failure: `${baseUrl}/admin-login?payment_status=failure&source=mercadopago&auto_redirect=true`,
+    pending: `${baseUrl}/admin-login?payment_status=pending&source=mercadopago&auto_redirect=true`,
     webhook: isDevelopment 
       ? null // Em desenvolvimento, não usar webhook (será simulado)
       : 'https://elegance.saloes.online/api/mercadopago-webhook'
@@ -292,7 +292,7 @@ export async function createMonthlyFeePreference(customerData: {
         failure: urls.failure,
         pending: urls.pending
       },
-      auto_return: 'approved',
+      auto_return: 'all',
       external_reference: `monthly_fee_${Date.now()}`,
       payment_methods: {
         excluded_payment_methods: [],

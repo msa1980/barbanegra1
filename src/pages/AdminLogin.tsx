@@ -29,8 +29,16 @@ export default function AdminLogin() {
     const paymentId = searchParams.get('payment_id');
     const collectionId = searchParams.get('collection_id');
     const collectionStatus = searchParams.get('collection_status');
+    const autoRedirect = searchParams.get('auto_redirect');
     
     if (source === 'mercadopago' && (paymentId || collectionId)) {
+      console.log('🔄 Retorno do Mercado Pago detectado:', {
+        paymentStatus,
+        paymentId: paymentId || collectionId,
+        collectionStatus,
+        autoRedirect
+      });
+      
       handleMercadoPagoReturn({
         paymentStatus,
         paymentId: paymentId || collectionId,
@@ -46,8 +54,15 @@ export default function AdminLogin() {
   }) => {
     setProcessingPayment(true);
     
+    // Mostrar toast de boas-vindas
+    toast({
+      title: "Retorno do Mercado Pago",
+      description: "Processando seu pagamento, aguarde...",
+      variant: "default",
+    });
+    
     try {
-      console.log('Processando retorno do Mercado Pago:', params);
+      console.log('🔄 Processando retorno do Mercado Pago:', params);
       
       // Verificar o status real do pagamento na API do Mercado Pago
       const paymentData = await checkMercadoPagoPaymentStatus(params.paymentId);
