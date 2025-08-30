@@ -7,8 +7,9 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
 import { createMonthlyFeeCheckoutSession, getMercadoPagoConfig } from "@/api/mercadopago";
-import { saveMonthlyFeeConfig, getMonthlyFeeConfig, MonthlyFeeConfig as APIMonthlyFeeConfig } from "@/api/monthlyFeePayments";
+import { saveMonthlyFeeConfig, getMonthlyFeeConfig, MonthlyFeeConfig as APIMonthlyFeeConfig, getLastApprovedPaymentDate } from "@/api/monthlyFeePayments";
 
 // Senha específica para edição das configurações de mensalidade
 const ADMIN_PASSWORD = "msa198320";
@@ -97,15 +98,30 @@ const MonthlyFeeSettings: React.FC<MonthlyFeeSettingsProps> = ({
     isTestMode: boolean;
     apiBaseUrl: string;
   } | null>(null);
+  const [lastPaymentDate, setLastPaymentDate] = useState<string | null>(null);
   
   const { toast } = useToast();
+  const { user } = useAuth();
   const mercadoPagoConfig = getMercadoPagoConfig();
 
   // Verificar status do Mercado Pago e carregar configurações ao carregar o componente
   useEffect(() => {
     setMercadoPagoStatus(mercadoPagoConfig);
     loadMonthlyFeeConfig();
-  }, []);
+    loadLastPaymentDate();
+  }, [user]);
+
+  // Carregar última data de pagamento aprovada
+  const loadLastPaymentDate = async () => {
+    if (user?.email) {
+      try {
+        const paymentDate = await getLastApprovedPaymentDate(user.email);
+        setLastPaymentDate(paymentDate);
+      } catch (error) {
+        console.error('Erro ao carregar última data de pagamento:', error);
+      }
+    }
+  };
 
   // Carregar configurações de mensalidade do banco de dados
   const loadMonthlyFeeConfig = async () => {
@@ -429,7 +445,7 @@ const MonthlyFeeSettings: React.FC<MonthlyFeeSettingsProps> = ({
           <div className="space-y-2">
             <Label className="text-sm font-medium text-gray-600">Data de Pagamento</Label>
             <div className="text-lg font-semibold">
-              29/08/2025
+              {lastPaymentDate ? new Date(lastPaymentDate).toLocaleDateString('pt-BR') : 'Nenhum pagamento'}
             </div>
           </div>
           <div className="space-y-2">

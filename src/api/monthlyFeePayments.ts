@@ -149,6 +149,28 @@ export async function updateMonthlyFeePaymentStatus(
   }
 }
 
+// Buscar a data do último pagamento aprovado
+export async function getLastApprovedPaymentDate(userEmail: string): Promise<string | null> {
+  try {
+    const { data: payments, error } = await supabase
+      .from('monthly_fee_payments')
+      .select('payment_date')
+      .eq('customer_email', userEmail)
+      .eq('status', 'approved')
+      .order('payment_date', { ascending: false })
+      .limit(1);
+
+    if (error || !payments || payments.length === 0) {
+      return null;
+    }
+
+    return payments[0].payment_date;
+  } catch (error) {
+    console.error('Erro ao buscar última data de pagamento:', error);
+    return null;
+  }
+}
+
 // Verificar se o usuário tem pagamento válido
 export async function checkUserMonthlyFeeStatus(userEmail: string): Promise<{
   hasValidPayment: boolean;
