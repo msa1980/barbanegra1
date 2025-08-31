@@ -57,6 +57,43 @@ async function checkPaymentStatus(paymentId) {
   }
 }
 
+// Função para extrair o nome do cliente dos dados do pagamento
+function getCustomerName(paymentData) {
+  // Tentar primeiro os dados principais do payer
+  if (paymentData.payer?.first_name && paymentData.payer?.last_name) {
+    return `${paymentData.payer.first_name} ${paymentData.payer.last_name}`;
+  }
+  
+  // Se não houver, tentar os dados do additional_info
+  if (paymentData.additional_info?.payer?.first_name && paymentData.additional_info?.payer?.last_name) {
+    return `${paymentData.additional_info.payer.first_name} ${paymentData.additional_info.payer.last_name}`;
+  }
+  
+  // Fallback para apenas first_name se disponível
+  if (paymentData.payer?.first_name) {
+    return paymentData.payer.first_name;
+  }
+  
+  if (paymentData.additional_info?.payer?.first_name) {
+    return paymentData.additional_info.payer.first_name;
+  }
+  
+  // Último recurso
+  return 'Cliente';
+}
+
+// Função para extrair o email do cliente dos dados do pagamento
+function getCustomerEmail(paymentData) {
+  // Tentar primeiro o email principal do payer
+  if (paymentData.payer?.email && paymentData.payer.email !== 'XXXXXXXXXXX') {
+    return paymentData.payer.email;
+  }
+  
+  // Se não houver email válido, tentar buscar em outros lugares
+  // Por enquanto, retornar um placeholder mais descritivo
+  return 'email_nao_disponivel@mercadopago.com';
+}
+
 // Função para salvar pagamento aprovado no Supabase
 async function saveApprovedPayment(paymentData) {
   try {
@@ -70,10 +107,12 @@ async function saveApprovedPayment(paymentData) {
       .single();
 
     if (existingPayment) {
-      // Atualizar pagamento existente
+      // Atualizar pagamento existente com dados completos
       const { data, error } = await supabase
         .from('monthly_fee_payments')
         .update({
+          customer_name: getCustomerName(paymentData),
+          customer_email: getCustomerEmail(paymentData),
           status: paymentData.status,
           mercadopago_collection_status: paymentData.status,
           payment_date: paymentData.date_approved || paymentData.date_created,
@@ -87,12 +126,42 @@ async function saveApprovedPayment(paymentData) {
       }
       console.log('[WEBHOOK] Pagamento atualizado com sucesso:', data);
     } else {
+      // Verificar se existe um pagamento pendente com o mesmo external_reference
+      const { data: pendingPayment } = await supabase
+        .from('monthly_fee_payments')
+        .select('*')
+        .eq('notes', `Pagamento processado via webhook - External Reference: ${paymentData.external_reference}`)
+        .or('status.eq.pending,status.eq.in_process')
+        .single();
+
+      if (pendingPayment) {
+        // Atualizar o pagamento pendente com os dados completos
+        const { data, error } = await supabase
+          .from('monthly_fee_payments')
+          .update({
+            customer_name: getCustomerName(paymentData),
+            customer_email: getCustomerEmail(paymentData),
+            status: paymentData.status,
+            payment_method: paymentData.payment_method_id,
+            mercadopago_payment_id: paymentData.id.toString(),
+            mercadopago_collection_status: paymentData.status,
+            payment_date: paymentData.date_approved || paymentData.date_created,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', pendingPayment.id);
+
+        if (error) {
+          console.error('[WEBHOOK] Erro ao atualizar pagamento pendente:', error);
+          return false;
+        }
+        console.log('[WEBHOOK] Pagamento pendente atualizado com sucesso:', data);
+      } else {
       // Criar novo pagamento (caso não exista)
       const { data, error } = await supabase
         .from('monthly_fee_payments')
         .insert({
-          customer_name: paymentData.payer?.first_name + ' ' + (paymentData.payer?.last_name || ''),
-          customer_email: paymentData.payer?.email || 'email@exemplo.com',
+          customer_name: getCustomerName(paymentData),
+          customer_email: getCustomerEmail(paymentData),
           customer_phone: paymentData.payer?.phone?.number || null,
           amount: paymentData.transaction_amount,
           currency: paymentData.currency_id,
@@ -117,6 +186,7 @@ async function saveApprovedPayment(paymentData) {
         return false;
       }
       console.log('[WEBHOOK] Novo pagamento criado com sucesso:', data);
+       }
      }
 
     return true;
