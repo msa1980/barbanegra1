@@ -218,12 +218,16 @@ async function saveApprovedPayment(paymentData) {
       
     } else {
       // Verificar se existe um pagamento pendente com o mesmo external_reference
-      const { data: pendingPayment } = await supabase
+      // Primeiro, tentar buscar por external_reference no campo notes ou metadata
+      const { data: pendingPayments } = await supabase
         .from('monthly_fee_payments')
         .select('*')
-        .eq('notes', `Pagamento processado via webhook - External Reference: ${paymentData.external_reference}`)
-        .or('status.eq.pending,status.eq.in_process')
-        .single();
+        .eq('customer_email', customerEmail)
+        .in('status', ['pending', 'in_process'])
+        .order('created_at', { ascending: false });
+
+      // Encontrar o pagamento mais recente pendente do usuário
+      const pendingPayment = pendingPayments && pendingPayments.length > 0 ? pendingPayments[0] : null;
 
       if (pendingPayment) {
         // Atualizar o pagamento pendente com os dados completos
@@ -237,6 +241,16 @@ async function saveApprovedPayment(paymentData) {
             mercadopago_payment_id: paymentData.id.toString(),
             mercadopago_collection_status: paymentData.status,
             payment_date: paymentData.date_approved || paymentData.date_created,
+            notes: `Pagamento processado via webhook - External Reference: ${paymentData.external_reference}`,
+            metadata: {
+              ...pendingPayment.metadata,
+              external_reference: paymentData.external_reference,
+              webhook_processed_at: new Date().toISOString(),
+              mercadopago_data: {
+                payment_method_id: paymentData.payment_method_id,
+                status_detail: paymentData.status_detail
+              }
+            },
             updated_at: new Date().toISOString()
           })
           .eq('id', pendingPayment.id);
@@ -255,26 +269,31 @@ async function saveApprovedPayment(paymentData) {
         }
         
       } else {
-      // Criar novo pagamento (caso não exista)
-      const { data, error } = await supabase
-        .from('monthly_fee_payments')
-        .insert({
-          customer_name: getCustomerName(paymentData),
-          customer_email: customerEmail,
-          customer_phone: paymentData.payer?.phone?.number || null,
-          amount: paymentData.transaction_amount,
-          currency: paymentData.currency_id,
-          status: paymentData.status,
-          payment_method: paymentData.payment_method_id,
-          mercadopago_payment_id: paymentData.id.toString(),
-          mercadopago_collection_status: paymentData.status,
+        console.log('[WEBHOOK] Nenhum pagamento pendente encontrado, criando novo pagamento');
+        // Criar novo pagamento (caso não exista)
+        const { data, error } = await supabase
+          .from('monthly_fee_payments')
+          .insert({
+            customer_name: getCustomerName(paymentData),
+            customer_email: customerEmail,
+            customer_phone: paymentData.payer?.phone?.number || null,
+            amount: paymentData.transaction_amount,
+            currency: paymentData.currency_id,
+            status: paymentData.status,
+            payment_method: paymentData.payment_method_id,
+            mercadopago_payment_id: paymentData.id.toString(),
+            mercadopago_collection_status: paymentData.status,
           payment_date: paymentData.date_approved || paymentData.date_created,
           due_date: new Date().toISOString().split('T')[0], // Data atual como vencimento
           reference_month: new Date().toISOString().split('T')[0], // Mês atual como referência
           notes: `Pagamento processado via webhook - External Reference: ${paymentData.external_reference}`,
           metadata: {
-            mercadopago_data: paymentData,
-            webhook_processed_at: new Date().toISOString()
+            external_reference: paymentData.external_reference,
+            webhook_processed_at: new Date().toISOString(),
+            mercadopago_data: {
+              payment_method_id: paymentData.payment_method_id,
+              status_detail: paymentData.status_detail
+            }
           },
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
@@ -379,6 +398,14 @@ export default async function handler(req, res) {
         // Se o pagamento foi aprovado, salvar no banco
         if (paymentData.status === 'approved') {
           console.log('[WEBHOOK] Pagamento aprovado, salvando no banco');
+          console.log('[WEBHOOK] Processando pagamento:', {
+            paymentId,
+            status: paymentData.status,
+            email: getCustomerEmail(paymentData),
+            amount: paymentData.transaction_amount,
+            external_reference: paymentData.external_reference,
+            payment_method: paymentData.payment_method_id
+          });
           
           const saved = await saveApprovedPayment(paymentData);
           
