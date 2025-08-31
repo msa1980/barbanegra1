@@ -62,28 +62,63 @@ async function saveApprovedPayment(paymentData) {
   try {
     console.log('[WEBHOOK] Salvando pagamento aprovado no Supabase');
     
-    const { data, error } = await supabase
+    // Primeiro, verificar se já existe um pagamento com este ID
+    const { data: existingPayment } = await supabase
       .from('monthly_fee_payments')
-      .upsert({
-        payment_id: paymentData.id.toString(),
-        status: paymentData.status,
-        amount: paymentData.transaction_amount,
-        currency: paymentData.currency_id,
-        payment_method: paymentData.payment_method_id,
-        payer_email: paymentData.payer?.email,
-        external_reference: paymentData.external_reference,
-        date_approved: paymentData.date_approved,
-        updated_at: new Date().toISOString()
-      }, {
-        onConflict: 'payment_id'
-      });
+      .select('*')
+      .eq('mercadopago_payment_id', paymentData.id.toString())
+      .single();
 
-    if (error) {
-      console.error('[WEBHOOK] Erro ao salvar no Supabase:', error);
-      return false;
-    }
+    if (existingPayment) {
+      // Atualizar pagamento existente
+      const { data, error } = await supabase
+        .from('monthly_fee_payments')
+        .update({
+          status: paymentData.status,
+          mercadopago_collection_status: paymentData.status,
+          payment_date: paymentData.date_approved || paymentData.date_created,
+          updated_at: new Date().toISOString()
+        })
+        .eq('mercadopago_payment_id', paymentData.id.toString());
 
-    console.log('[WEBHOOK] Pagamento salvo com sucesso:', data);
+      if (error) {
+        console.error('[WEBHOOK] Erro ao atualizar no Supabase:', error);
+        return false;
+      }
+      console.log('[WEBHOOK] Pagamento atualizado com sucesso:', data);
+    } else {
+      // Criar novo pagamento (caso não exista)
+      const { data, error } = await supabase
+        .from('monthly_fee_payments')
+        .insert({
+          customer_name: paymentData.payer?.first_name + ' ' + (paymentData.payer?.last_name || ''),
+          customer_email: paymentData.payer?.email || 'email@exemplo.com',
+          customer_phone: paymentData.payer?.phone?.number || null,
+          amount: paymentData.transaction_amount,
+          currency: paymentData.currency_id,
+          status: paymentData.status,
+          payment_method: paymentData.payment_method_id,
+          mercadopago_payment_id: paymentData.id.toString(),
+          mercadopago_collection_status: paymentData.status,
+          payment_date: paymentData.date_approved || paymentData.date_created,
+          due_date: new Date().toISOString().split('T')[0], // Data atual como vencimento
+          reference_month: new Date().toISOString().split('T')[0], // Mês atual como referência
+          notes: `Pagamento processado via webhook - External Reference: ${paymentData.external_reference}`,
+          metadata: {
+            mercadopago_data: paymentData,
+            webhook_processed_at: new Date().toISOString()
+          },
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        });
+
+      if (error) {
+        console.error('[WEBHOOK] Erro ao inserir no Supabase:', error);
+        return false;
+      }
+      console.log('[WEBHOOK] Novo pagamento criado com sucesso:', data);
+     }
+
     return true;
   } catch (error) {
     console.error('[WEBHOOK] Erro ao salvar pagamento:', error);

@@ -157,14 +157,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const checkPaymentStatus = async () => {
-    if (user && (userType === 'admin' || userType === 'superadmin')) {
+    // Apenas o usuário 'Administrador' precisa pagar mensalidade
+    if (user && userType === 'superadmin') {
       await checkPaymentStatusInternal(user.email || '');
     }
   };
 
   // Efeito para verificar pagamento periodicamente
   useEffect(() => {
-    if (user && (userType === 'admin' || userType === 'superadmin')) {
+    // Apenas o usuário 'Administrador' precisa pagar mensalidade
+    if (user && userType === 'superadmin') {
       // Verificar pagamento a cada 5 minutos
       const interval = setInterval(() => {
         checkPaymentStatusInternal(user.email || '');
@@ -217,10 +219,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         localStorage.setItem('auth_user', JSON.stringify(mockUser));
         localStorage.setItem('auth_user_type', userTypeToSet);
 
-        // Verificar status do pagamento para admins
-        if (userTypeToSet === 'admin' || userTypeToSet === 'superadmin') {
+        // Verificar status do pagamento apenas para o Administrador
+        if (userTypeToSet === 'superadmin') {
           checkPaymentStatusInternal(employee.email);
         } else {
+          // Funcionários regulares não precisam pagar mensalidade
           setPaymentStatus('none');
         }
 

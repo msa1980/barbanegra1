@@ -148,8 +148,11 @@ export default function AdminLogin() {
     // Aguarda o userType ser definido (não null) antes de redirecionar
     if (user && userType !== null) {
       console.log('Redirecionando usuário:', userType);
-      if (userType === 'admin' || userType === 'superadmin') {
-        // Verificar status do pagamento antes de redirecionar
+      if (userType === 'admin') {
+        // Funcionários regulares podem acessar diretamente
+        navigate('/dashboard', { replace: true });
+      } else if (userType === 'superadmin') {
+        // Apenas o Administrador precisa verificar pagamento
         if (paymentStatus === 'valid') {
           navigate('/dashboard', { replace: true });
         } else if (paymentStatus === 'expired') {
@@ -256,8 +259,8 @@ export default function AdminLogin() {
               </div>
             )}
             
-            {/* Status do pagamento para usuários logados */}
-            {!processingPayment && user && (userType === 'admin' || userType === 'superadmin') && (
+            {/* Status do pagamento apenas para o Administrador */}
+            {!processingPayment && user && userType === 'superadmin' && (
               <div className="mt-4">
                 {paymentStatus === 'loading' && (
                   <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-xs text-yellow-700">
@@ -337,7 +340,7 @@ export default function AdminLogin() {
               <Button 
                 type="submit" 
                 className="w-full py-2.5 sm:py-3 bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transform transition-all duration-300 hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none text-sm sm:text-base" 
-                disabled={loading || processingPayment || (user && (userType === 'admin' || userType === 'superadmin') && paymentStatus === 'expired')}
+                disabled={loading || processingPayment || (user && userType === 'superadmin' && paymentStatus === 'expired')}
               >
                 {loading ? (
                   <div className="flex items-center gap-2">
@@ -353,8 +356,8 @@ export default function AdminLogin() {
               </Button>
             </form>
             
-            {/* Botão de pagamento para usuários com acesso expirado */}
-            {user && (userType === 'admin' || userType === 'superadmin') && paymentStatus === 'expired' && (
+            {/* Botão de pagamento apenas para o Administrador com acesso expirado */}
+            {user && userType === 'superadmin' && paymentStatus === 'expired' && (
               <LoginPaymentButton 
                 onPaymentSuccess={() => {
                   // Recarregar a página para atualizar o status
