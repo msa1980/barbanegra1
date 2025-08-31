@@ -16,6 +16,7 @@ import CalendarView from '@/components/CalendarView';
 import { PaymentMethodSelector } from '@/components/PaymentMethodSelector';
 import { formatDateBR, formatDateOnlyBR, isoToDatetimeLocalBR, datetimeLocalToISOBR, getNowDatetimeLocalBR } from '@/lib/dateUtils';
 import { formatDate } from '@/utils/formatDate';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface Appointment {
   id: string;
@@ -77,6 +78,7 @@ const Appointments = () => {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [currentView, setCurrentView] = useState<'list' | 'calendar'>('list');
   const { toast } = useToast();
+  const { userType, employeeId } = useAuth();
 
   const [formData, setFormData] = useState({
     customer_id: '',
@@ -104,7 +106,7 @@ const Appointments = () => {
 
   const fetchAppointments = async () => {
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from('appointments')
         .select(`
           *,
@@ -115,8 +117,14 @@ const Appointments = () => {
             service_id,
             services(name, price, duration_minutes)
           )
-        `)
-        .order('created_at', { ascending: false });
+        `);
+
+      // Se não for superadmin, filtrar apenas agendamentos do funcionário logado
+      if (userType !== 'superadmin' && employeeId) {
+        query = query.eq('employee_id', employeeId);
+      }
+
+      const { data, error } = await query.order('created_at', { ascending: false });
 
       if (error) throw error;
       setAppointments(data || []);
@@ -187,6 +195,13 @@ const Appointments = () => {
 
     loadData();
   }, []);
+
+  // Definir automaticamente o funcionário para usuários não-superadmin
+  useEffect(() => {
+    if (userType !== 'superadmin' && employeeId && !formData.employee_id) {
+      setFormData(prev => ({ ...prev, employee_id: employeeId }));
+    }
+  }, [userType, employeeId, formData.employee_id]);
 
   const checkTimeConflict = async (employeeId: string, date: string, startTime: string, endTime: string, excludeAppointmentId?: string) => {
     try {
@@ -501,12 +516,16 @@ const Appointments = () => {
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="employee">Funcionário *</Label>
-                      <Select value={formData.employee_id} onValueChange={(value) => setFormData(prev => ({ ...prev, employee_id: value }))}>
+                      <Select 
+                        value={formData.employee_id} 
+                        onValueChange={(value) => setFormData(prev => ({ ...prev, employee_id: value }))}
+                        disabled={userType !== 'superadmin'}
+                      >
                         <SelectTrigger>
                           <SelectValue placeholder="Selecione um funcionário" />
                         </SelectTrigger>
                         <SelectContent>
-                          {employees.map((employee) => (
+                          {(userType === 'superadmin' ? employees : employees.filter(emp => emp.id === employeeId)).map((employee) => (
                             <SelectItem key={employee.id} value={employee.id}>
                               {employee.name}
                             </SelectItem>

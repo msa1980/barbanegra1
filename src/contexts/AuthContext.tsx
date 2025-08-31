@@ -9,6 +9,7 @@ interface AuthContextType {
   session: Session | null;
   loading: boolean;
   userType: 'superadmin' | 'admin' | 'customer' | null;
+  employeeId: string | null;
   paymentStatus: 'valid' | 'expired' | 'none' | 'loading';
   daysRemaining: number;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
@@ -33,6 +34,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [userType, setUserType] = useState<'superadmin' | 'admin' | 'customer' | null>(null);
+  const [employeeId, setEmployeeId] = useState<string | null>(null);
   const [paymentStatus, setPaymentStatus] = useState<'valid' | 'expired' | 'none' | 'loading'>('loading');
   const [daysRemaining, setDaysRemaining] = useState<number>(0);
 
@@ -44,11 +46,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const savedSession = localStorage.getItem('auth_session');
         const savedUser = localStorage.getItem('auth_user');
         const savedUserType = localStorage.getItem('auth_user_type');
+        const savedEmployeeId = localStorage.getItem('auth_employee_id');
         
         if (savedSession && savedUser && savedUserType) {
           const session = JSON.parse(savedSession);
           const user = JSON.parse(savedUser);
           const userType = savedUserType as 'superadmin' | 'admin' | 'customer';
+          const employeeId = savedEmployeeId || null;
           
           console.log('🔍 [AuthContext] Sessão encontrada no localStorage:', { session, user, userType });
           
@@ -62,6 +66,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setSession(session);
             setUser(user);
             setUserType(userType);
+            setEmployeeId(employeeId);
             
             // Verificar status do pagamento para admins
             if (userType === 'admin' || userType === 'superadmin') {
@@ -77,6 +82,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             localStorage.removeItem('auth_session');
             localStorage.removeItem('auth_user');
             localStorage.removeItem('auth_user_type');
+            localStorage.removeItem('auth_employee_id');
             setPaymentStatus('none');
           }
         } else {
@@ -88,9 +94,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         localStorage.removeItem('auth_session');
         localStorage.removeItem('auth_user');
         localStorage.removeItem('auth_user_type');
+        localStorage.removeItem('auth_employee_id');
         setSession(null);
         setUser(null);
         setUserType(null);
+        setEmployeeId(null);
       } finally {
         setLoading(false);
       }
@@ -213,11 +221,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(mockUser as any);
         setSession(mockSession as any);
         setUserType(userTypeToSet);
+        setEmployeeId(employee.id);
         
         // Salvar no localStorage para persistência
         localStorage.setItem('auth_session', JSON.stringify(mockSession));
         localStorage.setItem('auth_user', JSON.stringify(mockUser));
         localStorage.setItem('auth_user_type', userTypeToSet);
+        localStorage.setItem('auth_employee_id', employee.id);
 
         // Verificar status do pagamento apenas para o Administrador
         if (userTypeToSet === 'superadmin') {
@@ -255,6 +265,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(mockUser as any);
         setSession(mockSession as any);
         setUserType('customer');
+        setEmployeeId(null);
         
         // Salvar no localStorage para persistência
         localStorage.setItem('auth_session', JSON.stringify(mockSession));
@@ -366,12 +377,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
     setSession(null);
     setUserType(null);
+    setEmployeeId(null);
     setPaymentStatus('none');
     
     // Limpar localStorage
     localStorage.removeItem('auth_session');
     localStorage.removeItem('auth_user');
     localStorage.removeItem('auth_user_type');
+    localStorage.removeItem('auth_employee_id');
   };
 
   const checkUserType = async (currentUser?: User): Promise<'superadmin' | 'admin' | 'customer' | null> => {
@@ -428,6 +441,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     session,
     loading,
     userType,
+    employeeId,
     paymentStatus,
     daysRemaining,
     signIn,
