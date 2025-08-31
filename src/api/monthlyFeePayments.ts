@@ -152,19 +152,35 @@ export async function updateMonthlyFeePaymentStatus(
 // Buscar a data do último pagamento aprovado
 export async function getLastApprovedPaymentDate(userEmail: string): Promise<string | null> {
   try {
-    const { data: payments, error } = await supabase
+    // Primeiro, tentar buscar pagamentos com payment_date não nulo
+    const { data: paymentsWithDate, error: errorWithDate } = await supabase
       .from('monthly_fee_payments')
-      .select('payment_date')
+      .select('payment_date, created_at')
       .eq('customer_email', userEmail)
       .eq('status', 'approved')
+      .not('payment_date', 'is', null)
       .order('payment_date', { ascending: false })
+      .limit(1);
+
+    if (!errorWithDate && paymentsWithDate && paymentsWithDate.length > 0) {
+      return paymentsWithDate[0].payment_date;
+    }
+
+    // Se não encontrar com payment_date, buscar o mais recente por created_at
+    const { data: payments, error } = await supabase
+      .from('monthly_fee_payments')
+      .select('payment_date, created_at')
+      .eq('customer_email', userEmail)
+      .eq('status', 'approved')
+      .order('created_at', { ascending: false })
       .limit(1);
 
     if (error || !payments || payments.length === 0) {
       return null;
     }
 
-    return payments[0].payment_date;
+    // Retornar payment_date se existir, senão created_at
+    return payments[0].payment_date || payments[0].created_at;
   } catch (error) {
     console.error('Erro ao buscar última data de pagamento:', error);
     return null;
@@ -176,15 +192,30 @@ export async function checkUserMonthlyFeeStatus(userEmail: string): Promise<{
   hasValidPayment: boolean;
   latestPayment?: MonthlyFeePayment;
   expiresAt?: string;
+  nextDueDate?: string;
 }> {
   try {
     console.log('🔍 [checkUserMonthlyFeeStatus] Verificando pagamentos para email:', userEmail);
+    
+    // Buscar todos os pagamentos do usuário ordenados por data de criação
+    const { data: allPayments, error: allError } = await supabase
+      .from('monthly_fee_payments')
+      .select('*')
+      .eq('customer_email', userEmail)
+      .order('created_at', { ascending: false });
+
+    if (allError) {
+      console.error('❌ [checkUserMonthlyFeeStatus] Erro ao buscar todos os pagamentos:', allError);
+      return { hasValidPayment: false };
+    }
+
+    // Buscar apenas pagamentos aprovados, ordenando por created_at para evitar problemas com payment_date null
     const { data: payments, error } = await supabase
       .from('monthly_fee_payments')
       .select('*')
       .eq('customer_email', userEmail)
       .eq('status', 'approved')
-      .order('payment_date', { ascending: false })
+      .order('created_at', { ascending: false })
       .limit(1);
 
     console.log('📊 [checkUserMonthlyFeeStatus] Resultado da consulta:', { payments, error });
@@ -194,30 +225,35 @@ export async function checkUserMonthlyFeeStatus(userEmail: string): Promise<{
       return { hasValidPayment: false };
     }
 
+    // Calcular próximo vencimento baseado na configuração
+    const config = await getMonthlyFeeConfig();
+
     if (!payments || payments.length === 0) {
       console.log('❌ [checkUserMonthlyFeeStatus] Nenhum pagamento aprovado encontrado');
-      return { hasValidPayment: false };
+      const nextDueDate = calculateNextDueDate(config?.due_day || 1);
+      return { 
+        hasValidPayment: false,
+        nextDueDate: nextDueDate.toISOString().split('T')[0]
+      };
     }
 
     const latestPayment = payments[0];
     console.log('💰 [checkUserMonthlyFeeStatus] Último pagamento encontrado:', latestPayment);
     
-    // Usar due_date como data de expiração
-    const expiresAt = new Date(latestPayment.due_date);
+    // Calcular data de expiração e próximo vencimento baseado em 30 dias a partir do pagamento
+    const paymentDate = new Date(latestPayment.payment_date || latestPayment.created_at);
+    const expiresAt = new Date(paymentDate);
+    expiresAt.setDate(expiresAt.getDate() + 30); // Adicionar 30 dias
+    
+    // Próximo vencimento é também 30 dias após o pagamento
+    const nextDueDate = new Date(expiresAt);
     const now = new Date();
     
     console.log('📅 Comparação de datas:', {
+      paymentDate: paymentDate.toISOString(),
       expiresAt: expiresAt.toISOString(),
       now: now.toISOString(),
-      expiresAtTime: expiresAt.getTime(),
-      nowTime: now.getTime(),
-      difference: expiresAt.getTime() - now.getTime()
-    });
-
-    console.log('📅 [checkUserMonthlyFeeStatus] Datas:', {
-      paymentDate: new Date(latestPayment.payment_date).toISOString(),
-      expiresAt: expiresAt.toISOString(),
-      now: now.toISOString()
+      nextDueDate: nextDueDate.toISOString()
     });
 
     const isValid = expiresAt > now;
@@ -226,11 +262,28 @@ export async function checkUserMonthlyFeeStatus(userEmail: string): Promise<{
     return {
       hasValidPayment: isValid,
       latestPayment: isValid ? latestPayment : undefined,
-      expiresAt: expiresAt.toISOString()
+      expiresAt: expiresAt.toISOString(),
+      nextDueDate: nextDueDate.toISOString().split('T')[0]
     };
   } catch (error: any) {
     console.error('❌ [checkUserMonthlyFeeStatus] Erro ao verificar status de mensalidade:', error);
     return { hasValidPayment: false };
+  }
+}
+
+// Função auxiliar para calcular próximo vencimento
+function calculateNextDueDate(dueDay: number): Date {
+  const now = new Date();
+  const currentMonth = now.getMonth();
+  const currentYear = now.getFullYear();
+  const currentDay = now.getDate();
+  
+  // Se ainda não passou o dia de vencimento do mês atual, próximo vencimento é neste mês
+  if (currentDay < dueDay) {
+    return new Date(currentYear, currentMonth, dueDay);
+  } else {
+    // Caso contrário, próximo vencimento é no próximo mês
+    return new Date(currentYear, currentMonth + 1, dueDay);
   }
 }
 
@@ -517,23 +570,119 @@ export async function markMonthlyFeePaymentAsCompleted(
   userEmail: string
 ): Promise<{ success: boolean }> {
   try {
-    // Simular dados de pagamento aprovado para localStorage (compatibilidade)
-    const paymentData = {
-      id: mercadopagoPaymentId,
-      userId: userEmail,
-      amount: 100, // R$ 1,00 em centavos
-      status: 'completed',
-      paymentDate: new Date().toISOString(),
-      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-      provider: 'mercadopago'
-    };
-    
-    // Salvar no localStorage para compatibilidade com sistema existente
-    localStorage.setItem(`payment_${userEmail}`, JSON.stringify(paymentData));
-    
+    const { data, error } = await supabase
+      .from('monthly_fee_payments')
+      .update({
+        status: 'approved',
+        payment_date: new Date().toISOString(),
+        mercadopago_payment_id: mercadopagoPaymentId
+      })
+      .eq('customer_email', userEmail)
+      .eq('status', 'pending')
+      .order('created_at', { ascending: false })
+      .limit(1);
+
+    if (error) {
+      console.error('Erro ao marcar pagamento como completo:', error);
+      return { success: false };
+    }
+
     return { success: true };
-  } catch (error: any) {
-    console.error('Erro ao marcar pagamento como concluído:', error);
+  } catch (error) {
+    console.error('Erro ao processar pagamento:', error);
     return { success: false };
+  }
+}
+
+// Nova função para processar aprovação de pagamento e atualizar linha anterior
+export async function processPaymentApprovalAndUpdatePrevious(
+  userEmail: string,
+  mercadopagoPaymentId: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    console.log('🔄 [processPaymentApprovalAndUpdatePrevious] Processando aprovação para:', userEmail);
+    
+    // 1. Buscar todos os pagamentos do usuário ordenados por data de criação (mais recente primeiro)
+    const { data: allPayments, error: fetchError } = await supabase
+      .from('monthly_fee_payments')
+      .select('*')
+      .eq('customer_email', userEmail)
+      .order('created_at', { ascending: false });
+
+    if (fetchError) {
+      console.error('❌ Erro ao buscar pagamentos:', fetchError);
+      return { success: false, message: 'Erro ao buscar pagamentos' };
+    }
+
+    if (!allPayments || allPayments.length === 0) {
+      console.log('❌ Nenhum pagamento encontrado para o usuário');
+      return { success: false, message: 'Nenhum pagamento encontrado' };
+    }
+
+    console.log('📊 Pagamentos encontrados:', allPayments.length);
+    
+    // 2. Encontrar o pagamento que acabou de ser aprovado pelo Mercado Pago
+    const approvedPayment = allPayments.find(p => p.mercadopago_payment_id === mercadopagoPaymentId);
+    
+    if (!approvedPayment) {
+      console.log('❌ Pagamento aprovado não encontrado na base de dados');
+      return { success: false, message: 'Pagamento aprovado não encontrado' };
+    }
+
+    console.log('✅ Pagamento aprovado encontrado:', approvedPayment.id);
+
+    // 3. Encontrar a linha anterior (penúltima) que esteja pendente
+    const pendingPayments = allPayments.filter(p => 
+      p.status === 'pending' && 
+      p.id !== approvedPayment.id &&
+      new Date(p.created_at) < new Date(approvedPayment.created_at)
+    );
+
+    if (pendingPayments.length > 0) {
+      // Pegar o mais recente dos pagamentos pendentes anteriores
+      const previousPendingPayment = pendingPayments[0];
+      
+      console.log('🔄 Atualizando pagamento anterior para aprovado:', previousPendingPayment.id);
+      
+      // 4. Atualizar o pagamento anterior para aprovado
+      const { error: updateError } = await supabase
+        .from('monthly_fee_payments')
+        .update({
+          status: 'approved',
+          payment_date: new Date().toISOString(),
+          notes: `Aprovado automaticamente junto com pagamento ${mercadopagoPaymentId}`
+        })
+        .eq('id', previousPendingPayment.id);
+
+      if (updateError) {
+        console.error('❌ Erro ao atualizar pagamento anterior:', updateError);
+        return { success: false, message: 'Erro ao atualizar pagamento anterior' };
+      }
+
+      // 5. Registrar no histórico
+      await addMonthlyFeeHistory({
+        customerEmail: userEmail,
+        action: 'payment_approved',
+        description: `Pagamento anterior aprovado automaticamente junto com ${mercadopagoPaymentId}`,
+        amount: previousPendingPayment.amount,
+        referenceMonth: previousPendingPayment.reference_month
+      });
+
+      console.log('✅ Pagamento anterior atualizado com sucesso');
+      return { 
+        success: true, 
+        message: `Pagamento atual e anterior aprovados com sucesso` 
+      };
+    } else {
+      console.log('ℹ️ Nenhum pagamento anterior pendente encontrado');
+      return { 
+        success: true, 
+        message: 'Pagamento aprovado, nenhum pagamento anterior para atualizar' 
+      };
+    }
+
+  } catch (error: any) {
+    console.error('❌ [processPaymentApprovalAndUpdatePrevious] Erro:', error);
+    return { success: false, message: `Erro no processamento: ${error.message}` };
   }
 }

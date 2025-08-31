@@ -94,10 +94,93 @@ function getCustomerEmail(paymentData) {
   return 'email_nao_disponivel@mercadopago.com';
 }
 
+// Função para processar aprovação e atualizar linha anterior
+async function processPaymentApprovalAndUpdatePrevious(userEmail, mercadopagoPaymentId) {
+  try {
+    console.log('🔄 [processPaymentApprovalAndUpdatePrevious] Processando aprovação para:', userEmail);
+    
+    // 1. Buscar todos os pagamentos do usuário ordenados por data de criação (mais recente primeiro)
+    const { data: allPayments, error: fetchError } = await supabase
+      .from('monthly_fee_payments')
+      .select('*')
+      .eq('customer_email', userEmail)
+      .order('created_at', { ascending: false });
+
+    if (fetchError) {
+      console.error('❌ Erro ao buscar pagamentos:', fetchError);
+      return { success: false, message: 'Erro ao buscar pagamentos' };
+    }
+
+    if (!allPayments || allPayments.length === 0) {
+      console.log('❌ Nenhum pagamento encontrado para o usuário');
+      return { success: false, message: 'Nenhum pagamento encontrado' };
+    }
+
+    console.log('📊 Pagamentos encontrados:', allPayments.length);
+    
+    // 2. Encontrar o pagamento que acabou de ser aprovado pelo Mercado Pago
+    const approvedPayment = allPayments.find(p => p.mercadopago_payment_id === mercadopagoPaymentId);
+    
+    if (!approvedPayment) {
+      console.log('❌ Pagamento aprovado não encontrado na base de dados');
+      return { success: false, message: 'Pagamento aprovado não encontrado' };
+    }
+
+    console.log('✅ Pagamento aprovado encontrado:', approvedPayment.id);
+
+    // 3. Encontrar a linha anterior (penúltima) que esteja pendente
+    const pendingPayments = allPayments.filter(p => 
+      p.status === 'pending' && 
+      p.id !== approvedPayment.id &&
+      new Date(p.created_at) < new Date(approvedPayment.created_at)
+    );
+
+    if (pendingPayments.length > 0) {
+      // Pegar o mais recente dos pagamentos pendentes anteriores
+      const previousPendingPayment = pendingPayments[0];
+      
+      console.log('🔄 Atualizando pagamento anterior para aprovado:', previousPendingPayment.id);
+      
+      // 4. Atualizar o pagamento anterior para aprovado
+      const { error: updateError } = await supabase
+        .from('monthly_fee_payments')
+        .update({
+          status: 'approved',
+          payment_date: new Date().toISOString(),
+          notes: `Aprovado automaticamente junto com pagamento ${mercadopagoPaymentId}`
+        })
+        .eq('id', previousPendingPayment.id);
+
+      if (updateError) {
+        console.error('❌ Erro ao atualizar pagamento anterior:', updateError);
+        return { success: false, message: 'Erro ao atualizar pagamento anterior' };
+      }
+
+      console.log('✅ Pagamento anterior atualizado com sucesso');
+      return { 
+        success: true, 
+        message: `Pagamento atual e anterior aprovados com sucesso` 
+      };
+    } else {
+      console.log('ℹ️ Nenhum pagamento anterior pendente encontrado');
+      return { 
+        success: true, 
+        message: 'Pagamento aprovado, nenhum pagamento anterior para atualizar' 
+      };
+    }
+
+  } catch (error) {
+    console.error('❌ [processPaymentApprovalAndUpdatePrevious] Erro:', error);
+    return { success: false, message: `Erro no processamento: ${error.message}` };
+  }
+}
+
 // Função para salvar pagamento aprovado no Supabase
 async function saveApprovedPayment(paymentData) {
   try {
     console.log('[WEBHOOK] Salvando pagamento aprovado no Supabase');
+    
+    const customerEmail = getCustomerEmail(paymentData);
     
     // Primeiro, verificar se já existe um pagamento com este ID
     const { data: existingPayment } = await supabase
@@ -112,7 +195,7 @@ async function saveApprovedPayment(paymentData) {
         .from('monthly_fee_payments')
         .update({
           customer_name: getCustomerName(paymentData),
-          customer_email: getCustomerEmail(paymentData),
+          customer_email: customerEmail,
           status: paymentData.status,
           mercadopago_collection_status: paymentData.status,
           payment_date: paymentData.date_approved || paymentData.date_created,
@@ -125,6 +208,14 @@ async function saveApprovedPayment(paymentData) {
         return false;
       }
       console.log('[WEBHOOK] Pagamento atualizado com sucesso:', data);
+      
+      // Se o pagamento foi aprovado, processar lógica de aprovação da linha anterior
+      if (paymentData.status === 'approved') {
+        console.log('[WEBHOOK] Processando aprovação e atualizando linha anterior...');
+        const result = await processPaymentApprovalAndUpdatePrevious(customerEmail, paymentData.id.toString());
+        console.log('[WEBHOOK] Resultado do processamento:', result);
+      }
+      
     } else {
       // Verificar se existe um pagamento pendente com o mesmo external_reference
       const { data: pendingPayment } = await supabase
@@ -140,7 +231,7 @@ async function saveApprovedPayment(paymentData) {
           .from('monthly_fee_payments')
           .update({
             customer_name: getCustomerName(paymentData),
-            customer_email: getCustomerEmail(paymentData),
+            customer_email: customerEmail,
             status: paymentData.status,
             payment_method: paymentData.payment_method_id,
             mercadopago_payment_id: paymentData.id.toString(),
@@ -155,13 +246,21 @@ async function saveApprovedPayment(paymentData) {
           return false;
         }
         console.log('[WEBHOOK] Pagamento pendente atualizado com sucesso:', data);
+        
+        // Se o pagamento foi aprovado, processar lógica de aprovação da linha anterior
+        if (paymentData.status === 'approved') {
+          console.log('[WEBHOOK] Processando aprovação e atualizando linha anterior...');
+          const result = await processPaymentApprovalAndUpdatePrevious(customerEmail, paymentData.id.toString());
+          console.log('[WEBHOOK] Resultado do processamento:', result);
+        }
+        
       } else {
       // Criar novo pagamento (caso não exista)
       const { data, error } = await supabase
         .from('monthly_fee_payments')
         .insert({
           customer_name: getCustomerName(paymentData),
-          customer_email: getCustomerEmail(paymentData),
+          customer_email: customerEmail,
           customer_phone: paymentData.payer?.phone?.number || null,
           amount: paymentData.transaction_amount,
           currency: paymentData.currency_id,
@@ -186,6 +285,13 @@ async function saveApprovedPayment(paymentData) {
         return false;
       }
       console.log('[WEBHOOK] Novo pagamento criado com sucesso:', data);
+      
+      // Se o pagamento foi aprovado, processar lógica de aprovação da linha anterior
+      if (paymentData.status === 'approved') {
+        console.log('[WEBHOOK] Processando aprovação e atualizando linha anterior...');
+        const result = await processPaymentApprovalAndUpdatePrevious(customerEmail, paymentData.id.toString());
+        console.log('[WEBHOOK] Resultado do processamento:', result);
+      }
        }
      }
 

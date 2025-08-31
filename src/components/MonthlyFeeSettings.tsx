@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { createMonthlyFeeCheckoutSession, getMercadoPagoConfig } from "@/api/mercadopago";
-import { saveMonthlyFeeConfig, getMonthlyFeeConfig, MonthlyFeeConfig as APIMonthlyFeeConfig, getLastApprovedPaymentDate } from "@/api/monthlyFeePayments";
+import { saveMonthlyFeeConfig, getMonthlyFeeConfig, MonthlyFeeConfig as APIMonthlyFeeConfig, getLastApprovedPaymentDate, checkUserMonthlyFeeStatus } from "@/api/monthlyFeePayments";
 
 // Senha específica para edição das configurações de mensalidade
 const ADMIN_PASSWORD = "msa198320";
@@ -99,6 +99,7 @@ const MonthlyFeeSettings: React.FC<MonthlyFeeSettingsProps> = ({
     apiBaseUrl: string;
   } | null>(null);
   const [lastPaymentDate, setLastPaymentDate] = useState<string | null>(null);
+  const [nextDueDate, setNextDueDate] = useState<string | null>(null);
   
   const { toast } = useToast();
   const { user } = useAuth();
@@ -108,17 +109,24 @@ const MonthlyFeeSettings: React.FC<MonthlyFeeSettingsProps> = ({
   useEffect(() => {
     setMercadoPagoStatus(mercadoPagoConfig);
     loadMonthlyFeeConfig();
-    loadLastPaymentDate();
+    loadPaymentStatus();
   }, [user]);
 
-  // Carregar última data de pagamento aprovada
-  const loadLastPaymentDate = async () => {
+  // Carregar status de pagamento completo (data de pagamento e próximo vencimento)
+  const loadPaymentStatus = async () => {
     if (user?.email) {
       try {
-        const paymentDate = await getLastApprovedPaymentDate(user.email);
-        setLastPaymentDate(paymentDate);
+        const status = await checkUserMonthlyFeeStatus(user.email);
+        if (status.latestPayment?.payment_date) {
+          setLastPaymentDate(status.latestPayment.payment_date);
+        } else {
+          setLastPaymentDate(null);
+        }
+        if (status.nextDueDate) {
+          setNextDueDate(status.nextDueDate);
+        }
       } catch (error) {
-        console.error('Erro ao carregar última data de pagamento:', error);
+        console.error('Erro ao carregar status de pagamento:', error);
       }
     }
   };
@@ -262,12 +270,12 @@ const MonthlyFeeSettings: React.FC<MonthlyFeeSettingsProps> = ({
     }
   };
 
-  // Calcular próxima data de vencimento
-  const calculateNextDueDate = () => {
-    // Para o usuário thelo1980@gmail.com, mostrar a data real de vencimento do pagamento
-    // que está no banco de dados (28/09/2025)
-    const validUntil = new Date('2025-09-28T03:00:00.000Z');
-    return validUntil.toLocaleDateString('pt-BR');
+  // Formatar próxima data de vencimento
+  const formatNextDueDate = () => {
+    if (nextDueDate) {
+      return new Date(nextDueDate + 'T00:00:00').toLocaleDateString('pt-BR');
+    }
+    return 'Não definido';
   };
 
   // Obter status da mensalidade com cor
@@ -451,7 +459,7 @@ const MonthlyFeeSettings: React.FC<MonthlyFeeSettingsProps> = ({
           <div className="space-y-2">
             <Label className="text-sm font-medium text-gray-600">Próximo Vencimento</Label>
             <div className="text-lg font-semibold">
-              {calculateNextDueDate()}
+              {formatNextDueDate()}
             </div>
           </div>
           <div className="space-y-2">
