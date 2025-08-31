@@ -247,9 +247,11 @@ export async function createOrGetMercadoPagoCustomer(customerData: {
 // Detectar ambiente e configurar URLs apropriadas
 function getEnvironmentUrls() {
   const isDevelopment = import.meta.env.DEV || window.location.hostname === 'localhost';
+  
+  // URL base configurada para produção
   const baseUrl = isDevelopment 
-    ? `http://localhost:${window.location.port || '8081'}`
-    : 'https://elegance.saloes.online';
+    ? `http://localhost:${window.location.port || '5173'}`
+    : import.meta.env.VITE_SITE_URL || 'https://barbanegra.saloes.online';
   
   return {
     success: `${baseUrl}/admin-login?payment_status=success&source=mercadopago&auto_redirect=true`,
@@ -257,7 +259,7 @@ function getEnvironmentUrls() {
     pending: `${baseUrl}/admin-login?payment_status=pending&source=mercadopago&auto_redirect=true`,
     webhook: isDevelopment 
       ? null // Em desenvolvimento, não usar webhook (será simulado)
-      : 'https://elegance.saloes.online/api/mercadopago-webhook'
+      : `${baseUrl}/api/mercadopago-webhook`
   };
 }
 

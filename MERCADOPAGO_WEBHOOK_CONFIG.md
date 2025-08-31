@@ -24,7 +24,7 @@ O Mercado Pago oferece dois tipos de notificações:
 
 ### Passo 2: Configurar Webhooks
 1. Na seção de **Webhooks**, clique em **"Configurar"**
-2. Adicione a URL do webhook: `https://elegance.saloes.online/api/mercadopago-webhook`
+2. Adicione a URL do webhook: `https://barbanegra.saloes.online/api/mercadopago-webhook`
 3. **IMPORTANTE**: Selecione **"Webhook"** (não IPN)
 
 ### Passo 3: Ativar Tópicos de Notificação
@@ -44,7 +44,7 @@ Para pagamentos, você deve ativar o tópico:
 ### Passo 4: Verificar Configuração
 
 Após salvar, verifique se:
-- [x] URL do webhook está correta: `https://elegance.saloes.online/api/mercadopago-webhook`
+- [x] URL do webhook está correta: `https://barbanegra.saloes.online/api/mercadopago-webhook`
 - [x] Tipo está definido como **"Webhook"** (não IPN)
 - [x] Tópico **"Pagamentos"** está ativado
 - [x] Status está **"Ativo"**
@@ -83,7 +83,7 @@ node test-webhook.js
 
 ## URLs Importantes
 
-- **Webhook URL**: `https://elegance.saloes.online/api/mercadopago-webhook`
+- **Webhook URL**: `https://barbanegra.saloes.online/api/mercadopago-webhook`
 - **Painel Mercado Pago**: https://www.mercadopago.com.br/developers/panel
 - **Documentação Webhooks**: https://www.mercadopago.com.br/developers/pt/docs/your-integrations/webhooks
 
