@@ -1,7 +1,7 @@
 // API do Mercado Pago para processamento de pagamentos de mensalidade
 
 // Configuração da API do Mercado Pago
-const MERCADOPAGO_ACCESS_TOKEN = import.meta.env.VITE_MERCADOPAGO_ACCESS_TOKEN || process.env.REACT_APP_MERCADOPAGO_ACCESS_TOKEN || 'APP_USR-1711998523725095-082916-c5bc7334e276a11fcda43a5d478ad2a4-89655358';
+const MERCADOPAGO_ACCESS_TOKEN = import.meta.env.VITE_MERCADOPAGO_ACCESS_TOKEN || process.env.REACT_APP_MERCADOPAGO_ACCESS_TOKEN;
 const API_BASE_URL = 'https://api.mercadopago.com';
 
 // Interfaces para tipos do Mercado Pago
