@@ -88,8 +88,8 @@ const ServiceSelector: React.FC<ServiceSelectorProps> = ({
         transition={{ duration: 0.5 }}
         className="text-center"
       >
-        <h2 className="text-2xl font-bold text-gray-900 mb-2">Escolha seus Serviços</h2>
-        <p className="text-gray-600">Selecione os serviços que deseja agendar</p>
+        <h2 className="text-2xl font-bold text-amber-400 mb-2">Escolha seus Serviços</h2>
+        <p className="text-amber-300">Selecione os serviços que deseja agendar</p>
       </motion.div>
 
       {/* Filtros de categoria */}

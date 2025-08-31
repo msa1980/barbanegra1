@@ -277,8 +277,8 @@ const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
         transition={{ duration: 0.5 }}
         className="text-center"
       >
-        <h2 className="text-2xl font-bold text-gray-900 mb-2">Escolha Data e Horário</h2>
-        <p className="text-gray-600">Selecione o melhor dia e horário para você</p>
+        <h2 className="text-2xl font-bold text-amber-400 mb-2">Escolha Data e Horário</h2>
+        <p className="text-amber-300">Selecione o melhor dia e horário para você</p>
       </motion.div>
 
       <div className="grid lg:grid-cols-2 gap-6">

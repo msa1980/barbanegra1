@@ -42,10 +42,10 @@ const PublicBooking = () => {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [salonConfig, setSalonConfig] = useState<SalonConfig>({
-    name: 'Salão Beleza & Estilo',
+    name: 'Barba Negra',
     address: 'Rua das Flores, 123 - Centro',
     phone: '(11) 99999-9999',
-    email: 'contato@salao.com',
+    email: 'contato@barbanegra.com',
     opening_hours: {
       segunda: { open: '08:00', close: '18:00', closed: false },
       terca: { open: '08:00', close: '18:00', closed: false },
@@ -136,10 +136,10 @@ const PublicBooking = () => {
 
       if (data) {
         setSalonConfig({
-          name: data.name || 'Salão Beleza & Estilo',
+          name: data.name || 'Barba Negra',
           address: data.address || 'Rua das Flores, 123 - Centro',
           phone: data.phone || '(11) 99999-9999',
-          email: data.email || 'contato@salao.com',
+          email: data.email || 'contato@barbanegra.com',
           opening_hours: data.opening_hours ? {
             segunda: data.opening_hours.monday || { open: '08:00', close: '18:00', closed: false },
             terca: data.opening_hours.tuesday || { open: '08:00', close: '18:00', closed: false },
@@ -407,27 +407,27 @@ const PublicBooking = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-purple-50 to-pink-50 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-br from-gray-900 to-black flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Carregando...</p>
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-amber-500 mx-auto mb-4"></div>
+          <p className="text-gray-300">Carregando...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-50 to-pink-50">
+    <div className="min-h-screen bg-gradient-to-br from-gray-900 to-black">
       {/* Header */}
-      <div className="bg-white shadow-sm border-b">
+      <div className="bg-black/90 shadow-2xl border-b border-amber-500/30">
         <div className="max-w-4xl mx-auto px-4 py-6">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-purple-600 to-pink-600 rounded-full flex items-center justify-center">
-              <Scissors className="w-5 h-5 text-white" />
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 bg-gradient-to-br from-amber-500 to-yellow-600 rounded-full flex items-center justify-center border-2 border-amber-400">
+              <Scissors className="w-6 h-6 text-black" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">{salonConfig.name}</h1>
-              <p className="text-gray-600">Agende seu horário online</p>
+              <h1 className="text-2xl font-bold bg-gradient-to-r from-amber-400 to-yellow-500 bg-clip-text text-transparent">{salonConfig.name}</h1>
+              <p className="text-gray-300">Agende seu horário online</p>
             </div>
           </div>
         </div>
@@ -438,13 +438,13 @@ const PublicBooking = () => {
         <div className="grid lg:grid-cols-3 gap-8">
           {/* Formulário */}
           <div className="lg:col-span-2">
-            <Card>
+            <Card className="bg-gray-900/80 backdrop-blur-sm border border-amber-500/30 shadow-2xl">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
+                <CardTitle className="flex items-center gap-2 text-amber-400">
                   <Calendar className="w-5 h-5" />
                   Agendar Horário
                 </CardTitle>
-                <CardDescription>
+                <CardDescription className="text-gray-300">
                   Preencha os dados abaixo para agendar seu horário
                 </CardDescription>
               </CardHeader>
@@ -452,14 +452,14 @@ const PublicBooking = () => {
                 <form onSubmit={handleSubmit} className="space-y-6">
                   {/* Dados Pessoais */}
                   <div className="space-y-4">
-                    <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                    <h3 className="text-lg font-semibold text-amber-400 flex items-center gap-2">
                       <User className="w-5 h-5" />
                       Seus Dados
                     </h3>
                     
                     <div className="grid md:grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <Label htmlFor="name">Nome Completo *</Label>
+                        <Label htmlFor="name" className="text-gray-300">Nome Completo *</Label>
                         <Input
                           id="name"
                           type="text"
@@ -467,11 +467,12 @@ const PublicBooking = () => {
                           value={formData.name}
                           onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
                           required
+                          className="bg-gray-800 border-amber-500/30 text-gray-300 placeholder-gray-500"
                         />
                       </div>
                       
                       <div className="space-y-2">
-                        <Label htmlFor="phone">Telefone *</Label>
+                        <Label htmlFor="phone" className="text-gray-300">Telefone *</Label>
                         <Input
                           id="phone"
                           type="tel"
@@ -493,41 +494,43 @@ const PublicBooking = () => {
                           }}
                           maxLength={15}
                           required
+                          className="bg-gray-800 border-amber-500/30 text-gray-300 placeholder-gray-500"
                         />
                       </div>
                     </div>
                     
                     <div className="space-y-2">
-                      <Label htmlFor="email">E-mail</Label>
+                      <Label htmlFor="email" className="text-gray-300">E-mail</Label>
                       <Input
                         id="email"
                         type="email"
                         placeholder="seu@email.com"
                         value={formData.email}
                         onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
+                        className="bg-gray-800 border-amber-500/30 text-gray-300 placeholder-gray-500"
                       />
                     </div>
                   </div>
 
                   {/* Seleção de Funcionário */}
                   <div className="space-y-4">
-                    <h3 className="text-lg font-semibold text-gray-900">Profissional</h3>
+                    <h3 className="text-lg font-semibold text-amber-400">Profissional</h3>
                     <div className="space-y-2">
-                      <Label htmlFor="employee">Escolha o profissional *</Label>
+                      <Label htmlFor="employee" className="text-gray-300">Escolha o profissional *</Label>
                       <Select value={formData.employee_id} onValueChange={(value) => setFormData(prev => ({ ...prev, employee_id: value }))}>
-                        <SelectTrigger>
+                        <SelectTrigger className="bg-gray-800 border-amber-500/30 text-gray-300">
                           <SelectValue placeholder="Selecione um profissional" />
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent className="bg-gray-800 border-amber-500/30">
                           {employees.map((employee) => (
-                            <SelectItem key={employee.id} value={employee.id}>
+                            <SelectItem key={employee.id} value={employee.id} className="text-gray-300 hover:bg-amber-500/20">
                               <div className="flex items-center gap-2">
-                                <div className="w-6 h-6 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-white text-xs font-semibold">
+                                <div className="w-6 h-6 bg-gradient-to-br from-amber-500 to-yellow-600 rounded-full flex items-center justify-center text-black text-xs font-semibold">
                                   {employee.name.split(' ').map(n => n[0]).join('')}
                                 </div>
                                 {employee.name}
                                 {employee.specialties && employee.specialties.length > 0 && (
-                                  <span className="text-xs text-gray-500">• {employee.specialties.join(', ')}</span>
+                                  <span className="text-xs text-gray-400">• {employee.specialties.join(', ')}</span>
                                 )}
                               </div>
                             </SelectItem>
@@ -539,13 +542,13 @@ const PublicBooking = () => {
 
                   {/* Seleção de Serviços */}
                   <div className="space-y-4">
-                    <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                    <h3 className="text-lg font-semibold text-amber-400 flex items-center gap-2">
                       <Scissors className="w-5 h-5" />
                       Serviços
                     </h3>
-                    <div className="grid gap-3 max-h-60 overflow-y-auto border rounded-lg p-4 bg-gray-50">
+                    <div className="grid gap-3 max-h-60 overflow-y-auto border border-amber-500/30 rounded-lg p-4 bg-gray-800/50">
                       {services.map((service) => (
-                        <div key={service.id} className="flex items-center space-x-3 p-3 hover:bg-white rounded-lg transition-colors border border-transparent hover:border-purple-200">
+                        <div key={service.id} className="flex items-center space-x-3 p-3 hover:bg-gray-700/50 rounded-lg transition-colors border border-transparent hover:border-amber-500/50">
                           <input
                             type="checkbox"
                             id={`service-${service.id}`}
@@ -563,19 +566,19 @@ const PublicBooking = () => {
                                 }));
                               }
                             }}
-                            className="w-4 h-4 text-purple-600 border-gray-300 rounded focus:ring-purple-500"
+                            className="w-4 h-4 text-amber-500 border-gray-600 rounded focus:ring-amber-500 bg-gray-700"
                           />
                           <label htmlFor={`service-${service.id}`} className="cursor-pointer flex-1">
                             <div className="flex justify-between items-start">
                               <div>
-                                <span className="font-medium text-gray-900">{service.name}</span>
+                                <span className="font-medium text-gray-200">{service.name}</span>
                                 {service.description && (
-                                  <p className="text-sm text-gray-600 mt-1">{service.description}</p>
+                                  <p className="text-sm text-gray-400 mt-1">{service.description}</p>
                                 )}
                               </div>
                               <div className="text-right ml-4">
-                                <span className="font-semibold text-purple-600">{formatPrice(service.price)}</span>
-                                <p className="text-xs text-gray-500">{service.duration_minutes}min</p>
+                                <span className="font-semibold text-amber-400">{formatPrice(service.price)}</span>
+                                <p className="text-xs text-gray-400">{service.duration_minutes}min</p>
                               </div>
                             </div>
                           </label>
@@ -587,14 +590,14 @@ const PublicBooking = () => {
 
                   {/* Data e Hora */}
                   <div className="space-y-4">
-                    <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                    <h3 className="text-lg font-semibold text-amber-400 flex items-center gap-2">
                       <Clock className="w-5 h-5" />
                       Data e Horário
                     </h3>
                     
                     <div className="grid md:grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <Label htmlFor="date">Data *</Label>
+                        <Label htmlFor="date" className="text-gray-300">Data *</Label>
                         <Input
                           id="date"
                           type="date"
@@ -602,30 +605,31 @@ const PublicBooking = () => {
                           onChange={(e) => setFormData(prev => ({ ...prev, appointment_date: e.target.value }))}
                           min={new Date().toISOString().split('T')[0]}
                           required
+                          className="bg-gray-800 border-amber-500/30 text-gray-300 placeholder-gray-500"
                         />
                       </div>
                       
                       <div className="space-y-2 time-picker-container">
-                        <Label htmlFor="time">Horário *</Label>
+                        <Label htmlFor="time" className="text-gray-300">Horário *</Label>
                         <div className="relative">
                           <Button
                             type="button"
                             variant="outline"
-                            className="w-full justify-start text-left font-normal"
+                            className="w-full justify-start text-left font-normal bg-gray-800 border-amber-500/30 text-gray-300 hover:bg-amber-500/20"
                             onClick={() => setShowTimePicker(!showTimePicker)}
                           >
                             <Clock className="mr-2 h-4 w-4" />
                             {formData.appointment_time || "Selecione o horário"}
                           </Button>
                           {showTimePicker && (
-                            <div className="absolute z-10 mt-1 w-full bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-y-auto">
+                            <div className="absolute z-10 mt-1 w-full bg-gray-800 border border-amber-500/30 rounded-md shadow-2xl max-h-60 overflow-y-auto">
                               {formData.employee_id && formData.appointment_date ? (
                                 availableTimeSlots.length > 0 ? (
                                   availableTimeSlots.map((timeString) => (
                                     <button
                                       key={timeString}
                                       type="button"
-                                      className="w-full px-3 py-2 text-left hover:bg-gray-100 focus:bg-gray-100 focus:outline-none"
+                                      className="w-full px-3 py-2 text-left hover:bg-amber-500/20 focus:bg-amber-500/20 focus:outline-none text-gray-300"
                                       onClick={() => {
                                         setFormData(prev => ({ ...prev, appointment_time: timeString }));
                                         setShowTimePicker(false);
@@ -635,14 +639,14 @@ const PublicBooking = () => {
                                     </button>
                                   ))
                                 ) : (
-                                  <div className="px-3 py-4 text-center text-gray-500">
+                                  <div className="px-3 py-4 text-center text-gray-400">
                                     <Clock className="w-6 h-6 mx-auto mb-2 opacity-50" />
                                     <p className="text-sm">Nenhum horário disponível</p>
                                     <p className="text-xs">para este profissional nesta data</p>
                                   </div>
                                 )
                               ) : (
-                                <div className="px-3 py-4 text-center text-gray-500">
+                                <div className="px-3 py-4 text-center text-gray-400">
                                   <User className="w-6 h-6 mx-auto mb-2 opacity-50" />
                                   <p className="text-sm">Selecione um profissional</p>
                                   <p className="text-xs">e uma data primeiro</p>
@@ -651,7 +655,7 @@ const PublicBooking = () => {
                             </div>
                           )}
                         </div>
-                        <p className="text-xs text-gray-500">
+                        <p className="text-xs text-gray-400">
                           {formData.employee_id && formData.appointment_date ? (
                             (() => {
                               const employee = employees.find(emp => emp.id === formData.employee_id);
@@ -674,20 +678,20 @@ const PublicBooking = () => {
 
                   {/* Observações */}
                   <div className="space-y-2">
-                    <Label htmlFor="notes">Observações</Label>
+                    <Label htmlFor="notes" className="text-gray-300">Observações</Label>
                     <Textarea
                       id="notes"
                       placeholder="Alguma observação especial sobre o agendamento..."
                       value={formData.notes}
                       onChange={(e) => setFormData(prev => ({ ...prev, notes: e.target.value }))}
                       rows={3}
-                      className="resize-none"
+                      className="resize-none bg-gray-800 border-amber-500/30 text-gray-300 placeholder-gray-500"
                     />
                   </div>
 
                   <Button 
                     type="submit" 
-                    className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700"
+                    className="w-full bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-600 hover:to-yellow-700 text-black font-bold"
                     disabled={submitting}
                   >
                     {submitting ? 'Agendando...' : 'Agendar Horário'}
@@ -701,29 +705,29 @@ const PublicBooking = () => {
           <div className="space-y-6">
             {/* Resumo do Agendamento */}
             {(formData.service_ids.length > 0 || formData.appointment_date || formData.appointment_time) && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">Resumo do Agendamento</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
+                          <Card className="bg-gray-900/80 backdrop-blur-sm border border-amber-500/30 shadow-2xl">
+              <CardHeader>
+                <CardTitle className="text-lg text-amber-400">Resumo do Agendamento</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
                   {formData.service_ids.length > 0 && (
                     <div>
-                      <h4 className="font-medium text-gray-900 mb-2">Serviços Selecionados:</h4>
+                      <h4 className="font-medium text-gray-200 mb-2">Serviços Selecionados:</h4>
                       <div className="space-y-2">
                         {formData.service_ids.map(serviceId => {
                           const service = services.find(s => s.id === serviceId);
                           return service ? (
                             <div key={serviceId} className="flex justify-between text-sm">
                               <span>{service.name}</span>
-                              <span className="font-medium">{formatPrice(service.price)}</span>
+                              <span className="font-medium text-gray-300">{formatPrice(service.price)}</span>
                             </div>
                           ) : null;
                         })}
-                        <div className="border-t pt-2 flex justify-between font-semibold">
+                        <div className="border-t border-amber-500/30 pt-2 flex justify-between font-semibold">
                           <span>Total:</span>
-                          <span className="text-purple-600">{formatPrice(calculateTotalPrice())}</span>
+                          <span className="text-amber-400">{formatPrice(calculateTotalPrice())}</span>
                         </div>
-                        <div className="text-xs text-gray-500">
+                        <div className="text-xs text-gray-400">
                           Duração estimada: {calculateTotalDuration()} minutos
                         </div>
                       </div>
@@ -732,8 +736,8 @@ const PublicBooking = () => {
                   
                   {(formData.appointment_date || formData.appointment_time) && (
                     <div>
-                      <h4 className="font-medium text-gray-900">Data e Horário:</h4>
-                      <p className="text-sm text-gray-600">
+                                        <h4 className="font-medium text-gray-200">Data e Horário:</h4>
+                  <p className="text-sm text-gray-300">
                         {formData.appointment_date && formData.appointment_time 
                           ? `${formatDateOnlyBR(formData.appointment_date)}, ${formData.appointment_time}`
                           : formData.appointment_date 
@@ -748,45 +752,45 @@ const PublicBooking = () => {
             )}
 
             {/* Informações do Salão */}
-            <Card>
+            <Card className="bg-gray-900/80 backdrop-blur-sm border border-amber-500/30 shadow-2xl">
               <CardHeader>
-                <CardTitle className="text-lg flex items-center gap-2">
+                <CardTitle className="text-lg flex items-center gap-2 text-amber-400">
                   <MapPin className="w-5 h-5" />
                   Nosso Salão
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className="flex items-start gap-3">
-                  <MapPin className="w-4 h-4 text-gray-500 mt-0.5" />
+                  <MapPin className="w-4 h-4 text-amber-400 mt-0.5" />
                   <div>
-                    <p className="text-sm font-medium">Endereço:</p>
-                    <p className="text-sm text-gray-600">{salonConfig.address}</p>
+                    <p className="text-sm font-medium text-gray-200">Endereço:</p>
+                    <p className="text-sm text-gray-300">{salonConfig.address}</p>
                   </div>
                 </div>
                 
                 <div className="flex items-start gap-3">
-                  <Phone className="w-4 h-4 text-gray-500 mt-0.5" />
+                  <Phone className="w-4 h-4 text-amber-400 mt-0.5" />
                   <div>
-                    <p className="text-sm font-medium">Telefone:</p>
-                    <p className="text-sm text-gray-600">{salonConfig.phone}</p>
+                    <p className="text-sm font-medium text-gray-200">Telefone:</p>
+                    <p className="text-sm text-gray-300">{salonConfig.phone}</p>
                   </div>
                 </div>
                 
                 <div className="flex items-start gap-3">
-                  <Clock className="w-4 h-4 text-gray-500 mt-0.5" />
+                  <Clock className="w-4 h-4 text-amber-400 mt-0.5" />
                   <div>
-                    <p className="text-sm font-medium">Horário de Funcionamento:</p>
-                    <p className="text-sm text-gray-600">Segunda a Sexta: {salonConfig.opening_hours.segunda?.open || '08:00'} - {salonConfig.opening_hours.segunda?.close || '18:00'}</p>
-                    <p className="text-sm text-gray-600">Sábado: {salonConfig.opening_hours.sabado?.open || '08:00'} - {salonConfig.opening_hours.sabado?.close || '16:00'}</p>
+                    <p className="text-sm font-medium text-gray-200">Horário de Funcionamento:</p>
+                    <p className="text-sm text-gray-300">Segunda a Sexta: {salonConfig.opening_hours.segunda?.open || '08:00'} - {salonConfig.opening_hours.segunda?.close || '18:00'}</p>
+                    <p className="text-sm text-gray-300">Sábado: {salonConfig.opening_hours.sabado?.open || '08:00'} - {salonConfig.sabado?.close || '16:00'}</p>
                   </div>
                 </div>
               </CardContent>
             </Card>
 
             {/* Avaliações */}
-            <Card>
+            <Card className="bg-gray-900/80 backdrop-blur-sm border border-amber-500/30 shadow-2xl">
               <CardHeader>
-                <CardTitle className="text-lg flex items-center gap-2">
+                <CardTitle className="text-lg flex items-center gap-2 text-amber-400">
                   <Star className="w-5 h-5" />
                   Avaliações
                 </CardTitle>
@@ -799,12 +803,12 @@ const PublicBooking = () => {
                     ))}
                   </div>
                   <span className="text-sm font-medium">4.9/5</span>
-                  <span className="text-sm text-gray-500">(127 avaliações)</span>
+                                          <span className="text-sm text-gray-400">(127 avaliações)</span>
                 </div>
-                <p className="text-sm text-gray-600">
-                  "Excelente atendimento e profissionais qualificados. Sempre saio satisfeita!"
+                <p className="text-sm text-gray-300">
+                  "Excelente atendimento e profissionais qualificados. Sempre saio satisfeito!"
                 </p>
-                <p className="text-xs text-gray-500 mt-2">- Maria S.</p>
+                <p className="text-xs text-gray-400 mt-2">- João M.</p>
               </CardContent>
             </Card>
           </div>

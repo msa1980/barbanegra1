@@ -1,0 +1,34 @@
+<svg width="120" height="120" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="barba-negra" x="0" y="0" width="120" height="120" patternUnits="userSpaceOnUse">
+      <!-- Círculos de fundo -->
+      <circle cx="30" cy="30" r="2" fill="#fbbf24" fill-opacity="0.15"/>
+      <circle cx="90" cy="30" r="2" fill="#fbbf24" fill-opacity="0.15"/>
+      <circle cx="30" cy="90" r="2" fill="#fbbf24" fill-opacity="0.15"/>
+      <circle cx="90" cy="90" r="2" fill="#fbbf24" fill-opacity="0.15"/>
+      
+      <!-- Elementos de barbearia -->
+      <g fill="#fbbf24" fill-opacity="0.1">
+        <!-- Tesoura estilizada -->
+        <path d="M60 20 L65 25 L70 20 L65 15 Z"/>
+        <path d="M60 100 L65 95 L70 100 L65 105 Z"/>
+        
+        <!-- Pincel de barba -->
+        <rect x="15" y="55" width="8" height="2" rx="1"/>
+        <rect x="15" y="58" width="8" height="2" rx="1"/>
+        <rect x="15" y="61" width="8" height="2" rx="1"/>
+        
+        <rect x="97" y="55" width="8" height="2" rx="1"/>
+        <rect x="97" y="58" width="8" height="2" rx="1"/>
+        <rect x="97" y="61" width="8" height="2" rx="1"/>
+        
+        <!-- Coroa estilizada -->
+        <path d="M45 40 L50 35 L55 40 L52 38 L48 38 Z"/>
+        <path d="M65 40 L70 35 L75 40 L72 38 L68 38 Z"/>
+      </g>
+    </pattern>
+  </defs>
+  
+  <rect width="100%" height="100%" fill="url(#barba-negra)"/>
+</svg>
+

@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Calendar, Eye, User, Phone, Mail, MapPin, Star, Clock, LogOut, Search } from 'lucide-react';
+import { Sparkles, Calendar, Eye, User, Phone, Mail, MapPin, Star, Clock, LogOut, Search, Crown, Scissors } from 'lucide-react';
 import ServiceSelector from '@/components/ServiceSelector';
 import InteractiveCalendar from '@/components/InteractiveCalendar';
 import AppointmentViewer from '@/components/AppointmentViewer';
@@ -249,7 +249,7 @@ const EnhancedBooking = () => {
 
       if (data) {
         // Priorizar horários de agendamento se configurados, senão usar horários gerais
-        const openingHours = data.opening_hours || {};
+        const openingHours = (data.opening_hours as any) || {};
         const hoursToUse = (openingHours.booking_hours_configured && openingHours.booking_hours) 
           ? openingHours.booking_hours 
           : openingHours;
@@ -297,7 +297,7 @@ const EnhancedBooking = () => {
       
       // Processar funcionários
       if (employeesResult.status === 'fulfilled' && !employeesResult.value.error) {
-        setEmployees(employeesResult.value.data || []);
+        setEmployees((employeesResult.value.data || []) as unknown as Employee[]);
       } else {
         setEmployees([{
           id: '1',
@@ -714,13 +714,28 @@ const EnhancedBooking = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-blue-50">
+    <div className="min-h-screen bg-gradient-to-br from-gray-700 via-gray-600 to-gray-800 relative">
+      {/* Background pattern */}
+      <div 
+        className="absolute inset-0 opacity-15 pointer-events-none"
+        style={{
+          backgroundImage: `url('/src/assets/barba-negra-pattern.svg')`,
+          backgroundSize: '400px 400px',
+          backgroundRepeat: 'repeat'
+        }}
+      ></div>
+      
+      {/* Floating elements for visual appeal */}
+      <div className="absolute top-10 sm:top-20 left-5 sm:left-10 w-12 sm:w-20 h-12 sm:h-20 bg-amber-400/30 rounded-full blur-xl animate-pulse"></div>
+      <div className="absolute top-20 sm:top-40 right-10 sm:right-20 w-20 sm:w-32 h-20 sm:h-32 bg-yellow-500/20 rounded-full blur-2xl animate-bounce" style={{animationDuration: '3s'}}></div>
+      <div className="absolute bottom-10 sm:bottom-20 left-10 sm:left-20 w-10 sm:w-16 h-10 sm:h-16 bg-amber-300/40 rounded-full blur-lg animate-pulse" style={{animationDelay: '1s'}}></div>
+      
       {/* Header com animação de entrada */}
       <motion.div
         initial={{ opacity: 0, y: -50 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.8 }}
-        className="bg-white shadow-lg border-b"
+        className="bg-gray-800/90 backdrop-blur-lg shadow-2xl border-b border-amber-500/30 relative z-10"
       >
         <div className="container mx-auto px-4 py-6">
           <div className="flex items-center justify-between">
@@ -738,8 +753,13 @@ const EnhancedBooking = () => {
                     className="w-16 h-16 object-contain rounded-full"
                   />
                 ) : (
-                  <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-r from-purple-600 to-pink-600 rounded-full">
-                    <Sparkles className="w-8 h-8 text-white" />
+                  <div className="relative">
+                    <div className="absolute inset-0 bg-gradient-to-r from-amber-400 to-yellow-500 rounded-full blur-lg opacity-75 animate-pulse"></div>
+                    <div className="relative inline-flex items-center justify-center w-16 h-16 bg-gradient-to-r from-amber-500 to-yellow-600 rounded-full shadow-lg">
+                      <Scissors className="w-8 h-8 text-black" />
+                      <Crown className="absolute -top-2 -right-2 h-4 w-4 text-amber-300 animate-pulse" />
+                      <Sparkles className="absolute -top-1 -left-1 h-3 w-3 text-yellow-300 animate-spin" style={{animationDuration: '3s'}} />
+                    </div>
                   </div>
                 )}
               </motion.div>
@@ -748,7 +768,7 @@ const EnhancedBooking = () => {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.5, delay: 0.4 }}
-                  className="text-4xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent mb-2"
+                  className="text-4xl font-bold bg-gradient-to-r from-amber-400 to-yellow-500 bg-clip-text text-transparent mb-2"
                 >
                   {salonConfig.name}
                 </motion.h1>
@@ -756,9 +776,9 @@ const EnhancedBooking = () => {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.5, delay: 0.6 }}
-                  className="text-gray-600 text-lg"
+                  className="text-gray-100 text-lg"
                 >
-                  Agende seus serviços de beleza com facilidade
+                  Agende seus serviços de barbearia com facilidade
                 </motion.p>
               </div>
             </div>
@@ -771,7 +791,7 @@ const EnhancedBooking = () => {
                 <Button
                   onClick={handleLogout}
                   variant="outline"
-                  className="flex items-center gap-2 hover:bg-red-50 hover:border-red-300 hover:text-red-600"
+                  className="flex items-center gap-2 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-600 text-amber-400 border-amber-500/30"
                 >
                   <LogOut className="w-4 h-4" />
                   Sair
@@ -780,7 +800,7 @@ const EnhancedBooking = () => {
                 <Button
                   onClick={() => navigate('/public-login')}
                   variant="outline"
-                  className="flex items-center gap-2 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-600"
+                  className="flex items-center gap-2 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-600 text-white border-amber-500/30"
                 >
                   <User className="w-4 h-4" />
                   Fazer Login
@@ -825,8 +845,6 @@ const EnhancedBooking = () => {
                   onTimeSelect={handleTimeSelect}
                   onEmployeeSelect={handleEmployeeSelect}
                   employees={employees}
-                  services={services}
-                  selectedServices={formData.service_ids}
                 />
                 
                 <Card>
@@ -897,8 +915,8 @@ const EnhancedBooking = () => {
 
                     {/* Indicador de dados preenchidos */}
                     {selectedCustomer && (
-                      <div className="bg-green-50 border border-green-200 rounded-md p-3">
-                        <div className="flex items-center gap-2 text-green-800">
+                      <div className="bg-amber-50 border border-amber-200 rounded-md p-3">
+                        <div className="flex items-center gap-2 text-amber-800">
                           <User className="h-4 w-4" />
                           <span className="font-medium">Dados preenchidos automaticamente:</span>
                           <span>{selectedCustomer.name}</span>
@@ -921,7 +939,7 @@ const EnhancedBooking = () => {
                         }}
                         placeholder="Nome do cliente"
                         required
-                        className={selectedCustomer ? 'bg-green-50 border-green-200' : ''}
+                        className={selectedCustomer ? 'bg-amber-50 border-amber-200' : ''}
                       />
                     </div>
                     <div>
@@ -951,7 +969,7 @@ const EnhancedBooking = () => {
                         placeholder="(00) 00000-0000"
                         maxLength={15}
                         required
-                        className={selectedCustomer ? 'bg-green-50 border-green-200' : ''}
+                        className={selectedCustomer ? 'bg-rose-50 border-rose-200' : ''}
                       />
                     </div>
                     <div>
@@ -968,7 +986,7 @@ const EnhancedBooking = () => {
                           }
                         }}
                         placeholder="email@exemplo.com"
-                        className={selectedCustomer ? 'bg-green-50 border-green-200' : ''}
+                        className={selectedCustomer ? 'bg-rose-50 border-rose-200' : ''}
                       />
                     </div>
                     <div>
@@ -990,7 +1008,7 @@ const EnhancedBooking = () => {
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.5 }}
-                    className="bg-gradient-to-r from-green-50 to-blue-50 p-6 rounded-lg border border-green-200"
+                    className="bg-gradient-to-r from-rose-50 to-pink-50 p-6 rounded-lg border border-rose-200"
                   >
                     <h3 className="text-xl font-bold text-gray-900 mb-4">Resumo do Agendamento</h3>
                     <div className="grid md:grid-cols-2 gap-6">
@@ -1019,7 +1037,7 @@ const EnhancedBooking = () => {
                           })}
                           <div className="border-t pt-2 flex justify-between font-bold">
                             <span>Total:</span>
-                            <span className="text-green-600">{formatPrice(calculateTotalPrice())}</span>
+                            <span className="text-amber-600">{formatPrice(calculateTotalPrice())}</span>
                           </div>
                           <p className="text-xs text-gray-500">Duração: {calculateTotalDuration()} minutos</p>
                         </div>
@@ -1028,7 +1046,7 @@ const EnhancedBooking = () => {
                     
                     <Button 
                       type="submit" 
-                      className="w-full mt-6 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-lg py-3"
+                      className="w-full mt-6 bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-700 hover:to-yellow-700 text-lg py-3"
                       disabled={submitting}
                     >
                       {submitting ? 'Agendando...' : 'Confirmar Agendamento'}
@@ -1056,34 +1074,34 @@ const EnhancedBooking = () => {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.5, delay: 1 }}
-        className="bg-white border-t mt-16"
+        className="bg-gray-800/90 border-t border-amber-500/30 mt-16"
       >
         <div className="container mx-auto px-4 py-8">
           <div className="grid md:grid-cols-3 gap-8">
             <div className="text-center md:text-left">
-              <h3 className="font-semibold text-gray-900 mb-2 flex items-center gap-2">
+              <h3 className="font-semibold text-amber-400 mb-2 flex items-center gap-2">
                 <MapPin className="w-4 h-4" />
                 Localização
               </h3>
-              <p className="text-gray-600 text-sm">{salonConfig.address || 'Rua das Flores, 123 - Centro'}</p>
+              <p className="text-amber-300 text-sm">{salonConfig.address || 'Rua das Flores, 123 - Centro'}</p>
             </div>
             <div className="text-center">
-              <h3 className="font-semibold text-gray-900 mb-2 flex items-center justify-center gap-2">
+              <h3 className="font-semibold text-amber-400 mb-2 flex items-center justify-center gap-2">
                 <Phone className="w-4 h-4" />
                 Contato
               </h3>
-              <p className="text-gray-600 text-sm">{salonConfig.phone || '(11) 99999-9999'}</p>
+              <p className="text-amber-300 text-sm">{salonConfig.phone || '(11) 99999-9999'}</p>
             </div>
 
           </div>
           <div className="text-center mt-8 pt-8 border-t">
             <div className="mb-4">
-              <h3 className="font-semibold text-gray-900 mb-3">Avalie nosso atendimento</h3>
+              <h3 className="font-semibold text-amber-400 mb-3">Avalie nosso atendimento</h3>
               <div className="flex items-center justify-center gap-2 mb-2">
                 {[1, 2, 3, 4, 5].map((star) => (
                   <Star key={star} className="w-5 h-5 fill-yellow-400 text-yellow-400" />
                 ))}
-                <span className="text-sm text-gray-600 ml-2">{averageRating}/5 ({totalRatings} avaliações)</span>
+                <span className="text-sm text-gray-100 ml-2">{averageRating}/5 ({totalRatings} avaliações)</span>
               </div>
               
               {user && !hasUserRated && (
@@ -1091,35 +1109,38 @@ const EnhancedBooking = () => {
                   {!showRatingForm ? (
                     <Button 
                       onClick={() => setShowRatingForm(true)}
-                      className="bg-pink-600 hover:bg-pink-700 text-white"
+                      className="bg-amber-600 hover:bg-amber-700 text-white"
                     >
                       Avaliar Salão
                     </Button>
                   ) : (
-                    <div className="bg-gray-50 p-4 rounded-lg max-w-md mx-auto">
+                    <div className="bg-gray-700 p-4 rounded-lg max-w-md mx-auto">
                       <div className="mb-3">
-                        <Label className="text-sm font-medium">Sua avaliação:</Label>
+                        <Label className="text-sm font-medium text-white">Sua avaliação:</Label>
                         <div className="flex items-center justify-center gap-1 mt-2">
-                          {[1, 2, 3, 4, 5].map((star) => (
-                            <button
-                              key={star}
-                              onClick={() => setUserRating(star)}
-                              className="transition-colors"
-                            >
-                              <Star 
-                                className={`w-6 h-6 ${
-                                  star <= userRating 
-                                    ? 'fill-yellow-400 text-yellow-400' 
-                                    : 'text-gray-300 hover:text-yellow-400'
-                                }`} 
-                              />
-                            </button>
-                          ))}
+                          {[1, 2, 3, 4, 5].map((star) => {
+                            const isSelected = star <= userRating;
+                            return (
+                              <button
+                                key={star}
+                                onClick={() => setUserRating(star)}
+                                className="transition-colors"
+                              >
+                                <Star 
+                                  className={`w-6 h-6 ${
+                                    isSelected
+                                      ? 'fill-yellow-400 text-yellow-400' 
+                                      : 'text-gray-100 hover:text-yellow-400'
+                                  }`} 
+                                />
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
                       
                       <div className="mb-3">
-                        <Label className="text-sm font-medium">Comentário (opcional):</Label>
+                        <Label className="text-sm font-medium text-white">Comentário (opcional):</Label>
                         <Textarea
                           value={userComment}
                           onChange={(e) => setUserComment(e.target.value)}
@@ -1133,7 +1154,7 @@ const EnhancedBooking = () => {
                         <Button
                           onClick={submitRating}
                           disabled={!userRating}
-                          className="bg-pink-600 hover:bg-pink-700 text-white text-sm"
+                          className="bg-amber-600 hover:bg-amber-700 text-white text-sm"
                         >
                           Enviar Avaliação
                         </Button>
@@ -1155,14 +1176,14 @@ const EnhancedBooking = () => {
               )}
               
               {user && hasUserRated && (
-                <p className="text-sm text-gray-600 mt-2">Obrigado por sua avaliação!</p>
+                <p className="text-sm text-gray-300 mt-2">Obrigado por sua avaliação!</p>
               )}
               
               {!user && (
-                <p className="text-sm text-gray-600 mt-2">Faça login para avaliar nosso atendimento</p>
+                <p className="text-sm text-gray-100 mt-2">Faça login para avaliar nosso atendimento</p>
               )}
             </div>
-            <p className="text-gray-500 text-sm">© 2024 {salonConfig.name || 'Beauty Salon'}. Todos os direitos reservados.</p>
+            <p className="text-gray-400 text-sm">© 2024 {salonConfig.name || 'Beauty Salon'}. Todos os direitos reservados.</p>
           </div>
         </div>
       </motion.footer>
