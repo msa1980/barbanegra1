@@ -14,6 +14,16 @@ async function checkPaymentStatus(paymentId) {
   try {
     console.log(`[WEBHOOK] Verificando pagamento ${paymentId}`);
     
+    // Verificar se é um ID de teste comum
+    if (paymentId === '123456' || paymentId === 'test' || paymentId.toString().startsWith('test_')) {
+      console.log(`[WEBHOOK] ID de teste detectado: ${paymentId}`);
+      return {
+        id: paymentId,
+        status: 'test_payment',
+        message: 'Este é um ID de teste. Configure o webhook no painel do Mercado Pago para receber IDs reais.'
+      };
+    }
+    
     const response = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
       method: 'GET',
       headers: {
@@ -23,7 +33,18 @@ async function checkPaymentStatus(paymentId) {
     });
 
     if (!response.ok) {
-      console.error(`[WEBHOOK] Erro na API do Mercado Pago: ${response.status}`);
+      const errorText = await response.text();
+      console.error(`[WEBHOOK] Erro na API do Mercado Pago: ${response.status} - ${errorText}`);
+      
+      // Se for erro 404, provavelmente é um ID inválido
+      if (response.status === 404) {
+        return {
+          id: paymentId,
+          status: 'not_found',
+          message: `Pagamento ${paymentId} não encontrado. Verifique se o ID está correto.`
+        };
+      }
+      
       return null;
     }
 
@@ -119,6 +140,29 @@ export default async function handler(req, res) {
         if (!paymentData) {
           console.log('[WEBHOOK] Erro ao obter dados do pagamento');
           return res.status(500).json({ error: 'Failed to get payment data' });
+        }
+        
+        // Lidar com IDs de teste
+        if (paymentData.status === 'test_payment') {
+          console.log('[WEBHOOK] ID de teste recebido');
+          return res.status(200).json({
+            message: 'Test payment ID received',
+            payment_id: paymentId,
+            status: 'test_payment',
+            info: paymentData.message,
+            note: 'Configure o webhook no painel do Mercado Pago para receber notificações reais'
+          });
+        }
+        
+        // Lidar com pagamentos não encontrados
+        if (paymentData.status === 'not_found') {
+          console.log('[WEBHOOK] Pagamento não encontrado');
+          return res.status(404).json({
+            message: 'Payment not found',
+            payment_id: paymentId,
+            status: 'not_found',
+            info: paymentData.message
+          });
         }
         
         // Se o pagamento foi aprovado, salvar no banco
