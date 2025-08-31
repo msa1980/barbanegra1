@@ -1,5 +1,5 @@
-// Webhook V6 - Estrutura padrão do Vercel (CommonJS)
-const { createClient } = require('@supabase/supabase-js');
+// Webhook V7 - Estrutura padrão do Vercel (ES Modules)
+import { createClient } from '@supabase/supabase-js';
 
 // Configuração do Supabase
 const supabaseUrl = process.env.VITE_SUPABASE_URL || 'https://hfrlcolvnqhombilvulh.supabase.co';
@@ -70,7 +70,7 @@ async function saveApprovedPayment(paymentData) {
   }
 }
 
-module.exports = async function handler(req, res) {
+export default async function handler(req, res) {
   // Configurar CORS
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');

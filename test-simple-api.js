@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const baseUrl = 'https://elegance1-9f3eimnui-marcelos-projects-5557eeb7.vercel.app';
+const baseUrl = 'https://elegance1-5kr9d0m5q-marcelos-projects-5557eeb7.vercel.app';
 
 async function testSimpleAPI() {
   console.log('Testando API simples...');

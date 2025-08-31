@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const WEBHOOK_URL = 'https://elegance.saloes.online/api/mercadopago-webhook';
+const WEBHOOK_URL = 'https://elegance1.vercel.app/api/mercadopago-webhook';
 
 async function testWebhook() {
   console.log('=== TESTE DO WEBHOOK MERCADO PAGO V5 ===\n');
