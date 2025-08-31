@@ -53,6 +53,7 @@ export interface MercadoPagoPreference {
     quantity: number;
     currency_id: string;
     unit_price: number;
+    category_id?: string;
   }>;
   payer?: {
     name?: string;
@@ -281,7 +282,8 @@ export async function createMonthlyFeePreference(customerData: {
           description: 'Pagamento mensal para acesso ao sistema de gerenciamento',
           quantity: 1,
           currency_id: 'BRL',
-          unit_price: monthlyFeeAmount
+          unit_price: monthlyFeeAmount,
+          category_id: 'services'
         }
       ],
       payer: {
@@ -339,7 +341,8 @@ export async function createMonthlyFeePreference(customerData: {
             description: 'Pagamento mensal para acesso ao sistema de gerenciamento',
             quantity: 1,
             currency_id: 'BRL',
-            unit_price: monthlyFeeAmount
+            unit_price: monthlyFeeAmount,
+            category_id: 'services'
           }
         ],
         init_point: null, // Será redirecionado para checkout local

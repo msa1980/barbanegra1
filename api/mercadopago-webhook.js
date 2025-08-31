@@ -13,6 +13,17 @@ const MERCADOPAGO_ACCESS_TOKEN = process.env.VITE_MERCADOPAGO_ACCESS_TOKEN || pr
 async function checkPaymentStatus(paymentId) {
   try {
     console.log(`[WEBHOOK] Verificando pagamento ${paymentId}`);
+    console.log(`[WEBHOOK] Token disponível: ${MERCADOPAGO_ACCESS_TOKEN ? 'SIM' : 'NÃO'}`);
+    console.log(`[WEBHOOK] Token length: ${MERCADOPAGO_ACCESS_TOKEN ? MERCADOPAGO_ACCESS_TOKEN.length : 0}`);
+    
+    if (!MERCADOPAGO_ACCESS_TOKEN) {
+      console.error('[WEBHOOK] Token do Mercado Pago não encontrado!');
+      console.error('[WEBHOOK] Variáveis de ambiente disponíveis:', {
+        VITE_MERCADOPAGO_ACCESS_TOKEN: process.env.VITE_MERCADOPAGO_ACCESS_TOKEN ? 'DEFINIDA' : 'NÃO DEFINIDA',
+        REACT_APP_MERCADOPAGO_ACCESS_TOKEN: process.env.REACT_APP_MERCADOPAGO_ACCESS_TOKEN ? 'DEFINIDA' : 'NÃO DEFINIDA'
+      });
+      return null;
+    }
     
     // Verificar se é um ID de teste comum
     if (paymentId === '123456' || paymentId === 'test' || paymentId.toString().startsWith('test_')) {
@@ -35,6 +46,11 @@ async function checkPaymentStatus(paymentId) {
     if (!response.ok) {
       const errorText = await response.text();
       console.error(`[WEBHOOK] Erro na API do Mercado Pago: ${response.status} - ${errorText}`);
+      console.error(`[WEBHOOK] Headers da requisição:`, {
+        'Authorization': `Bearer ${MERCADOPAGO_ACCESS_TOKEN ? MERCADOPAGO_ACCESS_TOKEN.substring(0, 20) + '...' : 'NENHUM'}`,
+        'Content-Type': 'application/json'
+      });
+      console.error(`[WEBHOOK] URL da requisição: https://api.mercadopago.com/v1/payments/${paymentId}`);
       
       // Se for erro 404, provavelmente é um ID inválido
       if (response.status === 404) {
@@ -42,6 +58,15 @@ async function checkPaymentStatus(paymentId) {
           id: paymentId,
           status: 'not_found',
           message: `Pagamento ${paymentId} não encontrado. Verifique se o ID está correto.`
+        };
+      }
+      
+      // Se for erro 401, problema de autenticação
+      if (response.status === 401) {
+        return {
+          id: paymentId,
+          status: 'unauthorized',
+          message: `Token de acesso inválido ou expirado. Verifique as configurações do Mercado Pago.`
         };
       }
       
@@ -391,6 +416,17 @@ export default async function handler(req, res) {
             message: 'Payment not found',
             payment_id: paymentId,
             status: 'not_found',
+            info: paymentData.message
+          });
+        }
+        
+        // Lidar com problemas de autenticação
+        if (paymentData.status === 'unauthorized') {
+          console.log('[WEBHOOK] Problema de autenticação com Mercado Pago');
+          return res.status(401).json({
+            message: 'Unauthorized access to Mercado Pago API',
+            payment_id: paymentId,
+            status: 'unauthorized',
             info: paymentData.message
           });
         }

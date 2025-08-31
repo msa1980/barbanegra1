@@ -88,8 +88,8 @@ async function testWebhook() {
     console.log('Payment ID:', mockPaymentData.id);
     console.log('External Reference:', mockPaymentData.external_reference);
     
-    // Usar um ID de pagamento real que já existe no sistema
-    const realPaymentId = '124294070818'; // ID mais recente do banco
+    // Usar o ID de pagamento real do problema reportado
+    const realPaymentId = '124389279636'; // ID do pagamento que não foi processado
     
     // Simular notificação do Mercado Pago
     const notificationData = {
