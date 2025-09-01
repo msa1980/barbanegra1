@@ -55,8 +55,9 @@ const ServiceSelector: React.FC<ServiceSelectorProps> = ({
       'Cabelo': 45,
       'Sobrancelha': 15,
       'Barba': 30,
-      'Unha': 60,
-      'Pele': 90,
+      'Unhas': 30,
+      'Estética': 60,
+      'Depilação': 30,
       'Outros': 30
     };
     
@@ -262,7 +263,7 @@ const ServiceSelector: React.FC<ServiceSelectorProps> = ({
               <div className="text-xs text-gray-500">
                 Duração total: {selectedServices.reduce((total, serviceId) => {
                   const service = services.find(s => s.id === serviceId);
-                  return total + (service?.duration_minutes || 0);
+                  return total + (service ? getDefaultDuration(service) : 0);
                 }, 0)} minutos
               </div>
             </div>

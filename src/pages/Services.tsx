@@ -16,7 +16,8 @@ interface Service {
   name: string;
   description?: string;
   price: number;
-  duration_minutes: number;
+  duration_minutes?: number;
+  duration?: number;
   category?: string;
   created_at: string;
 }
@@ -96,7 +97,7 @@ const Services = () => {
         name: formData.name.trim(),
         description: formData.description.trim(),
         price: parseFloat(formData.price),
-        duration_minutes: parseInt(formData.duration),
+        duration_minutes: parseInt(formData.duration), // Corrigido para usar 'duration_minutes'
         category: formData.category.trim()
       };
 
@@ -145,7 +146,7 @@ const Services = () => {
       name: service.name || "",
       description: service.description || "",
       price: service.price ? service.price.toString() : "",
-      duration: service.duration_minutes ? service.duration_minutes.toString() : "",
+      duration: (service.duration_minutes || service.duration) ? (service.duration_minutes || service.duration).toString() : "",
       category: service.category || ""
     });
     // Garantir que o diálogo abra
@@ -193,14 +194,15 @@ const Services = () => {
     }).format(price);
   };
 
-  const formatDuration = (duration_minutes: number) => {
-    // Verificar se duration_minutes é um número válido
-    if (!duration_minutes || isNaN(duration_minutes) || duration_minutes <= 0) {
+  const formatDuration = (service: Service) => {
+    const duration = service.duration_minutes || service.duration || 0;
+    // Verificar se duration é um número válido
+    if (!duration || isNaN(duration) || duration <= 0) {
       return '0min';
     }
     
-    const hours = Math.floor(duration_minutes / 60);
-    const minutes = duration_minutes % 60;
+    const hours = Math.floor(duration / 60);
+    const minutes = duration % 60;
     
     if (hours > 0 && minutes > 0) {
       return `${hours}h ${minutes}min`;
@@ -381,7 +383,7 @@ const Services = () => {
                     </div>
                     <div className="flex items-center text-gray-500">
                       <Clock className="h-4 w-4 mr-1" />
-                      <span className="text-xs sm:text-sm">{formatDuration(service.duration_minutes)}</span>
+                      <span className="text-xs sm:text-sm">{formatDuration(service)}</span>
                     </div>
                   </div>
                 </CardContent>

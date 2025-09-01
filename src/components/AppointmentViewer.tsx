@@ -192,8 +192,8 @@ const AppointmentViewer: React.FC<AppointmentViewerProps> = ({
         transition={{ duration: 0.5 }}
         className="text-center"
       >
-        <h2 className="text-2xl font-bold text-gray-900 mb-2">Horários Agendados</h2>
-        <p className="text-gray-600">Visualize todos os agendamentos</p>
+        <h2 className="text-2xl font-bold text-amber-600 mb-2">Horários Agendados</h2>
+        <p className="text-amber-600">Visualize todos os agendamentos</p>
         
         {/* Exibir nível do usuário */}
         <div className="mt-4 flex justify-center items-center">
@@ -203,7 +203,7 @@ const AppointmentViewer: React.FC<AppointmentViewerProps> = ({
               {userLevel === 0 ? 'Novo Cliente' : `Nível ${userLevel}`}
             </span>
           </div>
-          <div className="ml-2 text-sm text-gray-500">
+          <div className="ml-2 text-sm text-amber-600 font-medium">
             {appointments.length} {appointments.length === 1 ? 'agendamento' : 'agendamentos'}
           </div>
         </div>

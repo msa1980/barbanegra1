@@ -12,6 +12,7 @@ import { Sparkles, Calendar, Eye, User, Phone, Mail, MapPin, Star, Clock, LogOut
 import ServiceSelector from '@/components/ServiceSelector';
 import InteractiveCalendar from '@/components/InteractiveCalendar';
 import AppointmentViewer from '@/components/AppointmentViewer';
+
 import { formatDateBR, formatDateOnlyBR, datetimeLocalToISOBR, getNowDatetimeLocalBR } from '@/lib/dateUtils';
 import { formatDate } from '@/utils/formatDate';
 import { useNavigate } from 'react-router-dom';
@@ -34,7 +35,8 @@ interface Service {
   id: string;
   name: string;
   price: number;
-  duration_minutes: number;
+  duration_minutes?: number;
+  duration?: number;
   description?: string;
   category?: string;
 }
@@ -337,14 +339,26 @@ const EnhancedBooking = () => {
       }
 
       // Carregar agendamentos do cliente logado
+      console.log("=== CARREGANDO AGENDAMENTOS ===");
+      console.log("user?.email:", user?.email);
+      console.log("user object:", user);
+      
       if (user?.email) {
         try {
           // Primeiro, buscar o ID do cliente pelo email
+          console.log("Buscando cliente pelo email:", user.email);
           const { data: customerData, error: customerError } = await supabase
             .from('customers')
-            .select('id')
+            .select('id, name, email')
             .eq('email', user.email)
             .single();
+          
+          console.log("customerData completo:", customerData);
+          console.log("customerError:", customerError);
+          
+          if (customerError) {
+            console.error("ERRO ao buscar cliente:", customerError.message, customerError.code);
+          }
           
           if (!customerError && customerData) {
             const thirtyDaysAgo = new Date();
@@ -353,6 +367,10 @@ const EnhancedBooking = () => {
             // Extrair apenas a data (YYYY-MM-DD) para compatibilidade com campo date do Supabase
             const onlyDate = thirtyDaysAgo.toISOString().split('T')[0];
             
+            console.log("Buscando agendamentos para customer_id:", customerData.id);
+            console.log("Data limite (30 dias atrás):", onlyDate);
+            
+            console.log("=== EXECUTANDO QUERY DE AGENDAMENTOS ===");
             const { data: appointmentsData, error: appointmentsError } = await supabase
               .from('appointments')
               .select(`
@@ -366,12 +384,20 @@ const EnhancedBooking = () => {
               .eq('customer_id', customerData.id)
               .gte('appointment_date', onlyDate)
               .order('created_at', { ascending: false });
+              
+            console.log("=== RESULTADO DA QUERY ===");
+              
+            console.log("appointmentsData:", appointmentsData);
+            console.log("appointmentsError:", appointmentsError);
             
             if (!appointmentsError && appointmentsData) {
+              console.log("Dados brutos dos agendamentos:", JSON.stringify(appointmentsData, null, 2));
+              console.log("Quantidade de agendamentos encontrados:", appointmentsData.length);
+              
               const formattedAppointments: Appointment[] = appointmentsData.map(apt => {
                 const services = apt.appointment_services?.map((as: any) => as.services).filter(Boolean) || [];
                 const totalPrice = services.reduce((sum: number, service: any) => sum + (service.price || 0), 0);
-                const totalDuration = services.reduce((sum: number, service: any) => sum + (service.duration_minutes || 0), 0);
+                const totalDuration = services.reduce((sum: number, service: any) => sum + (service.duration_minutes || service.duration || 0), 0);
                 
                 return {
                   id: apt.id,
@@ -389,19 +415,27 @@ const EnhancedBooking = () => {
                 };
               });
               console.log('Appointments ordenados por created_at:', formattedAppointments.map(apt => ({ id: apt.id, client_name: apt.client_name, appointment_date: apt.appointment_date })));
+              console.log("Total de agendamentos formatados:", formattedAppointments.length);
               setAppointments(formattedAppointments);
+              console.log("Estado appointments atualizado com", formattedAppointments.length, "agendamentos");
             } else {
+              console.log("Nenhum agendamento encontrado para este cliente");
               setAppointments([]);
             }
           } else {
+            console.log("Cliente não encontrado ou erro na busca");
             setAppointments([]);
           }
         } catch (err) {
+          console.error("Erro ao carregar agendamentos:", err);
           setAppointments([]);
         }
       } else {
+        console.log("Usuário não logado, não carregando agendamentos");
         setAppointments([]);
       }
+      
+      console.log("=== FIM CARREGAMENTO AGENDAMENTOS ===");
 
 
     } catch (error) {
@@ -444,8 +478,8 @@ const EnhancedBooking = () => {
       const service = services.find(s => s.id === serviceId);
       if (!service) return total;
       
-      // Se duration_minutes não estiver definido ou for 0, usar valor padrão baseado na categoria
-      let duration = service.duration_minutes;
+      // Se duration_minutes não estiver definido ou for 0, usar duration ou valor padrão baseado na categoria
+        let duration = service.duration_minutes || service.duration;
       if (!duration || duration === 0) {
         switch (service.category) {
           case 'Cabelo':
@@ -630,10 +664,10 @@ const EnhancedBooking = () => {
       // Calcular preço total e duração
       console.log("=== DEBUG SERVIÇOS SELECIONADOS ===");
       console.log("formData.service_ids:", formData.service_ids);
-      console.log("services disponíveis:", services.map(s => ({ id: s.id, name: s.name, duration: s.duration_minutes, type: typeof s.duration_minutes })));
+      console.log("services disponíveis:", services.map(s => ({ id: s.id, name: s.name, duration_minutes: s.duration_minutes, duration: s.duration, type: typeof s.duration_minutes })));
       
       const selectedServices = services.filter(service => formData.service_ids.includes(service.id));
-      console.log("selectedServices:", selectedServices.map(s => ({ id: s.id, name: s.name, duration: s.duration_minutes, type: typeof s.duration_minutes })));
+      console.log("selectedServices:", selectedServices.map(s => ({ id: s.id, name: s.name, duration_minutes: s.duration_minutes, duration: s.duration, type: typeof s.duration_minutes })));
       
       // Debug detalhado de cada serviço selecionado
       selectedServices.forEach((service, index) => {
@@ -641,15 +675,16 @@ const EnhancedBooking = () => {
           id: service.id,
           name: service.name,
           duration_minutes: service.duration_minutes,
+          duration: service.duration,
           duration_type: typeof service.duration_minutes,
-          duration_isNaN: isNaN(service.duration_minutes),
-          duration_parsed: Number(service.duration_minutes)
+          duration_isNaN: isNaN(service.duration_minutes || service.duration),
+          duration_parsed: Number(service.duration_minutes || service.duration)
         });
       });
       
       const totalPrice = selectedServices.reduce((sum, service) => sum + service.price, 0);
       const totalDuration = selectedServices.reduce((sum, service) => {
-        let duration = Number(service.duration_minutes) || 0;
+        let duration = Number(service.duration_minutes || service.duration) || 0;
         
         // Se duration for 0 ou inválido, usar valor padrão baseado na categoria
         if (!duration || duration === 0) {
@@ -674,7 +709,7 @@ const EnhancedBooking = () => {
           }
         }
         
-        console.log(`Adicionando duração: ${service.name} = ${duration}min (original: ${service.duration_minutes}, categoria: ${service.category})`);
+        console.log(`Adicionando duração: ${service.name} = ${duration}min (original: ${service.duration_minutes || service.duration}, categoria: ${service.category})`);
         return sum + duration;
       }, 0);
       
@@ -821,38 +856,60 @@ const EnhancedBooking = () => {
       console.log("startTimeOnly:", startTimeOnly);
       console.log("endTimeOnly:", endTimeOnly);
       
+      console.log("=== DADOS DO AGENDAMENTO PARA INSERT ===");
+      const appointmentData = {
+        customer_id: customerId,
+        employee_id: formData.employee_id,
+        appointment_date: formData.appointment_date,
+        start_time: startTimeOnly,
+        end_time: endTimeOnly,
+        status: 'confirmado',
+        total_price: totalPrice,
+        final_price: totalPrice,
+        payment_status: 'pendente',
+        notes: formData.notes || null
+      };
+      console.log("appointmentData:", appointmentData);
+      
       const { data: newAppointment, error: appointmentError } = await supabase
         .from('appointments')
-        .insert({
-          customer_id: customerId,
-          employee_id: formData.employee_id,
-          appointment_date: formData.appointment_date,
-          start_time: startTimeOnly,
-          end_time: endTimeOnly,
-          status: 'confirmado',
-          total_price: totalPrice,
-          final_price: totalPrice,
-          payment_status: 'pendente',
-          notes: formData.notes || null
-        })
+        .insert(appointmentData)
         .select('id')
         .single();
 
-      if (appointmentError) throw appointmentError;
+      console.log("=== RESULTADO DO INSERT APPOINTMENT ===");
+      console.log("newAppointment:", newAppointment);
+      console.log("appointmentError:", appointmentError);
+
+      if (appointmentError) {
+        console.error("Erro ao inserir agendamento:", appointmentError);
+        throw appointmentError;
+      }
 
       // Inserir serviços do agendamento
       const appointmentServices = selectedServices.map(service => ({
         appointment_id: newAppointment.id,
         service_id: service.id,
         price: service.price,
-        duration_minutes: service.duration_minutes
+        duration_minutes: service.duration_minutes || service.duration
       }));
 
-      const { error: servicesError } = await supabase
-        .from('appointment_services')
-        .insert(appointmentServices);
+      console.log("=== DADOS DOS SERVIÇOS PARA INSERT ===");
+      console.log("appointmentServices:", appointmentServices);
 
-      if (servicesError) throw servicesError;
+      const { data: insertedServices, error: servicesError } = await supabase
+        .from('appointment_services')
+        .insert(appointmentServices)
+        .select();
+
+      console.log("=== RESULTADO DO INSERT SERVICES ===");
+      console.log("insertedServices:", insertedServices);
+      console.log("servicesError:", servicesError);
+
+      if (servicesError) {
+        console.error("Erro ao inserir serviços do agendamento:", servicesError);
+        throw servicesError;
+      }
 
       toast({
         title: "Sucesso!",
@@ -871,11 +928,19 @@ const EnhancedBooking = () => {
         notes: ''
       });
 
+      console.log("=== AGENDAMENTO CRIADO COM SUCESSO ===");
+      console.log("ID do agendamento:", newAppointment.id);
+      console.log("Serviços inseridos:", insertedServices?.length || 0);
+      
       // Recarregar agendamentos
-      loadInitialData();
+      console.log("Recarregando dados...");
+      await loadInitialData();
       
       // Mudar para aba de visualização
+      console.log("Mudando para aba de visualização...");
       setActiveTab('view');
+      
+      console.log("=== PROCESSO COMPLETO ===");
       
     } catch (error) {
       console.error('Erro ao criar agendamento:', error);
@@ -1056,6 +1121,7 @@ const EnhancedBooking = () => {
                   onTimeSelect={handleTimeSelect}
                   onEmployeeSelect={handleEmployeeSelect}
                   employees={employees}
+                  serviceDuration={calculateTotalDuration()}
                 />
                 
                 <Card>

@@ -56,10 +56,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           
           console.log('🔍 [AuthContext] Sessão encontrada no localStorage:', { session, user, userType });
           
-          // Verificar se a sessão não expirou
+          // Verificar se a sessão não expirou (com margem de segurança de 24 horas)
           const now = Date.now();
-          const sessionValid = session.expires_at && session.expires_at > now;
-          console.log('⏰ [AuthContext] Verificação de expiração:', { expires_at: session.expires_at, now, sessionValid });
+          const marginMs = 24 * 60 * 60 * 1000; // 24 horas em milissegundos
+          const sessionValid = !session.expires_at || (session.expires_at + marginMs) > now;
+          console.log('⏰ [AuthContext] Verificação de expiração:', { expires_at: session.expires_at, now, sessionValid, margin: marginMs, expiresWithMargin: session.expires_at + marginMs });
           
           if (sessionValid) {
             console.log('✅ [AuthContext] Sessão válida, restaurando estado do usuário');
@@ -208,29 +209,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           return { error: { message: 'Email ou senha incorretos.' } };
         }
         
-        // É um funcionário/admin com senha correta
-        const mockUser = {
-          id: employee.id,
-          email: employee.email,
-          user_metadata: { name: employee.name }
-        };
-
-        const mockSession = {
-          user: mockUser,
-          access_token: 'mock_token',
-          expires_at: Date.now() + (30 * 24 * 3600000) // 30 dias
-        };
-
         // Definir estado baseado no nome do usuário
         const userTypeToSet = employee.name === 'Administrador' ? 'superadmin' : 'admin';
-        setUser(mockUser as any);
+        
+        // Criar uma sessão mockada válida
+        const mockSession = {
+          access_token: `mock_token_${Date.now()}`,
+          refresh_token: `mock_refresh_${Date.now()}`,
+          expires_in: 3600,
+          expires_at: Math.floor(Date.now() / 1000) + 3600,
+          token_type: 'bearer',
+          user: {
+            id: `employee_${employee.id}`,
+            email: employee.email,
+            user_metadata: { name: employee.name, employee_id: employee.id },
+            app_metadata: {},
+            aud: 'authenticated',
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          }
+        };
+        
+        const customUser = mockSession.user;
+        
+        setUser(customUser as any);
         setSession(mockSession as any);
         setUserType(userTypeToSet);
         setEmployeeId(employee.id);
         
         // Salvar no localStorage para persistência
         localStorage.setItem('auth_session', JSON.stringify(mockSession));
-        localStorage.setItem('auth_user', JSON.stringify(mockUser));
+        localStorage.setItem('auth_user', JSON.stringify(customUser));
         localStorage.setItem('auth_user_type', userTypeToSet);
         localStorage.setItem('auth_employee_id', employee.id);
 
@@ -253,28 +262,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .single();
 
       if (customer && !customerError) {
-        // É um cliente
-        const mockUser = {
-          id: customer.id,
-          email: customer.email,
-          user_metadata: { name: customer.name }
-        };
-
+        // Criar uma sessão mockada válida para o cliente
         const mockSession = {
-          user: mockUser,
-          access_token: 'mock_token',
-          expires_at: Date.now() + (30 * 24 * 3600000) // 30 dias
+          access_token: `mock_token_${Date.now()}`,
+          refresh_token: `mock_refresh_${Date.now()}`,
+          expires_in: 3600,
+          expires_at: Math.floor(Date.now() / 1000) + 3600,
+          token_type: 'bearer',
+          user: {
+            id: `customer_${customer.id}`,
+            email: customer.email,
+            user_metadata: { name: customer.name, customer_id: customer.id },
+            app_metadata: {},
+            aud: 'authenticated',
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          }
         };
+        
+        const customUser = mockSession.user;
 
         // Definir estado como customer
-        setUser(mockUser as any);
+        setUser(customUser as any);
         setSession(mockSession as any);
         setUserType('customer');
         setEmployeeId(null);
         
         // Salvar no localStorage para persistência
         localStorage.setItem('auth_session', JSON.stringify(mockSession));
-        localStorage.setItem('auth_user', JSON.stringify(mockUser));
+        localStorage.setItem('auth_user', JSON.stringify(customUser));
         localStorage.setItem('auth_user_type', 'customer');
 
         // Clientes não precisam de pagamento

@@ -372,8 +372,8 @@ INSERT INTO services (name, description, price, duration, category) VALUES
 
 -- Produtos
 INSERT INTO products (name, description, brand, category, price, cost, stock_quantity, min_stock_level) VALUES 
-('Shampoo Hidratante', 'Shampoo para cabelos ressecados', 'L\'Oréal', 'Cabelo', 45.00, 25.00, 20, 5),
-('Condicionador Nutritivo', 'Condicionador para nutrição capilar', 'L\'Oréal', 'Cabelo', 50.00, 28.00, 18, 5),
+('Shampoo Hidratante', 'Shampoo para cabelos ressecados', 'L\Oréal', 'Cabelo', 45.00, 25.00, 20, 5),
+('Condicionador Nutritivo', 'Condicionador para nutrição capilar', 'L\Oréal', 'Cabelo', 50.00, 28.00, 18, 5),
 ('Máscara de Hidratação', 'Máscara intensiva para hidratação', 'Kerastase', 'Cabelo', 80.00, 45.00, 12, 3),
 ('Tinta Permanente', 'Coloração permanente profissional', 'Wella', 'Cabelo', 35.00, 20.00, 30, 8),
 ('Descolorante', 'Pó descolorante para mechas', 'Schwarzkopf', 'Cabelo', 25.00, 15.00, 25, 6),
