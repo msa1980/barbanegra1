@@ -195,11 +195,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // return { error };
 
     try {
-      // Primeiro, verificar se é um funcionário (admin)
+      // Primeiro, verificar se é um funcionário (admin) com senha
       const { data: employee, error: employeeError } = await supabase
         .from('employees')
-        .select('id, name, email')
+        .select('id, name, email, password')
         .eq('email', email)
+        .eq('password', password)
         .single();
 
       if (employee && !employeeError) {
@@ -279,7 +280,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       // Se não encontrou nem funcionário nem cliente
-      return { error: { message: 'Email não encontrado.' } };
+      return { error: { message: 'Email ou senha incorretos.' } };
       
     } catch (error) {
       console.error('Erro no login:', error);

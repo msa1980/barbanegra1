@@ -1595,7 +1595,7 @@ const Settings = () => {
                                 )}
                               </div>
                               {['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'].map(day => {
-                                const hours = employeeFormData.schedule[day];
+                                const hours = employeeFormData.schedule[day] || { open: '09:00', close: '18:00', closed: false };
                                 
                                 // Gerar horários em intervalos de 30 minutos
                                 const generateTimeSlots = () => {
@@ -1819,6 +1819,11 @@ const Settings = () => {
                                 <div className="text-xs text-gray-500 mb-1">Horários:</div>
                                 <div className="text-xs space-y-1">
                                   {Object.entries(employee.schedule || {}).map(([day, hours]) => {
+                                    // Verificação de segurança para evitar erro de propriedade undefined
+                                    if (!hours || typeof hours !== 'object') {
+                                      return null;
+                                    }
+                                    
                                     const dayName = day === 'segunda' ? 'Seg' :
                                                    day === 'terca' ? 'Ter' :
                                                    day === 'quarta' ? 'Qua' :
@@ -1829,11 +1834,11 @@ const Settings = () => {
                                       <div key={day} className="flex justify-between">
                                         <span className="font-medium">{dayName}:</span>
                                         <span className={hours.closed ? 'text-red-500' : 'text-green-600'}>
-                                          {hours.closed ? 'Folga' : `${hours.open}-${hours.close}`}
+                                          {hours.closed ? 'Folga' : `${hours.open || '09:00'}-${hours.close || '18:00'}`}
                                         </span>
                                       </div>
                                     );
-                                  })}
+                                  }).filter(Boolean)}
                                 </div>
                               </div>
                             </div>
