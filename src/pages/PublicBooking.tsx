@@ -224,8 +224,8 @@ const PublicBooking = () => {
       .from('appointments')
       .select('appointment_date')
       .eq('employee_id', employeeId)
-      .gte('appointment_date', `${date}T00:00:00`)
-      .lt('appointment_date', `${date}T23:59:59`)
+      .gte('appointment_date', date)
+      .lte('appointment_date', date)
       .neq('status', 'cancelado');
 
     const bookedTimes = existingAppointments?.map(apt => {

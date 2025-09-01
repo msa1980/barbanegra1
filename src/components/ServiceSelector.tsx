@@ -44,6 +44,26 @@ const ServiceSelector: React.FC<ServiceSelectorProps> = ({
     }
   }, [services, selectedCategory]);
 
+  // Função para obter duração padrão baseada na categoria
+  const getDefaultDuration = (service: Service): number => {
+    if (service.duration_minutes && service.duration_minutes > 0) {
+      return service.duration_minutes;
+    }
+    
+    // Valores padrão por categoria
+    const categoryDefaults: { [key: string]: number } = {
+      'Cabelo': 45,
+      'Sobrancelha': 15,
+      'Barba': 30,
+      'Unha': 60,
+      'Pele': 90,
+      'Outros': 30
+    };
+    
+    const category = service.category || 'Outros';
+    return categoryDefaults[category] || 30;
+  };
+
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('pt-BR', {
       style: 'currency',
@@ -182,7 +202,7 @@ const ServiceSelector: React.FC<ServiceSelectorProps> = ({
                       <div className="flex items-center gap-4">
                         <div className="flex items-center gap-1 text-sm text-gray-600">
                           <Clock className="w-4 h-4" />
-                          <span>{service.duration_minutes}min</span>
+                          <span>{getDefaultDuration(service)}min</span>
                         </div>
                         <div className="flex items-center gap-1 text-sm font-semibold text-purple-600">
                           <span>{formatPrice(service.price)}</span>

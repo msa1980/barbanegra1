@@ -85,8 +85,7 @@ const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
         .from('appointments')
         .select('appointment_date')
         .eq('employee_id', employeeId)
-        .gte('appointment_date', `${date}T00:00:00`)
-        .lt('appointment_date', `${date}T23:59:59`)
+        .eq('appointment_date', date)
         .neq('status', 'cancelado');
 
       const bookedTimes = existingAppointments?.map(apt => {
@@ -98,8 +97,16 @@ const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
       }) || [];
 
       // Gerar slots baseado no horário de trabalho do funcionário
+      if (!workingHours.open || !workingHours.close) return [];
+      
       const [openHour, openMinute] = workingHours.open.split(':').map(Number);
       const [closeHour, closeMinute] = workingHours.close.split(':').map(Number);
+      
+      // Validar se os valores são números válidos
+      if (isNaN(openHour) || isNaN(openMinute) || isNaN(closeHour) || isNaN(closeMinute)) {
+        console.warn('Horários inválidos para funcionário:', employee.name, workingHours);
+        return [];
+      }
       
       const openTime = openHour * 60 + openMinute;
       const closeTime = closeHour * 60 + closeMinute;
@@ -132,8 +139,7 @@ const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
           .from('appointments')
           .select('appointment_date')
           .eq('employee_id', employee.id)
-          .gte('appointment_date', `${date}T00:00:00`)
-          .lt('appointment_date', `${date}T23:59:59`)
+          .eq('appointment_date', date)
           .neq('status', 'cancelado');
 
         const bookedTimes = existingAppointments?.map(apt => {
@@ -145,8 +151,16 @@ const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
         }) || [];
 
         // Gerar slots para este funcionário
+        if (!workingHours.open || !workingHours.close) continue;
+        
         const [openHour, openMinute] = workingHours.open.split(':').map(Number);
         const [closeHour, closeMinute] = workingHours.close.split(':').map(Number);
+        
+        // Validar se os valores são números válidos
+        if (isNaN(openHour) || isNaN(openMinute) || isNaN(closeHour) || isNaN(closeMinute)) {
+          console.warn('Horários inválidos para funcionário:', employee.name, workingHours);
+          continue;
+        }
         
         const openTime = openHour * 60 + openMinute;
         const closeTime = closeHour * 60 + closeMinute;

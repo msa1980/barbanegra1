@@ -350,6 +350,9 @@ const EnhancedBooking = () => {
             const thirtyDaysAgo = new Date();
             thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
             
+            // Extrair apenas a data (YYYY-MM-DD) para compatibilidade com campo date do Supabase
+            const onlyDate = thirtyDaysAgo.toISOString().split('T')[0];
+            
             const { data: appointmentsData, error: appointmentsError } = await supabase
               .from('appointments')
               .select(`
@@ -361,7 +364,7 @@ const EnhancedBooking = () => {
                 )
               `)
               .eq('customer_id', customerData.id)
-              .gte('appointment_date', thirtyDaysAgo.toISOString())
+              .gte('appointment_date', onlyDate)
               .order('created_at', { ascending: false });
             
             if (!appointmentsError && appointmentsData) {
@@ -439,7 +442,33 @@ const EnhancedBooking = () => {
   const calculateTotalDuration = () => {
     return formData.service_ids.reduce((total, serviceId) => {
       const service = services.find(s => s.id === serviceId);
-      return total + (service?.duration_minutes || 0);
+      if (!service) return total;
+      
+      // Se duration_minutes não estiver definido ou for 0, usar valor padrão baseado na categoria
+      let duration = service.duration_minutes;
+      if (!duration || duration === 0) {
+        switch (service.category) {
+          case 'Cabelo':
+            duration = 45;
+            break;
+          case 'Sobrancelha':
+            duration = 15;
+            break;
+          case 'Unhas':
+            duration = 30;
+            break;
+          case 'Estética':
+            duration = 60;
+            break;
+          case 'Depilação':
+            duration = 30;
+            break;
+          default:
+            duration = 30; // Duração padrão
+        }
+      }
+      
+      return total + duration;
     }, 0);
   };
 
@@ -599,25 +628,207 @@ const EnhancedBooking = () => {
       }
 
       // Calcular preço total e duração
+      console.log("=== DEBUG SERVIÇOS SELECIONADOS ===");
+      console.log("formData.service_ids:", formData.service_ids);
+      console.log("services disponíveis:", services.map(s => ({ id: s.id, name: s.name, duration: s.duration_minutes, type: typeof s.duration_minutes })));
+      
       const selectedServices = services.filter(service => formData.service_ids.includes(service.id));
+      console.log("selectedServices:", selectedServices.map(s => ({ id: s.id, name: s.name, duration: s.duration_minutes, type: typeof s.duration_minutes })));
+      
+      // Debug detalhado de cada serviço selecionado
+      selectedServices.forEach((service, index) => {
+        console.log(`Serviço ${index + 1}:`, {
+          id: service.id,
+          name: service.name,
+          duration_minutes: service.duration_minutes,
+          duration_type: typeof service.duration_minutes,
+          duration_isNaN: isNaN(service.duration_minutes),
+          duration_parsed: Number(service.duration_minutes)
+        });
+      });
+      
       const totalPrice = selectedServices.reduce((sum, service) => sum + service.price, 0);
-      const totalDuration = selectedServices.reduce((sum, service) => sum + service.duration_minutes, 0);
+      const totalDuration = selectedServices.reduce((sum, service) => {
+        let duration = Number(service.duration_minutes) || 0;
+        
+        // Se duration for 0 ou inválido, usar valor padrão baseado na categoria
+        if (!duration || duration === 0) {
+          switch (service.category) {
+            case 'Cabelo':
+              duration = 45;
+              break;
+            case 'Sobrancelha':
+              duration = 15;
+              break;
+            case 'Unhas':
+              duration = 30;
+              break;
+            case 'Estética':
+              duration = 60;
+              break;
+            case 'Depilação':
+              duration = 30;
+              break;
+            default:
+              duration = 30; // Duração padrão
+          }
+        }
+        
+        console.log(`Adicionando duração: ${service.name} = ${duration}min (original: ${service.duration_minutes}, categoria: ${service.category})`);
+        return sum + duration;
+      }, 0);
+      
+      console.log("totalPrice:", totalPrice);
+      console.log("totalDuration:", totalDuration);
+      console.log("totalDuration type:", typeof totalDuration);
+      console.log("totalDuration isNaN:", isNaN(totalDuration));
+      
+      // Validar se há serviços selecionados
+      if (selectedServices.length === 0) {
+        throw new Error('Nenhum serviço foi selecionado');
+      }
+      
+      if (isNaN(totalDuration) || totalDuration <= 0) {
+        console.error('Duração total inválida:', { totalDuration, selectedServices });
+        throw new Error('Duração total dos serviços é inválida');
+      }
       
       // Calcular horário de término
-      const [hours, minutes] = formData.appointment_time.split(':').map(Number);
-      const startTime = new Date();
-      startTime.setHours(hours, minutes, 0, 0);
-      const endTime = new Date(startTime.getTime() + totalDuration * 60000);
+      if (!formData.appointment_time || formData.appointment_time.trim() === '') {
+        throw new Error('Horário do agendamento é obrigatório');
+      }
+
+      // Verificar se o formato está correto (HH:MM)
+      const timeRegex = /^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/;
+      if (!timeRegex.test(formData.appointment_time)) {
+        throw new Error('Formato de horário inválido. Use HH:MM');
+      }
+      
+      const [selectedHour, selectedMinute] = formData.appointment_time.split(':');
+      
+      // Debug: Verificar todos os valores de entrada
+      console.log("=== DEBUG CONSTRUÇÃO DE DATA ===");
+      console.log("formData.appointment_time:", formData.appointment_time);
+      console.log("formData.appointment_date:", formData.appointment_date);
+      console.log("selectedHour (string):", selectedHour);
+      console.log("selectedMinute (string):", selectedMinute);
+      console.log("totalDuration:", totalDuration);
+      
+      // Validação antes do insert
+      if (!selectedHour || !selectedMinute) {
+        alert("Selecione um horário válido antes de agendar");
+        return;
+      }
+      
+      const hours = Number(selectedHour);
+      const minutes = Number(selectedMinute);
+      
+      console.log("hours (number):", hours);
+      console.log("minutes (number):", minutes);
+      
+      // Validar se os valores são números válidos
+      if (isNaN(hours) || isNaN(minutes) || hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+        console.error('Valores inválidos detectados:', { hours, minutes });
+        throw new Error('Horário inválido. Verifique os dados dos funcionários.');
+      }
+      
+      // Validação adicional dos dados de entrada
+      let appointmentDate = formData.appointment_date;
+      console.log("=== VALIDAÇÃO DETALHADA ===");
+      console.log("appointmentDate (raw):", appointmentDate);
+      console.log("appointmentDate type:", typeof appointmentDate);
+      console.log("appointmentDate length:", appointmentDate?.length);
+      
+      // Verificar e converter formato de data
+      let year, month, day;
+      
+      // Suporte para formato dd/mm/yyyy
+      const ddmmyyyyRegex = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
+      const yyyymmddRegex = /^(\d{4})-(\d{1,2})-(\d{1,2})$/;
+      
+      if (ddmmyyyyRegex.test(appointmentDate)) {
+        // Formato dd/mm/yyyy
+        const [, dayStr, monthStr, yearStr] = appointmentDate.match(ddmmyyyyRegex);
+        day = parseInt(dayStr, 10);
+        month = parseInt(monthStr, 10);
+        year = parseInt(yearStr, 10);
+        console.log("Data no formato dd/mm/yyyy detectada:", { day, month, year });
+      } else if (yyyymmddRegex.test(appointmentDate)) {
+        // Formato yyyy-mm-dd
+        const [, yearStr, monthStr, dayStr] = appointmentDate.match(yyyymmddRegex);
+        year = parseInt(yearStr, 10);
+        month = parseInt(monthStr, 10);
+        day = parseInt(dayStr, 10);
+        console.log("Data no formato yyyy-mm-dd detectada:", { year, month, day });
+      } else {
+        console.error('Formato de data inválido:', appointmentDate);
+        throw new Error('Formato de data inválido. Use dd/mm/yyyy ou yyyy-mm-dd');
+      }
+      
+      // Criar objeto Date base usando construtor mais explícito
+      console.log("Data parseada:", { year, month, day });
+      
+      // Validar componentes da data
+      if (isNaN(year) || isNaN(month) || isNaN(day) || 
+          year < 2020 || year > 2030 || 
+          month < 1 || month > 12 || 
+          day < 1 || day > 31) {
+        console.error('Componentes de data inválidos:', { year, month, day });
+        throw new Error('Data inválida');
+      }
+      
+      // Criar Date usando construtor explícito (mês é 0-indexado)
+      const start = new Date(year, month - 1, day, hours, minutes, 0, 0);
+      console.log("start criado com construtor explícito:", start);
+      console.log("start.getTime():", start.getTime());
+      
+      // Verificar se o start é válido
+      if (isNaN(start.getTime())) {
+        console.error('Horário de início inválido:', { year, month, day, hours, minutes });
+        throw new Error('Horário de início inválido');
+      }
+      
+      // Calcular horário de término
+      const endTime = new Date(start.getTime() + totalDuration * 60000);
+      console.log("endTime calculado:", endTime);
+      console.log("endTime.getTime():", endTime.getTime());
+      
+      // Verificar se endTime é válido
+      if (isNaN(endTime.getTime())) {
+        console.error('Horário de término inválido:', { endTime, totalDuration });
+        throw new Error('Horário de término inválido');
+      }
+      
+      // Debug logs finais antes do insert
+      console.log("=== CONVERSÃO PARA ISO ===");
+      try {
+        const startISO = start.toISOString();
+        const endISO = endTime.toISOString();
+        console.log("start.toISOString():", startISO);
+        console.log("endTime.toISOString():", endISO);
+      } catch (isoError) {
+        console.error('Erro ao converter para ISO:', isoError);
+        throw new Error('Erro ao converter datas para formato ISO');
+      }
+      console.log("=== FIM DEBUG ===");
       
       // Criar agendamento principal
+      // Extrair apenas a parte do tempo (HH:MM:SS) para os campos TIME do PostgreSQL
+      const startTimeOnly = start.toTimeString().split(' ')[0]; // HH:MM:SS
+      const endTimeOnly = endTime.toTimeString().split(' ')[0]; // HH:MM:SS
+      
+      console.log("=== TEMPOS FORMATADOS ====");
+      console.log("startTimeOnly:", startTimeOnly);
+      console.log("endTimeOnly:", endTimeOnly);
+      
       const { data: newAppointment, error: appointmentError } = await supabase
         .from('appointments')
         .insert({
           customer_id: customerId,
           employee_id: formData.employee_id,
           appointment_date: formData.appointment_date,
-          start_time: formData.appointment_time,
-          end_time: `${endTime.getHours().toString().padStart(2, '0')}:${endTime.getMinutes().toString().padStart(2, '0')}`,
+          start_time: startTimeOnly,
+          end_time: endTimeOnly,
           status: 'confirmado',
           total_price: totalPrice,
           final_price: totalPrice,

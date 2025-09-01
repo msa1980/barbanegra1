@@ -134,7 +134,7 @@ CREATE TABLE salon_images (
 CREATE TABLE employees (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name VARCHAR(255) NOT NULL,
-    email VARCHAR(255) UNIQUE NOT NULL,
+    email VARCHAR(255) UNIQUE,
     phone VARCHAR(20),
     role VARCHAR(100) DEFAULT 'Funcionário',
     position VARCHAR(255),
@@ -154,6 +154,15 @@ CREATE TABLE employees (
         "friday": {"start": "09:00", "end": "18:00", "available": true},
         "saturday": {"start": "09:00", "end": "16:00", "available": true},
         "sunday": {"start": "10:00", "end": "14:00", "available": false}
+    }',
+    schedule JSONB DEFAULT '{
+        "segunda": {"open": "09:00", "close": "18:00", "closed": false},
+        "terca": {"open": "09:00", "close": "18:00", "closed": false},
+        "quarta": {"open": "09:00", "close": "18:00", "closed": false},
+        "quinta": {"open": "09:00", "close": "18:00", "closed": false},
+        "sexta": {"open": "09:00", "close": "18:00", "closed": false},
+        "sabado": {"open": "09:00", "close": "16:00", "closed": false},
+        "domingo": {"open": "10:00", "close": "14:00", "closed": true}
     }',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
@@ -417,7 +426,7 @@ INSERT INTO salon_config (name, address, phone, email, whatsapp, instagram, face
 );
 
 -- Funcionários iniciais com senhas
-INSERT INTO employees (name, email, role, position, specialties, is_active, password, salary, commission_rate) VALUES 
+INSERT INTO employees (name, email, role, position, specialties, is_active, password, salary, commission_rate, schedule) VALUES 
 (
     'Administrador',
     'thelo1980@gmail.com',
@@ -427,7 +436,16 @@ INSERT INTO employees (name, email, role, position, specialties, is_active, pass
     true,
     'msa198320',
     5000.00,
-    0.00
+    0.00,
+    '{
+        "segunda": {"open": "09:00", "close": "18:00", "closed": false},
+        "terca": {"open": "09:00", "close": "18:00", "closed": false},
+        "quarta": {"open": "09:00", "close": "18:00", "closed": false},
+        "quinta": {"open": "09:00", "close": "18:00", "closed": false},
+        "sexta": {"open": "09:00", "close": "18:00", "closed": false},
+        "sabado": {"open": "09:00", "close": "16:00", "closed": false},
+        "domingo": {"open": "10:00", "close": "14:00", "closed": true}
+    }'::jsonb
 ),
 (
     'Admin Secundário',
@@ -438,7 +456,16 @@ INSERT INTO employees (name, email, role, position, specialties, is_active, pass
     true,
     'senha123',
     3500.00,
-    0.00
+    0.00,
+    '{
+        "segunda": {"open": "09:00", "close": "18:00", "closed": false},
+        "terca": {"open": "09:00", "close": "18:00", "closed": false},
+        "quarta": {"open": "09:00", "close": "18:00", "closed": false},
+        "quinta": {"open": "09:00", "close": "18:00", "closed": false},
+        "sexta": {"open": "09:00", "close": "18:00", "closed": false},
+        "sabado": {"open": "09:00", "close": "16:00", "closed": false},
+        "domingo": {"open": "10:00", "close": "14:00", "closed": true}
+    }'::jsonb
 ),
 (
     'Marcelo Silva',
@@ -449,7 +476,16 @@ INSERT INTO employees (name, email, role, position, specialties, is_active, pass
     true,
     'senha123',
     2800.00,
-    15.00
+    15.00,
+    '{
+        "segunda": {"open": "09:00", "close": "18:00", "closed": false},
+        "terca": {"open": "09:00", "close": "18:00", "closed": false},
+        "quarta": {"open": "09:00", "close": "18:00", "closed": false},
+        "quinta": {"open": "09:00", "close": "18:00", "closed": false},
+        "sexta": {"open": "09:00", "close": "18:00", "closed": false},
+        "sabado": {"open": "09:00", "close": "16:00", "closed": false},
+        "domingo": {"open": "10:00", "close": "14:00", "closed": true}
+    }'::jsonb
 ),
 (
     'Margarida Santos',
@@ -460,7 +496,16 @@ INSERT INTO employees (name, email, role, position, specialties, is_active, pass
     true,
     'senha123',
     2800.00,
-    15.00
+    15.00,
+    '{
+        "segunda": {"open": "09:00", "close": "18:00", "closed": false},
+        "terca": {"open": "09:00", "close": "18:00", "closed": false},
+        "quarta": {"open": "09:00", "close": "18:00", "closed": false},
+        "quinta": {"open": "09:00", "close": "18:00", "closed": false},
+        "sexta": {"open": "09:00", "close": "18:00", "closed": false},
+        "sabado": {"open": "09:00", "close": "16:00", "closed": false},
+        "domingo": {"open": "10:00", "close": "14:00", "closed": true}
+    }'::jsonb
 ),
 (
     'Ana Costa',
@@ -471,7 +516,16 @@ INSERT INTO employees (name, email, role, position, specialties, is_active, pass
     true,
     'senha123',
     2200.00,
-    10.00
+    10.00,
+    '{
+        "segunda": {"open": "09:00", "close": "18:00", "closed": false},
+        "terca": {"open": "09:00", "close": "18:00", "closed": false},
+        "quarta": {"open": "09:00", "close": "18:00", "closed": false},
+        "quinta": {"open": "09:00", "close": "18:00", "closed": false},
+        "sexta": {"open": "09:00", "close": "18:00", "closed": false},
+        "sabado": {"open": "09:00", "close": "16:00", "closed": false},
+        "domingo": {"open": "10:00", "close": "14:00", "closed": true}
+    }'::jsonb
 ),
 (
     'João Barbeiro',
@@ -482,7 +536,16 @@ INSERT INTO employees (name, email, role, position, specialties, is_active, pass
     true,
     'senha123',
     2500.00,
-    12.00
+    12.00,
+    '{
+        "segunda": {"open": "09:00", "close": "18:00", "closed": false},
+        "terca": {"open": "09:00", "close": "18:00", "closed": false},
+        "quarta": {"open": "09:00", "close": "18:00", "closed": false},
+        "quinta": {"open": "09:00", "close": "18:00", "closed": false},
+        "sexta": {"open": "09:00", "close": "18:00", "closed": false},
+        "sabado": {"open": "09:00", "close": "16:00", "closed": false},
+        "domingo": {"open": "10:00", "close": "14:00", "closed": true}
+    }'::jsonb
 );
 
 -- Clientes de exemplo

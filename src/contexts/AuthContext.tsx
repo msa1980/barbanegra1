@@ -195,16 +195,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // return { error };
 
     try {
-      // Primeiro, verificar se é um funcionário (admin) com senha
+      // Primeiro, verificar se é um funcionário (admin) - buscar apenas por email
       const { data: employee, error: employeeError } = await supabase
         .from('employees')
         .select('id, name, email, password')
         .eq('email', email)
-        .eq('password', password)
         .single();
 
       if (employee && !employeeError) {
-        // É um funcionário/admin
+        // Validar senha no lado cliente
+        if (employee.password !== password) {
+          return { error: { message: 'Email ou senha incorretos.' } };
+        }
+        
+        // É um funcionário/admin com senha correta
         const mockUser = {
           id: employee.id,
           email: employee.email,
@@ -214,7 +218,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const mockSession = {
           user: mockUser,
           access_token: 'mock_token',
-          expires_at: Date.now() + 3600000 // 1 hora
+          expires_at: Date.now() + (30 * 24 * 3600000) // 30 dias
         };
 
         // Definir estado baseado no nome do usuário
@@ -259,7 +263,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const mockSession = {
           user: mockUser,
           access_token: 'mock_token',
-          expires_at: Date.now() + 3600000 // 1 hora
+          expires_at: Date.now() + (30 * 24 * 3600000) // 30 dias
         };
 
         // Definir estado como customer
@@ -346,7 +350,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const mockSession = {
         access_token: 'mock-token',
         refresh_token: 'mock-refresh-token',
-        expires_in: 3600,
+        expires_in: 30 * 24 * 3600, // 30 dias em segundos
+        expires_at: Date.now() + (30 * 24 * 3600000), // 30 dias em milissegundos
         token_type: 'bearer',
         user: mockUser
       } as Session;
