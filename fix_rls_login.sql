@@ -5,6 +5,10 @@
 -- Esta política permite que usuários anônimos façam SELECT na tabela employees
 -- apenas para autenticação (verificação de email/senha)
 
+-- Remover política existente se houver
+DROP POLICY IF EXISTS "employees_login_access" ON employees;
+
+-- Criar nova política
 CREATE POLICY "employees_login_access" ON employees
   FOR SELECT
   TO anon
