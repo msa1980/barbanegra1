@@ -27,6 +27,13 @@ import PaymentSuccess from "./pages/PaymentSuccess";
 import PaymentCancel from "./pages/PaymentCancel";
 import PaymentCheckout from "./pages/PaymentCheckout";
 import TestPayment from "./pages/TestPayment";
+import DebugReports from "./components/DebugReports";
+import TestReportsQueries from "./components/TestReportsQueries";
+import ReportsFixed from "./components/ReportsFixed";
+import CreateTestData from "./components/CreateTestData";
+import TestAppointmentStats from "./components/TestAppointmentStats";
+import TestWeeklyRevenue from "./components/TestWeeklyRevenue";
+import TestCustomerStats from "./components/TestCustomerStats";
 
 const queryClient = new QueryClient();
 
@@ -65,6 +72,27 @@ function App() {
                    
                    {/* Rota de teste para verificação de pagamento */}
                    <Route path="/test-payment" element={<TestPayment />} />
+                   
+                   {/* Rota de debug para relatórios */}
+                   <Route path="/debug-reports" element={<DebugReports />} />
+                   
+                   {/* Rota de teste das queries dos relatórios */}
+                   <Route path="/test-reports-queries" element={<TestReportsQueries />} />
+                   
+                   {/* Rota dos relatórios corrigidos */}
+                   <Route path="/reports-fixed" element={<ReportsFixed />} />
+                   
+                   {/* Rota para criar dados de teste */}
+                   <Route path="/create-test-data" element={<CreateTestData />} />
+                   
+                   {/* Rota para testar estatísticas de agendamentos */}
+                   <Route path="/test-appointment-stats" element={<TestAppointmentStats />} />
+                   
+                   {/* Rota para testar receita semanal */}
+                   <Route path="/test-weekly-revenue" element={<TestWeeklyRevenue />} />
+                   
+                   {/* Rota para testar estatísticas de clientes */}
+                   <Route path="/test-customer-stats" element={<TestCustomerStats />} />
                   
                   {/* Rotas protegidas para funcionários (admin e superadmin) */}
                   <Route path="/dashboard" element={

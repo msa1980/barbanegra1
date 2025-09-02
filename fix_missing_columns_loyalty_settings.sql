@@ -63,12 +63,12 @@ VALUES ('Teste', 0, 100, 5.0, ARRAY['Teste'], '#000000', true)
 ON CONFLICT DO NOTHING;
 
 -- Teste para salon_config
-INSERT INTO public.salon_config (salon_name, welcome_image_url)
+INSERT INTO public.salon_config (name, welcome_image_url)
 VALUES ('Teste Salão', 'https://exemplo.com/imagem.jpg')
 ON CONFLICT DO NOTHING;
 
 -- Limpar dados de teste
 DELETE FROM public.loyalty_tiers WHERE name = 'Teste';
-DELETE FROM public.salon_config WHERE salon_name = 'Teste Salão';
+DELETE FROM public.salon_config WHERE name = 'Teste Salão';
 
 SELECT 'Script executado com sucesso!' as status;
