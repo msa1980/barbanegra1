@@ -90,7 +90,7 @@ SELECT
     CURRENT_DATE + INTERVAL '1 day', -- Agendamento para amanhã
     '14:00:00',
     '15:00:00',
-    'confirmado',
+    'agendado',
     s.price,
     s.price,
     'pendente',

@@ -102,7 +102,7 @@ INSERT INTO appointments (
     CURRENT_DATE + INTERVAL '1 day',
     '10:00:00',
     '11:00:00',
-    'confirmado',
+    'agendado',
     50.00,
     50.00,
     'pendente',

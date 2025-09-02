@@ -370,8 +370,18 @@ const Appointments = () => {
 
   const handleEdit = async (appointment: Appointment) => {
     setEditingAppointment(appointment);
-    const date = appointment.appointment_date;
+    let date = appointment.appointment_date;
     const time = appointment.start_time;
+    
+    // Converter data para formato YYYY-MM-DD se necessário
+    if (date && !date.match(/^\d{4}-\d{2}-\d{2}$/)) {
+      // Se a data está em formato DD/MM/YYYY, converter para YYYY-MM-DD
+      const ddmmyyyyRegex = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
+      if (ddmmyyyyRegex.test(date)) {
+        const [, day, month, year] = date.match(ddmmyyyyRegex);
+        date = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+      }
+    }
     
     const serviceIds = appointment.appointment_services?.map(as => as.service_id) || [];
     

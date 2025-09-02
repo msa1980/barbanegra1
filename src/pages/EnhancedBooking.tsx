@@ -76,6 +76,7 @@ interface SalonConfig {
   email: string;
   logoUrl?: string;
   welcomeImageUrl?: string;
+  requireConfirmation?: boolean;
   opening_hours: {
     [key: string]: { open: string; close: string; closed: boolean };
   };
@@ -263,6 +264,7 @@ const EnhancedBooking = () => {
           email: data.email || 'contato@salao.com',
           logoUrl: data.logo_url || '',
           welcomeImageUrl: data.welcome_image_url || '',
+          requireConfirmation: data.require_confirmation ?? false,
           opening_hours: hoursToUse ? {
             segunda: hoursToUse.segunda || { open: '08:00', close: '18:00', closed: false },
             terca: hoursToUse.terca || { open: '08:00', close: '18:00', closed: false },
@@ -857,13 +859,17 @@ const EnhancedBooking = () => {
       console.log("endTimeOnly:", endTimeOnly);
       
       console.log("=== DADOS DO AGENDAMENTO PARA INSERT ===");
+      // Determinar status baseado na configuração de confirmação
+      // Por padrão, todos os agendamentos começam como 'agendado'
+      const initialStatus = 'agendado';
+      
       const appointmentData = {
         customer_id: customerId,
         employee_id: formData.employee_id,
         appointment_date: formData.appointment_date,
         start_time: startTimeOnly,
         end_time: endTimeOnly,
-        status: 'confirmado',
+        status: initialStatus,
         total_price: totalPrice,
         final_price: totalPrice,
         payment_status: 'pendente',
