@@ -15,6 +15,7 @@ import AppointmentViewer from '@/components/AppointmentViewer';
 
 import { formatDateBR, formatDateOnlyBR, datetimeLocalToISOBR, getNowDatetimeLocalBR } from '@/lib/dateUtils';
 import { formatDate } from '@/utils/formatDate';
+import { filterEmployeesByServices } from '@/utils/serviceSpecialtyMapping';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -103,6 +104,7 @@ const EnhancedBooking = () => {
   
   // Estados para dados
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [filteredEmployees, setFilteredEmployees] = useState<Employee[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   
@@ -161,6 +163,23 @@ const EnhancedBooking = () => {
   useEffect(() => {
     checkUserRating();
   }, [user]);
+
+  // Filtrar funcionários baseado nos serviços selecionados
+  useEffect(() => {
+    const selectedServices = services.filter(service => formData.service_ids.includes(service.id));
+    const filtered = filterEmployeesByServices(employees, selectedServices);
+    setFilteredEmployees(filtered);
+    
+    // Se o funcionário selecionado não está mais na lista filtrada, limpar a seleção
+    if (formData.employee_id && !filtered.some(emp => emp.id === formData.employee_id)) {
+      setFormData(prev => ({ ...prev, employee_id: '' }));
+    }
+    
+    // Seleção automática: se apenas um profissional está disponível e nenhum está selecionado
+    if (filtered.length === 1 && !formData.employee_id && formData.service_ids.length > 0) {
+      setFormData(prev => ({ ...prev, employee_id: filtered[0].id }));
+    }
+  }, [employees, services, formData.service_ids, formData.employee_id]);
 
   // Carregar avaliações do localStorage
   const loadRatings = () => {
@@ -1117,6 +1136,7 @@ const EnhancedBooking = () => {
                   services={services}
                   selectedServices={formData.service_ids}
                   onServiceToggle={handleServiceToggle}
+                  employees={employees}
                 />
                 
                 <InteractiveCalendar
@@ -1126,7 +1146,7 @@ const EnhancedBooking = () => {
                   onDateSelect={handleDateSelect}
                   onTimeSelect={handleTimeSelect}
                   onEmployeeSelect={handleEmployeeSelect}
-                  employees={employees}
+                  employees={filteredEmployees}
                   serviceDuration={calculateTotalDuration()}
                 />
                 

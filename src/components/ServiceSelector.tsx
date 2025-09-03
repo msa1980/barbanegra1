@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Scissors, Clock, Check, Sparkles } from 'lucide-react';
+import { Scissors, Clock, Check, Sparkles, User } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { canEmployeePerformService } from '@/utils/serviceSpecialtyMapping';
 
 interface Service {
   id: string;
@@ -14,10 +15,17 @@ interface Service {
   category?: string;
 }
 
+interface Employee {
+  id: string;
+  name: string;
+  specialties?: string[];
+}
+
 interface ServiceSelectorProps {
   services: Service[];
   selectedServices: string[];
   onServiceToggle: (serviceId: string) => void;
+  employees?: Employee[];
   loading?: boolean;
 }
 
@@ -25,6 +33,7 @@ const ServiceSelector: React.FC<ServiceSelectorProps> = ({
   services,
   selectedServices,
   onServiceToggle,
+  employees = [],
   loading = false
 }) => {
   const [categories, setCategories] = useState<string[]>([]);
@@ -81,6 +90,19 @@ const ServiceSelector: React.FC<ServiceSelectorProps> = ({
       default:
         return <Scissors className="w-4 h-4" />;
     }
+  };
+
+  // Função para obter profissionais especializados em um serviço
+  const getSpecializedEmployees = (service: Service): Employee[] => {
+    if (!employees || employees.length === 0) return [];
+    
+    return employees.filter(employee => {
+      if (!employee.specialties || employee.specialties.length === 0) {
+        // Se o funcionário não tem especialidades definidas, pode realizar qualquer serviço
+        return true;
+      }
+      return canEmployeePerformService(employee.specialties, service.name);
+    });
   };
 
   if (loading) {
@@ -198,6 +220,38 @@ const ServiceSelector: React.FC<ServiceSelectorProps> = ({
                         {service.description}
                       </CardDescription>
                     )}
+                    
+                    {/* Profissionais especializados */}
+                    {(() => {
+                      const specializedEmployees = getSpecializedEmployees(service);
+                      return specializedEmployees.length > 0 && (
+                        <div className="mb-3">
+                          <div className="flex items-center gap-1 text-xs text-gray-500 mb-1">
+                            <User className="w-3 h-3" />
+                            <span>Profissionais especializados:</span>
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            {specializedEmployees.slice(0, 3).map(employee => (
+                              <Badge 
+                                key={employee.id} 
+                                variant="outline" 
+                                className="text-xs px-2 py-0.5 bg-blue-50 text-blue-700 border-blue-200"
+                              >
+                                {employee.name}
+                              </Badge>
+                            ))}
+                            {specializedEmployees.length > 3 && (
+                              <Badge 
+                                variant="outline" 
+                                className="text-xs px-2 py-0.5 bg-gray-50 text-gray-600 border-gray-200"
+                              >
+                                +{specializedEmployees.length - 3} outros
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
                     
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-4">

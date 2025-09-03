@@ -10,7 +10,8 @@ import {
   BarChart3, 
   Settings, 
   LogOut,
-  User
+  User,
+  UserCheck
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
@@ -36,6 +37,7 @@ const Sidebar: React.FC<SidebarProps> = ({ className = '', onItemClick }) => {
     { icon: CreditCard, label: 'Financeiro', path: '/financial', permission: 'canManageFinances' },
     { icon: Gift, label: 'Fidelidade', path: '/loyalty', permission: 'canManageLoyalty' },
     { icon: BarChart3, label: 'Relatórios', path: '/reports', permission: 'canViewReports' },
+    { icon: UserCheck, label: 'Funcionários', path: '/employees', permission: 'canManageEmployees' },
     { icon: Settings, label: 'Configurações', path: '/settings', permission: 'canManageSettings' },
   ];
 

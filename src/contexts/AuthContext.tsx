@@ -3,6 +3,7 @@ import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { checkPaymentStatus as checkPaymentStatusAPI } from '../api/asaas';
 import { checkUserMonthlyFeeStatus } from '../api/monthlyFeePayments';
+import { hashPassword } from '@/utils/setupPassword';
 
 interface AuthContextType {
   user: User | null;
@@ -204,8 +205,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .single();
 
       if (employee && !employeeError) {
-        // Validar senha no lado cliente
-        if (employee.password !== password) {
+        // Validar senha usando hash
+        const hashedInputPassword = hashPassword(password);
+        if (employee.password !== hashedInputPassword) {
           return { error: { message: 'Email ou senha incorretos.' } };
         }
         
